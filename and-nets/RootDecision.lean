@@ -12,6 +12,7 @@ public import NegativeOnly
 public import SinglePositiveTarget
 public import SinglePositiveSource
 public import SinglePositiveSink
+public import TwoPositiveSources
 public import ActivationCoverage
 public import RootLexOrdering
 public import ExprSimplification
@@ -833,6 +834,143 @@ theorem last_nonroot_positive_input_false (G : Network (Fin n)) (roots : Nat) (c
   have nonroot := (of_decide_eq_true (List.mem_filter.mp jMember).2).1
   exact two_target_no_nonroot_positive G roots count order root conditions disjoint noCycle noFixed smaller
     j i nonroot ((positive_atom_iff G j i).mp active)
+
+/-- If only two vertices receive positive inputs, both are positive sinks.
+The last (ancestor-count sorted) vertex must have at least two positive
+inputs. Otherwise the entire positive graph has just two positive edges. -/
+theorem two_target_last_positive_degree_ge_two (G : Network (Fin n)) (roots : Nat) (count : roots+2 = n)
+    (order : ∀ j i, G.positive j i → j.val < i.val)
+    (root : ∀ i, (∀ u, ¬ G.positive u i) ↔ i.val < roots)
+    (sorted : RootDegreeSorted G)
+    (conditions : FiniteMinimalConditions G)
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G) (noFixed : ∀ x, ¬ fixed G x)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x) :
+    (atLeastExpr (lastPositiveInputs n) 2).evaluate (assignmentOfNetwork G) = true := by
+  classical
+  by_cases enough : (atLeastExpr (lastPositiveInputs n) 2).evaluate (assignmentOfNetwork G) = true
+  · exact enough
+  · exfalso
+    let a : Fin n := ⟨roots,by omega⟩
+    let b : Fin n := ⟨roots+1,by omega⟩
+    have nonroot_of_positive : ∀ j i, G.positive j i → roots ≤ i.val := by
+      intro j i edge
+      by_cases earlier : i.val < roots
+      · exact False.elim ((root i).mpr earlier j edge)
+      · omega
+    have getInput : ∀ i, roots ≤ i.val → ∃ j, G.positive j i := by
+      intro i after
+      by_cases found : ∃ j, G.positive j i
+      · exact found
+      · have earlier := (root i).mp (fun j h => found ⟨j,h⟩)
+        omega
+    obtain ⟨q,qPositive⟩ := getInput b (by change roots ≤ roots+1; omega)
+    let selected := (lastPositiveInputs n).filter (Expr.evaluate (assignmentOfNetwork G))
+    have small : selected.length < 2 := by
+      by_cases bound : 2 ≤ selected.length
+      · exact False.elim (enough ((at_least_expr_iff _ _ _).mpr bound))
+      · omega
+    have lastMember : ∀ j, G.positive j b → positiveAtom j b ∈ selected := by
+      intro j positive
+      apply List.mem_filter.mpr
+      refine ⟨List.mem_flatMap.mpr ⟨b,List.mem_filter.mpr ⟨List.mem_finRange b,?_⟩,
+        List.mem_map.mpr ⟨j,List.mem_filter.mpr ⟨List.mem_finRange j,decide_eq_true (order j b positive)⟩,rfl⟩⟩,
+        (positive_atom_iff G j b).mpr positive⟩
+      apply beq_iff_eq.mpr
+      change roots+1+1 = n
+      omega
+    have qUnique : ∀ j, G.positive j b → j = q := by
+      intro j positive
+      by_cases same : j = q
+      · exact same
+      · have unequal : positiveAtom j b ≠ positiveAtom q b := by
+          intro equal
+          apply same
+          simpa [positiveAtom] using equal
+        have subset : [positiveAtom j b,positiveAtom q b] ⊆ selected := by
+          intro e member
+          simp only [List.mem_cons,List.not_mem_nil,or_false] at member
+          rcases member with rfl | rfl
+          · exact lastMember j positive
+          · exact lastMember q qPositive
+        have unique : [positiveAtom j b,positiveAtom q b].Nodup := by simp [unequal]
+        have bound := unique.length_le_of_subset subset
+        simp only [List.length_cons,List.length_nil] at bound
+        omega
+    have qRoot : ∀ j, ¬ G.positive j q := by
+      apply (root q).mpr
+      by_cases nonroot : roots ≤ q.val
+      · exact False.elim (two_target_no_nonroot_positive G roots count order root conditions disjoint noCycle noFixed smaller q b nonroot qPositive)
+      · omega
+    have qNe : q ≠ b := by
+      intro eq
+      subst q
+      exact conditions.noPositiveLoop b qPositive
+    have ancestorB : (positiveAncestors G b).length = 2 := by
+      have only : ∀ j, j ∈ positiveAncestors G b ↔ j ∈ [b,q] := by
+        intro j
+        rw [positive_ancestor_mem]
+        simp only [List.mem_cons,List.not_mem_nil,or_false]
+        constructor
+        · intro path
+          rcases Reach.last_or_same path with eq | ⟨k,pre,positive⟩
+          · exact Or.inl eq
+          · have same := qUnique k positive
+            subst k
+            rcases Reach.last_or_same pre with eq | ⟨t,_,edge⟩
+            · exact Or.inr eq
+            · exact False.elim (qRoot t edge)
+        · rintro (rfl | rfl)
+          · exact Reach.refl b
+          · exact Reach.cons qPositive (Reach.refl b)
+      have perm := (List.perm_ext_iff_of_nodup (positive_ancestor_unique G b) (by simp [Ne.symm qNe])).mpr only
+      simpa using perm.length_eq
+    have ancestorA : (positiveAncestors G a).length ≤ 2 := by
+      have earlier : a.val < b.val := by change roots < roots+1; omega
+      have size := (sorted a b earlier).1
+      omega
+    obtain ⟨p,pPositive⟩ := getInput a (by change roots ≤ roots; omega)
+    have pUnique : ∀ j, G.positive j a → j = p := by
+      intro j positive
+      by_cases same : j = p
+      · exact same
+      · have ap : a ≠ p := by intro eq; subst p; exact conditions.noPositiveLoop a pPositive
+        have aj : a ≠ j := by intro eq; subst j; exact conditions.noPositiveLoop a positive
+        have unique : [a,p,j].Nodup := by simp [ap,aj,Ne.symm same]
+        have subset : [a,p,j] ⊆ positiveAncestors G a := by
+          intro k member
+          simp only [List.mem_cons,List.not_mem_nil,or_false] at member
+          apply (positive_ancestor_mem G k a).mpr
+          rcases member with rfl | rfl | rfl
+          · exact Reach.refl a
+          · exact Reach.cons pPositive (Reach.refl a)
+          · exact Reach.cons positive (Reach.refl a)
+        have bound := unique.length_le_of_subset subset
+        simp only [List.length_cons,List.length_nil] at bound
+        omega
+    have target : ∀ j i, G.positive j i → i = a ∨ i = b := by
+      intro j i positive
+      have after := nonroot_of_positive j i positive
+      by_cases same : i = a
+      · exact Or.inl same
+      · apply Or.inr
+        have different : i.val ≠ roots := fun h => same (Fin.ext h)
+        apply Fin.ext
+        change i.val = roots+1
+        have := i.isLt
+        omega
+    have sources : ∀ j i, G.positive j i → j = p ∨ j = q := by
+      intro j i positive
+      rcases target j i positive with rfl | rfl
+      · exact Or.inl (pUnique j positive)
+      · exact Or.inr (qUnique j positive)
+    have unary : ∀ i j k, G.positive j i → G.positive k i → j = k := by
+      intro i j k first second
+      rcases target j i first with rfl | rfl
+      · exact (pUnique j first).trans (pUnique k second).symm
+      · exact (qUnique j first).trans (qUnique k second).symm
+    obtain ⟨x,h⟩ := two_positive_sources_unary_targets_fixed G p q b qPositive sources unary disjoint noCycle smaller
+    exact noFixed x h
 
 def splitLiteral (e : Expr A) (value : Bool) : Expr A :=
   if value then e else .not e

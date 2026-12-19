@@ -45,4 +45,4 @@ The original remote campaign has now independently refuted $(4,3)$ as well. All 
 
 The [Ruet fixed-point theorem](RuetFixedPoint.lean) checks the twelve-coordinate witness equations directly in Lean. It eliminates the eight auxiliary equations and proves that the four remaining Boolean equations have no solution. The exhaustive local-graph check for this witness remains in `verify.py`.
 
-The stronger remote campaign completed $(5,4)$ and $(6,5)$, leaving only the two internally local negative triangle cases $(3,1)$ and $(3,2)$. The unary-external-vertex subcase of $(3,1)$ has also been refuted, with its independent certificate in [certificates-10-triangle-subcases.json](certificates-10-triangle-subcases.json). Three triangle subcases remain under the indegree partition.
+The stronger remote campaign completed $(5,4)$ and $(6,5)$, leaving only the two internally local negative triangle cases $(3,1)$ and $(3,2)$. The unary-external-vertex subcases of both triangles have been refuted, with independent certificates in [certificates-10-triangle-subcases.json](certificates-10-triangle-subcases.json). Only the two subcases with at least two external inputs remain.

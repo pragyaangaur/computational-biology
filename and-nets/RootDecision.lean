@@ -955,7 +955,8 @@ theorem cooccurring_omitted_source_assertions_valid (G : Network (Fin n))
     have unique : ∀ i j k, optional j → optional k →
         (G.positive j i ∨ G.negative j i) → (G.positive k i ∨ G.negative k i) → j = k := by
       intro i j k oj ok ej ek
-      by_contra different
+      apply Classical.byContradiction
+      intro different
       exact absent ⟨i,j,k,different,oj,ok,ej,ek⟩
     obtain ⟨x,h⟩ := isolated_optional_sources_fixed G v optional cover unique disjoint noCycle smaller
     exact noFixed x h
@@ -1033,7 +1034,8 @@ theorem omitted_blocker_assertions_valid (G : Network (Fin n))
       · exact Or.inl ⟨⟨i,edge⟩,present⟩
     have unique : ∀ i j k, optional j → optional k → blocker i j → blocker i k → j = k := by
       intro i j k oj ok bj bk
-      by_contra different
+      apply Classical.byContradiction
+      intro different
       exact absent ⟨i,j,k,different,⟨oj,bj⟩,⟨ok,bk⟩⟩
     obtain ⟨y,h⟩ := isolated_optional_blockers_fixed G v x zeroV outV free optional cover unique disjoint noCycle smaller
     exact noFixed y h

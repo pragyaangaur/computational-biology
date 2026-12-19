@@ -1,0 +1,37 @@
+{
+  "source_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50499898588",
+  "seed": "near-11-contraction-0-2.json",
+  "seed_verification": {
+    "dimension": 11,
+    "states_checked": 2048,
+    "fixed_points": [],
+    "local_negative_cycles": [
+      [
+        2,
+        9,
+        4,
+        3,
+        7
+      ]
+    ]
+  },
+  "seconds_per_subset": 20,
+  "results": [
+    {
+      "width": 2,
+      "subsets": 40,
+      "solver_status_counts": {
+        "20": 40
+      },
+      "max_refinement_rounds": 11
+    },
+    {
+      "width": 3,
+      "subsets": 145,
+      "solver_status_counts": {
+        "20": 145
+      },
+      "max_refinement_rounds": 24
+    }
+  ]
+}

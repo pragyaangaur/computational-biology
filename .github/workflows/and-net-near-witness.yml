@@ -7,6 +7,10 @@ on:
         type: string
         required: true
         default: near-11-contraction-0-2.json
+      modes:
+        description: JSON list of exact subset sizes or tabu search
+        type: string
+        default: '["subset-2","subset-3","tabu"]'
       seconds_per_subset:
         description: Solver time for each exact row subset
         type: number
@@ -24,12 +28,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [subset-2, subset-3, tabu]
+        mode: ${{ fromJSON(inputs.modes) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Build search program
+        env:
+          MODE: ${{ matrix.mode }}
         run: |
-          if [ '${{ matrix.mode }}' = tabu ]; then
+          case "$MODE" in
+            subset-2|subset-3|subset-4|subset-5|tabu) ;;
+            *) exit 2 ;;
+          esac
+          if [ "$MODE" = tabu ]; then
             c++ -std=c++20 -O3 and-nets/tabu-search.cpp -o "$RUNNER_TEMP/search"
           else
             git clone --depth 1 --branch rel-3.0.1 https://github.com/arminbiere/cadical.git "$RUNNER_TEMP/cadical"

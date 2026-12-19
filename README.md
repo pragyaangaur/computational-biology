@@ -49,7 +49,7 @@ I'm Pragyaan Gaur. This collection began with the biology problems listed on [Le
 
 The accepted axioms in the checked mathematical declarations are `propext`, `Classical.choice` and `Quot.sound`. The complete and-net minimum remains an open research objective. Computational experiments, including timeouts and failed witness searches, are retained for reproducibility.
 
-The [figures](figures/generate.py) are generated from the mathematical formulas and the signed witness data. All substantial and-net computations run on [GitHub Actions](https://github.com/pragyaangaur/computational-biology/actions). See [replay instructions](and-nets/README.md#verification) and the [workstation resource limits](AGENTS.md).
+The [figures](figures/generate.py) are generated from the mathematical formulas and the signed witness data. All substantial and-net computations run on [GitHub Actions](https://github.com/pragyaangaur/computational-biology/actions). See [replay instructions](and-nets/README.md#verification) and the [overnight research handoff](and-nets/overnight-2026-12-19.md).
 
 ## Citation
 

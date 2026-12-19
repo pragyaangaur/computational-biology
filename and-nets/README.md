@@ -61,7 +61,7 @@ The Lean-native compiler generates the formula from mathematical assertions, che
 
 The large calculations are intended for GitHub-hosted runners. The [distributed range replay](../.github/workflows/and-net-range-replay.yml) regenerates or reuses checked proof certificates and composes them in Lean. The [certificate audit](../.github/workflows/and-net-audit.yml) independently reproduces formula hashes from completed remote jobs.
 
-Use the GitHub Actions workflow form with `limit=9` to replay the latest completely established native range. The [workstation resource policy](../AGENTS.md) describes the local compute limits.
+Use the GitHub Actions workflow form with `limit=9` to replay the latest completely established native range. Local work is limited to source editing and lightweight metadata inspection; computation and proof replay stay on the hosted runners. See the [overnight handoff](overnight-2026-12-19.md) for active jobs and resume instructions.
 
 ### Current search campaigns
 

@@ -21,7 +21,8 @@ LEAN_PATH="$lean_build" lean KernelReduction.lean
 LEAN_PATH="$lean_build" lean -o "$lean_build/CycleEncoding.olean" CycleEncoding.lean
 lean -o "$lean_build/CircuitEncoding.olean" CircuitEncoding.lean
 LEAN_PATH="$lean_build" lean -o "$lean_build/NetworkEncoding.olean" NetworkEncoding.lean
-LEAN_PATH="$lean_build" lean CycleAnchor.lean
+LEAN_PATH="$lean_build" lean -o "$lean_build/CycleAnchor.olean" CycleAnchor.lean
+LEAN_PATH="$lean_build" lean Ordering.lean
 LEAN_PATH="$lean_build" lean ContextReduction.lean
 LEAN_PATH="$lean_build" lean -o "$lean_build/Switching.olean" Switching.lean
 LEAN_PATH="$lean_build" lean UnaryNormalization.lean

@@ -1,0 +1,150 @@
+module
+
+public import PositiveOrdering
+public import FiniteDecision
+public import FaceEncoding
+public import SharedCircuit
+
+@[expose] public section
+
+namespace AndNet
+
+def positiveOrderAssertions (n roots : Nat) : List (Expr (InputAtom (Fin n))) :=
+  ((List.finRange n).flatMap fun i =>
+    ((List.finRange n).filter (fun j => i.val ≤ j.val)).map fun j => .not (positiveAtom j i)) ++
+  ((List.finRange n).map fun i =>
+    let somePositive := Expr.any ((List.finRange n).map (fun j => positiveAtom j i))
+    if i.val < roots then .not somePositive else somePositive)
+
+theorem positive_order_assertions_valid (G : Network (Fin n)) (roots : Nat)
+    (order : ∀ i j, G.positive i j → i.val < j.val)
+    (root : ∀ i, (∀ u, ¬ G.positive u i) ↔ i.val < roots) :
+    ∀ e ∈ positiveOrderAssertions n roots, e.evaluate (assignmentOfNetwork G) = true := by
+  classical
+  intro e member
+  rcases List.mem_append.mp member with topological | rootMember
+  · obtain ⟨i,_,found⟩ := List.mem_flatMap.mp topological
+    obtain ⟨j,jMember,rfl⟩ := List.mem_map.mp found
+    have opposite := of_decide_eq_true (List.mem_filter.mp jMember).2
+    simp only [Expr.evaluate]
+    have absent : (positiveAtom j i).evaluate (assignmentOfNetwork G) = false := by
+      apply Bool.eq_false_iff.mpr
+      intro positive
+      have strict := order j i ((positive_atom_iff G j i).mp positive)
+      omega
+    rw [absent]
+    rfl
+  · obtain ⟨i,_,rfl⟩ := List.mem_map.mp rootMember
+    have anyIff : (Expr.any ((List.finRange n).map (fun j => positiveAtom j i))).evaluate
+        (assignmentOfNetwork G) = true ↔ ∃ u, G.positive u i := by
+      simp [Expr.any_evaluate, List.any_eq_true, positive_atom_iff]
+    by_cases before : i.val < roots
+    · simp only [before, ite_eq_left, Expr.evaluate]
+      have absent : (Expr.any ((List.finRange n).map (fun j => positiveAtom j i))).evaluate
+          (assignmentOfNetwork G) = false := by
+        apply Bool.eq_false_iff.mpr
+        rintro h
+        obtain ⟨u,edge⟩ := anyIff.mp h
+        exact (root i).mpr before u edge
+      rw [absent]
+      rfl
+    · simp only [before, ite_false]
+      apply anyIff.mpr
+      by_cases existsInput : ∃ u, G.positive u i
+      · exact existsInput
+      · exact False.elim (before ((root i).mp (fun u edge => existsInput ⟨u,edge⟩)))
+
+theorem relabel_normalized_unary (G : Network (Fin n)) (r : VertexRelabel (Fin n) (Fin n))
+    (normalized : ∀ i j s, UnaryRow G i j s → s = false) :
+    ∀ i j s, UnaryRow (relabelNetwork G r) i j s → s = false := by
+  intro i j s row
+  apply normalized (r.forward i) (r.forward j) s
+  constructor <;> intro a
+  · have eq := row.1 (r.backward a)
+    have mappedEq : r.backward a = j ↔ a = r.forward j := by
+      constructor
+      · intro eq
+        exact (r.rightInverse a).symm.trans (congrArg r.forward eq)
+      · intro eq
+        rw [eq,r.leftInverse]
+    simpa [relabelNetwork, r.rightInverse, mappedEq] using eq
+  · have eq := row.2 (r.backward a)
+    have mappedEq : r.backward a = j ↔ a = r.forward j := by
+      constructor
+      · intro eq
+        exact (r.rightInverse a).symm.trans (congrArg r.forward eq)
+      · intro eq
+        rw [eq,r.leftInverse]
+    simpa [relabelNetwork, r.rightInverse, mappedEq] using eq
+
+def rootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
+  minimalAssertions (List.finRange n) (finiteStates n) (boundedCycles n maxCycle) fuel ++
+    finiteFaceAssertions n faces ++ positiveOrderAssertions n roots
+
+def rootFormula (n roots maxCycle fuel faces : Nat) : Std.Sat.CNF Nat :=
+  numberFormula (compileSharedAssertions (rootAssertions n roots maxCycle fuel faces))
+
+/-- Refuting every possible positive root count proves the dimension theorem
+directly, without any internal anchor-existence premise. -/
+theorem root_partition_formula_sound (n maxCycle fuel faces : Nat)
+    (unsat : ∀ roots ≤ n, (rootFormula n roots maxCycle fuel faces).Unsat)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x)
+    (G : Network (Fin n)) (noCycle : NoDerivativeNegativeCycle G) : ∃ x, fixed G x := by
+  classical
+  apply finite_fixed_of_disjoint n smaller _ G noCycle
+  intro original disjoint originalNoCycle
+  by_cases found : ∃ x, fixed original x
+  · exact found
+  · have noFixed : ∀ x, ¬ fixed original x := fun x h => found ⟨x,h⟩
+    have conditions := finite_minimal_conditions original disjoint originalNoCycle noFixed smaller
+    obtain ⟨normal,normalDisjoint,normalNoCycle,normalNoFixed,normalized⟩ :=
+      normalized_minimum_counterexample original conditions disjoint originalNoCycle noFixed
+    have normalConditions := finite_minimal_conditions normal normalDisjoint normalNoCycle normalNoFixed smaller
+    obtain ⟨r,roots,bound,order,root⟩ := positive_root_partition_exists normal normalConditions.positiveAcyclic
+    let H := relabelNetwork normal r
+    have hDisjoint : ∀ a b, H.positive a b → ¬ H.negative a b := fun a b => normalDisjoint _ _
+    have hNoCycle := relabel_no_negative_cycle normal r normalNoCycle
+    have hNoFixed : ∀ x, ¬ fixed H x := fun x fixed => normalNoFixed _ (relabel_fixed normal r x fixed)
+    have hConditions := finite_minimal_conditions H hDisjoint hNoCycle hNoFixed smaller
+    have hNormalized := relabel_normalized_unary normal r normalized
+    have satisfied : ∀ e ∈ rootAssertions n roots maxCycle fuel faces,
+        e.evaluate (assignmentOfNetwork H) = true := by
+      intro e member
+      simp only [rootAssertions,List.mem_append] at member
+      rcases member with (minimal | face) | ordered
+      · exact minimal_assertions_valid H (finiteStates n) (boundedCycles n maxCycle) fuel
+          (boundedCycles_valid n maxCycle) hConditions hNormalized hDisjoint hNoCycle hNoFixed smaller e minimal
+      · exact finite_face_assertions_valid H faces hNoCycle smaller e face
+      · exact positive_order_assertions_valid H roots order root e ordered
+    exact False.elim (unsat_compilation_refutes _ (shared_unsat_refutes _
+      ((numberFormula_unsat_iff _).mp (unsat roots bound))) ⟨_,satisfied⟩)
+
+def rootMain (args : List String) : IO UInt32 := do
+  let checkOnly := args.head? == some "--check"
+  let rest := if checkOnly then args.drop 1 else args
+  match rest with
+  | [dimension, rootCount, maxCycle, fuel, faces, path] =>
+    let some n := dimension.toNat? | throw (IO.userError "Expected dimension")
+    let some roots := rootCount.toNat? | throw (IO.userError "Expected root count")
+    let some k := maxCycle.toNat? | throw (IO.userError "Expected maximum cycle length")
+    let some depth := fuel.toNat? | throw (IO.userError "Expected positive reachability depth")
+    let some faceDepth := faces.toNat? | throw (IO.userError "Expected face depth")
+    let formula := rootFormula n roots k depth faceDepth
+    if checkOnly then
+      if let .proved count _ ← StreamingLRAT.checkCertificate formula path then
+        IO.println s!"Root partition formal formula LRAT verified ({formula.clauses.size} clauses, {count} actions)"
+        return 0
+      IO.eprintln "LRAT verification failed"
+      return 1
+    exportDIMACS formula path
+    IO.println s!"{formula.numLiterals} variables, {formula.clauses.size} clauses"
+    return 0
+  | _ =>
+    IO.eprintln "Usage: root_decision [--check] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
+    return 2
+
+#print axioms root_partition_formula_sound
+
+end AndNet
+
+def main (args : List String) : IO UInt32 := AndNet.rootMain args

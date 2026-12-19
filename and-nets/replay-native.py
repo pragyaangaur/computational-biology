@@ -14,43 +14,86 @@ def digest(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
+def regenerate(generator, arguments, record, prefix):
+    formula, proof, log = (prefix.with_suffix(ext) for ext in ('.cnf', '.lrat', '.log'))
+    subprocess.run([str(generator), *arguments, str(formula)], check=True)
+    if digest(formula) != record['cnf_sha256']:
+        raise RuntimeError(f'Formula checksum mismatch for {arguments}')
+    with log.open('w') as stream:
+        result = subprocess.run(['cadical', '--lrat', '--binary', str(formula), str(proof)],
+                                stdout=stream, stderr=subprocess.STDOUT)
+    if result.returncode != 20:
+        raise RuntimeError(f'Expected UNSAT for {arguments}, got {result.returncode}')
+    return proof
+
+
+def native_cases(records):
+    single, roots, anchors, internal = {}, {}, {}, {}
+    for record in records:
+        mode, dimension, *parameters = record['arguments']
+        n = int(dimension)
+        if mode in ('minimum', 'strong', 'expanded', 'ranked'):
+            existing = single.get(n)
+            if existing is None or record['clauses'] < existing['clauses']:
+                single[n] = record
+        elif mode in ('root', 'strong-root', 'ordered-root'):
+            count, *args = parameters
+            roots.setdefault((n, mode, tuple(args)), {})[int(count)] = record
+        elif mode == 'ranked-anchor':
+            k, d, *args = parameters
+            anchors.setdefault((n, tuple(args)), {})[(int(k), int(d))] = record
+        elif mode == 'ranked-internal':
+            internal[(n, tuple(parameters))] = record
+    return single, roots, anchors, internal
+
+
 def replay(limit):
     direct = {r['dimension']: r for r in json.loads((ROOT / 'direct-formal-certificates.json').read_text())}
-    native = {}
-    for record in json.loads((ROOT / 'native-formal-certificates.json').read_text()):
-        mode, dim, *_ = record['arguments']
-        if mode in ('minimum', 'strong', 'expanded', 'ranked'):
-            existing = native.get(int(dim))
-            if existing is None or record['clauses'] < existing['clauses']:
-                native[int(dim)] = record
-    subprocess.run(['lake', 'build', 'finite_decision', 'shared_decision', 'certified_range'], cwd=ROOT, check=True)
+    single, roots, anchors, internal = native_cases(json.loads((ROOT / 'native-formal-certificates.json').read_text()))
+    subprocess.run(['lake', 'build', 'finite_decision', 'shared_decision', 'root_decision',
+                    'internal_anchor_decision', 'certified_range'], cwd=ROOT, check=True)
     binpath = ROOT / '.lake/build/bin'
     cases = []
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         for dimension in range(limit + 1):
-            formula = root / f'{dimension}.cnf'
-            proof = root / f'{dimension}.lrat'
-            log = root / f'{dimension}.log'
+            prefix = root / str(dimension)
             if dimension in direct:
-                record = direct[dimension]
-                args = [str(dimension)]
-                generator = binpath / 'finite_decision'
+                proof = regenerate(binpath / 'finite_decision', [str(dimension)], direct[dimension], prefix)
                 cases.append(f'direct|{proof}')
-            else:
-                record = native[dimension]
+                continue
+            if dimension in single:
+                record = single[dimension]
                 args = record['arguments']
-                generator = binpath / 'shared_decision'
+                proof = regenerate(binpath / 'shared_decision', args, record, prefix)
                 mode, _, *parameters = args
                 cases.append('|'.join([mode, *parameters, str(proof)]))
-            subprocess.run([str(generator), *args, str(formula)], check=True)
-            if digest(formula) != record['cnf_sha256']:
-                raise RuntimeError(f'Formula checksum mismatch for dimension {dimension}')
-            with log.open('w') as stream:
-                result = subprocess.run(['cadical', '--lrat', '--binary', str(formula), str(proof)],
-                                        stdout=stream, stderr=subprocess.STDOUT)
-            if result.returncode != 20:
-                raise RuntimeError(f'Expected UNSAT for dimension {dimension}, got {result.returncode}')
+                continue
+            complete_roots = [(key, batch) for key, batch in roots.items()
+                              if key[0] == dimension and set(batch) == set(range(2, dimension+1))]
+            if complete_roots:
+                (_, mode, parameters), batch = min(complete_roots, key=lambda item: sum(r['clauses'] for r in item[1].values()))
+                prefix.mkdir()
+                flags = {'root': [], 'strong-root': ['--strong'], 'ordered-root': ['--ordered']}[mode]
+                for count, record in sorted(batch.items()):
+                    args = [*flags, str(dimension), str(count), *parameters]
+                    regenerate(binpath / 'root_decision', args, record, prefix / f'root-{count}')
+                cases.append('|'.join([mode, *parameters, str(prefix)]))
+                continue
+            complete_anchors = [(key, batch) for key, batch in anchors.items()
+                               if key[0] == dimension and key in internal
+                               and set(batch) == {(k,d) for k in range(2,dimension) for d in range(1,k)}]
+            if complete_anchors:
+                key, batch = complete_anchors[0]
+                _, parameters = key
+                prefix.mkdir()
+                regenerate(binpath / 'internal_anchor_decision', ['--ranked', str(dimension), *parameters],
+                           internal[key], prefix / 'internal')
+                for (k,d), record in sorted(batch.items()):
+                    regenerate(binpath / 'shared_decision', record['arguments'], record, prefix / f'anchor-{k}-{d}')
+                cases.append('|'.join(['ranked-anchor', *parameters, str(prefix)]))
+                continue
+            raise RuntimeError(f'No complete native certificate family for dimension {dimension}')
         subprocess.run([str(binpath / 'certified_range'), *cases], check=True)
 
 

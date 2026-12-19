@@ -43,3 +43,7 @@ An existing cache of the pinned dependencies can also be used by setting `MATHLI
 ## Source and status
 
 The conjecture is listed on [Left to Solve](https://lefttosolve.com/biology/p/luria-delbruck-dsd-threshold). The underlying population genetics model is from the published paper cited above. The result is verified locally in Lean and awaits independent review and submission to the site.
+
+## Palomar
+
+The public submission snapshot is commit `e395dfbca4cadcac43c59142d4d235935a62bdcb`. The [official mechanical preflight](https://github.com/pragyaangaur/computational-biology/actions/runs/50460751903) passed. Registry intake is pending due to the submission rate limit.

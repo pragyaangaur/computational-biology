@@ -20,7 +20,7 @@ def replay(record):
         root=Path(temp)
         cnf=root/'problem.cnf';proof=root/'proof.lrat'
         formula=build(n,True,record.get('faces',1),True,max_cycle=record.get('max_cycle'),
-                      reduce=record.get('reduce',True),anchor=(k,d),signature=record.get('signature',False),
+                      reduce=record.get('reduce',True),anchor=(k,d),anchor_sign=record.get('anchor_sign'),signature=record.get('signature',False),
                       bad_anchor=record.get('bad_anchor',False),switch_unary=record.get('switch_unary',False),
                       shortest_anchor=record.get('shortest_anchor',False),
                       positive_closure=record.get('positive_closure',False),

@@ -23,7 +23,7 @@ The consolidated case certificates can be independently regenerated with `python
 
 The local end-to-end check `./verify-bound.sh` regenerates and rechecks the lower-bound certificates and evaluates the upper-bound witness. It prints the certified enclosure as its last line. This local workflow uses CaDiCaL and Lean, and the individual cases can be replayed separately.
 
-Twenty-two of the 36 dimension-ten shortest-anchor cases have been independently excluded, including the length-two case and all cases of lengths seven, eight and nine. The checked certificate hashes are recorded in [certificates-10-partial.json](certificates-10-partial.json). It can be replayed with `python3 and-nets/replay-list.py and-nets/certificates-10-partial.json`. The positive-edge closure and negative-input expansion documented in [encoding.md](encoding.md) are additional exact search restrictions.
+Twenty-three of the 36 dimension-ten shortest-anchor cases have been independently excluded, including the length-two case, case $(6,2)$, and all cases of lengths seven, eight and nine. The checked certificate hashes are recorded in [certificates-10-partial.json](certificates-10-partial.json). It can be replayed with `python3 and-nets/replay-list.py and-nets/certificates-10-partial.json`. The positive-edge closure and negative-input expansion documented in [encoding.md](encoding.md) are additional exact search restrictions.
 
 The [positive-closure formalization](PositiveClosure.lean) can be checked directly with `lean and-nets/PositiveClosure.lean` from the repository root. The three reduction theorems report only standard Lean axioms.
 
@@ -32,3 +32,5 @@ At the pause on 19 December 2026, the remaining 20 dimension-ten cases are exact
 The first resumed search refuted the length-seven case with external-anchor distance three using the multi-zero and descendant-closure constraints. Its LRAT certificate passed the independent Lean checker, and the other five length-seven cases have now also been independently refuted. Fourteen dimension-ten cases remain, with anchor lengths three through six. Longer certificate searches are running through the [GitHub Actions campaign](https://github.com/pragyaangaur/computational-biology/actions/runs/50462171654).
 
 The longer search now selects uncertified cases directly from the manifest and can enable the stronger zero-face constraints.
+
+The first length-six exclusion, $(6,2)$, has also passed the independent LRAT checker. Thirteen dimension-ten cases remain.

@@ -1198,6 +1198,75 @@ theorem zero_faces_of_smaller_fixed (G : Network V) (noCycle : NoDerivativeNegat
   obtain ⟨fixedFace, freeFace⟩ := restrict_fixed_face G S values x fixedRestricted
   exact ⟨faceState S values x, fun i fixed h => (fixedFace i fixed).mp h, freeFace⟩
 
+/-- A minimum counterexample cannot have a constant row: fixing that coordinate
+    would allow a fixed point of the remaining smaller system to lift. -/
+theorem minimal_no_constant_row (G : Network V) (v : V) (value : Prop)
+    (noCycle : NoDerivativeNegativeCycle G) (noFixed : ∀ x, ¬ fixed G x)
+    (smaller : ∀ S : V → Prop, (∃ i, S i) → ∀ H : Network {j : V // ¬ S j},
+      NoDerivativeNegativeCycle H → ∃ x, fixed H x)
+    (constant : ∀ x, output G x v ↔ value) : False := by
+  classical
+  let S : V → Prop := fun i => i = v
+  let values : V → Prop := fun _ => value
+  have noCycle' := restrict_no_negative_cycle G S values noCycle
+  obtain ⟨x, fixed'⟩ := smaller S ⟨v, rfl⟩ (restrictNetwork G S values) noCycle'
+  obtain ⟨fixedFace, freeFace⟩ := restrict_fixed_face G S values x fixed'
+  apply noFixed (faceState S values x)
+  intro i
+  by_cases eq : S i
+  · change i = v at eq
+    subst i
+    exact (constant _).trans (fixedFace v rfl).symm
+  · exact freeFace i eq
+
+/-- A minimum counterexample has an incoming edge to every nonempty proper
+    vertex subset, which is the strong-connectivity constraint used in CNF. -/
+theorem minimal_incoming_to_subset (G : Network V) (S : V → Prop)
+    (nonempty : ∃ i, S i) (proper : ∃ i, ¬ S i)
+    (noCycle : NoDerivativeNegativeCycle G) (noFixed : ∀ x, ¬ fixed G x)
+    (smaller : ∀ T : V → Prop, (∃ i, T i) → ∀ H : Network {j : V // ¬ T j},
+      NoDerivativeNegativeCycle H → ∃ x, fixed H x) :
+    ∃ j i, ¬ S j ∧ S i ∧ (G.positive j i ∨ G.negative j i) := by
+  classical
+  by_cases incoming : ∃ j i, ¬ S j ∧ S i ∧ (G.positive j i ∨ G.negative j i)
+  · exact incoming
+  · exfalso
+    let outside : V → Prop := fun i => ¬ S i
+    let values : V → Prop := fun _ => False
+    obtain ⟨x, hx⟩ := smaller outside proper (restrictNetwork G outside values)
+      (restrict_no_negative_cycle G outside values noCycle)
+    let first : V → Prop := faceState outside values x
+    have firstFixed : ∀ i, S i → (output G first i ↔ first i) := by
+      intro i member
+      exact (restrict_fixed_face G outside values x hx).2 i (fun absent => absent member)
+    obtain ⟨y, hy⟩ := smaller S nonempty (restrictNetwork G S first)
+      (restrict_no_negative_cycle G S first noCycle)
+    obtain ⟨fixedS, freeS⟩ := restrict_fixed_face G S first y hy
+    let final : V → Prop := faceState S first y
+    apply noFixed final
+    intro i
+    by_cases member : S i
+    · have inputsAgree : output G final i ↔ output G first i := by
+        constructor <;> intro out <;> constructor
+        · intro j edge
+          by_cases memberJ : S j
+          · exact (fixedS j memberJ).mp (out.1 j edge)
+          · exact False.elim (incoming ⟨j, i, memberJ, member, Or.inl edge⟩)
+        · intro j edge hj
+          by_cases memberJ : S j
+          · exact out.2 j edge ((fixedS j memberJ).mpr hj)
+          · exact incoming ⟨j, i, memberJ, member, Or.inr edge⟩
+        · intro j edge
+          by_cases memberJ : S j
+          · exact (fixedS j memberJ).mpr (out.1 j edge)
+          · exact False.elim (incoming ⟨j, i, memberJ, member, Or.inl edge⟩)
+        · intro j edge hj
+          by_cases memberJ : S j
+          · exact out.2 j edge ((fixedS j memberJ).mp hj)
+          · exact incoming ⟨j, i, memberJ, member, Or.inr edge⟩
+      exact inputsAgree.trans ((firstFixed i member).trans (fixedS i member).symm)
+    · exact freeS i member
+
 /-- In a minimal counterexample with disjoint input signs, deleting a vertex
     with only positive outgoing edges would contradict fixed-point freeness. -/
 theorem minimal_has_negative_outgoing (G : Network V) (v : V)
@@ -1381,6 +1450,8 @@ theorem positive_closure_of_no_negative_cycle (G : Network V) (v j i : V)
 #print axioms substitution_positive_local
 #print axioms substitution_negative_local
 #print axioms substitution_fixed_iff
+#print axioms minimal_no_constant_row
+#print axioms minimal_incoming_to_subset
 #print axioms minimal_has_negative_outgoing
 #print axioms minimal_unary_positive_outgoing
 #print axioms zero_faces_of_smaller_fixed

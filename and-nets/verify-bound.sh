@@ -9,6 +9,9 @@ python3 replay-list.py certificates-9.json --workers "$workers"
 python3 verify.py ruet-12.json
 lean RuetFixedPoint.lean
 lean RuetLocalCycles.lean
-lean PositiveClosure.lean
+lean_build=$(mktemp -d)
+trap 'rm -rf "$lean_build"' EXIT
+lean -o "$lean_build/PositiveClosure.olean" PositiveClosure.lean
+LEAN_PATH="$lean_build" lean FiniteReduction.lean
 lean SatEncoding.lean
 printf '{"interval": ["10", "12"]}\n'

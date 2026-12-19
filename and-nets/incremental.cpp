@@ -70,6 +70,7 @@ struct Solver {
         add(clause);return true;
     }
     bool direct_cycle(const std::vector<int>& c,const Network& g) {
+        cycles.insert(c);
         Mask require1=0,require0=0;
         std::vector<int> signs;
         for(unsigned index=0;index<c.size();++index) {

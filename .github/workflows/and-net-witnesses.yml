@@ -7,6 +7,11 @@ on:
         type: number
         required: true
         default: 5400
+      modes:
+        description: JSON list of incremental strategies
+        type: string
+        required: true
+        default: '["cycle","hybrid"]'
       anchors:
         description: JSON list of anchor pairs
         type: string
@@ -23,12 +28,15 @@ jobs:
       - id: matrix
         env:
           ANCHORS: ${{ inputs.anchors }}
+          MODES: ${{ inputs.modes }}
         run: |
           python3 - <<'PYCODE'
           import json, os
           pairs = json.loads(os.environ['ANCHORS'])
           assert all(type(k) is int and type(d) is int and 2 <= k < 11 and 1 <= d < k for k,d in pairs)
-          cases = [{'length': k, 'distance': d, 'mode': mode} for k,d in pairs for mode in ('cycle','hybrid')]
+          modes = json.loads(os.environ['MODES'])
+          assert modes and all(mode in ('cycle', 'hybrid', 'direct') for mode in modes)
+          cases = [{'length': k, 'distance': d, 'mode': mode} for k,d in pairs for mode in modes]
           with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
               f.write('cases=' + json.dumps(cases) + '\n')
           PYCODE

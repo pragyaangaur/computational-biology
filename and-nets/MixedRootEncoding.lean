@@ -21,6 +21,7 @@ inductive RootCaseVariant (n : Nat) where
   | source
   | stateRanks
   | activationRanks
+  | unionRanks
   | refinedStrong (refinement : CycleRefinement n)
   | refinedOrdered (refinement : CycleRefinement n)
   | refinedCompact (refinement : CycleRefinement n)
@@ -47,6 +48,7 @@ def rootCaseAssertions (n roots : Nat) (config : RootCaseConfig n) : List (Expr 
   | .source => sourceRootAssertions n roots config.maxCycle config.fuel config.faces
   | .stateRanks => stateRootAssertions n roots config.maxCycle config.fuel config.faces
   | .activationRanks => activationRootAssertions n roots config.maxCycle config.fuel config.faces
+  | .unionRanks => unionRootAssertions n roots config.maxCycle config.fuel config.faces
   | .refinedStrong refinement => refinedRootAssertions false n roots config.maxCycle config.fuel config.faces refinement
   | .refinedOrdered refinement => refinedRootAssertions true n roots config.maxCycle config.fuel config.faces refinement
   | .refinedCompact refinement => refinedCompactRootAssertions n roots config.maxCycle config.fuel config.faces refinement
@@ -210,6 +212,15 @@ theorem root_case_assertions_valid (G : Network (Fin n)) (roots : Nat) (config :
     rcases List.mem_append.mp member with base | extra
     · exact sourceValid e base
     · exact root_activation_assertions_valid G roots disjoint noCycle e extra
+  | unionRanks =>
+    simp only [h,unionRootAssertions] at member
+    rcases List.mem_append.mp member with base | extra
+    · exact sourceValid e base
+    · apply compactValid _ _ e extra
+      intro assertion found
+      rcases List.mem_append.mp found with single | pair
+      · exact root_activation_assertions_valid G roots disjoint noCycle assertion single
+      · exact root_union_assertions_valid G roots disjoint noCycle assertion pair
   | refinedStrong refinement =>
     simp only [h, refinedRootAssertions, Bool.false_eq_true, ite_false] at member
     rcases List.mem_append.mp member with strong | extra

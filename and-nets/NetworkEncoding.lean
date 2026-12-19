@@ -21,6 +21,8 @@ inductive InputAtom (V : Type) where
   | threshold (sources : List V) (target : V) (ancestors : Bool) (count : Nat)
   | activationRank (data : V × Option V) (bound : Nat) (vertex : V) (threshold : Nat)
   | activationColor (data : V × Option V) (bound : Nat) (vertex : V)
+  | unionRank (data : List (V × Option V)) (bound : Nat) (vertex : V) (threshold : Nat)
+  | unionColor (data : List (V × Option V)) (bound : Nat) (vertex : V)
   deriving DecidableEq, Hashable
 
 def networkOfAssignment (assignment : InputAtom V → Bool) : Network V where
@@ -51,6 +53,16 @@ noncomputable def selectedActivationRanking (G : Network V) (data : V × Option 
     (positiveLocal G (activationState G data)) (negativeLocal G (activationState G data))
     bound labeling.1 labeling.2)
 
+/-- Union of the required-positive inputs of several rows. -/
+def unionActivationState (G : Network V) (data : List (V × Option V)) (i : V) : Prop :=
+  ∃ key ∈ data, activationState G key i
+
+noncomputable def selectedUnionRanking (G : Network V) (data : List (V × Option V)) (bound : Nat) :
+    (V → Nat) × (V → Bool) :=
+  Classical.epsilon (fun labeling => RankColor
+    (positiveLocal G (unionActivationState G data)) (negativeLocal G (unionActivationState G data))
+    bound labeling.1 labeling.2)
+
 noncomputable def assignmentOfNetwork (G : Network V) : InputAtom V → Bool := by
   classical
   exact fun atom => match atom with
@@ -64,6 +76,8 @@ noncomputable def assignmentOfNetwork (G : Network V) : InputAtom V → Bool := 
       decide (count ≤ (sources.filter (fun j => decide (if ancestors then Reach G.positive j i else G.negative j i))).length)
     | .activationRank data bound i threshold => decide ((selectedActivationRanking G data bound).1 i ≤ threshold)
     | .activationColor data bound i => (selectedActivationRanking G data bound).2 i
+    | .unionRank data bound i threshold => decide ((selectedUnionRanking G data bound).1 i ≤ threshold)
+    | .unionColor data bound i => (selectedUnionRanking G data bound).2 i
 
 theorem assignment_network_inverse (G : Network V) : networkOfAssignment (assignmentOfNetwork G) = G := by
   classical

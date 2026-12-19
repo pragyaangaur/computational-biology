@@ -288,7 +288,7 @@ theorem root_known_value_valid (G : Network (Fin n)) (roots : Nat)
           decide (if ancestors then Reach G.positive j target else G.negative j target)) sources
         omega
       · contradiction
-  | activationRank _ _ _ _ | activationColor _ _ _ | face _ _ | faceRank _ _ _ _ | faceColor _ _ _ => contradiction
+  | unionRank _ _ _ _ | unionColor _ _ _ | activationRank _ _ _ _ | activationColor _ _ _ | face _ _ | faceRank _ _ _ _ | faceColor _ _ _ => contradiction
 
 def compactAssertions (n roots : Nat) (base : List (Expr (InputAtom (Fin n)))) : List (Expr (InputAtom (Fin n))) :=
   (base.map (Expr.simplifyWith (rootKnownValue roots))).filter
@@ -723,6 +723,10 @@ theorem refined_root_partition_formula_sound (ordered : Bool) (n maxCycle fuel f
 def activationRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
   sourceRootAssertions n roots maxCycle fuel faces ++ rootActivationAssertions n roots
 
+def unionRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
+  sourceRootAssertions n roots maxCycle fuel faces ++
+    compactAssertions n roots (rootActivationAssertions n roots ++ rootUnionAssertions n roots)
+
 /-- Two Boolean predicates partition a root-count case by the last vertex's
 positive indegree and whether it receives a positive arc from a nonroot. -/
 def lastPositiveInputs (n : Nat) : List (Expr (InputAtom (Fin n))) :=
@@ -790,7 +794,8 @@ def rootMain (args : List String) : IO UInt32 := do
   let source := rest.head? == some "--source"
   let state := rest.head? == some "--state-ranks"
   let activation := rest.head? == some "--activation-ranks"
-  let rest := if strong || ordered || degree || pair || lex || compact || counter || exactReach || rootFaces || singletonFaces || source || state || activation then rest.drop 1 else rest
+  let union := rest.head? == some "--union-ranks"
+  let rest := if strong || ordered || degree || pair || lex || compact || counter || exactReach || rootFaces || singletonFaces || source || state || activation || union then rest.drop 1 else rest
   match rest with
   | [dimension, rootCount, maxCycle, fuel, faces, path] =>
     let some n := dimension.toNat? | throw (IO.userError "Expected dimension")
@@ -804,7 +809,8 @@ def rootMain (args : List String) : IO UInt32 := do
       else if strong || ordered then
         pure (refinedRootAssertions ordered n roots k depth faceDepth (← readCycleRefinement n file))
       else throw (IO.userError "Refinement requires --strong, --ordered or --compact")
-    else pure (if activation then activationRootAssertions n roots k depth faceDepth
+    else pure (if union then unionRootAssertions n roots k depth faceDepth
+      else if activation then activationRootAssertions n roots k depth faceDepth
       else if state then stateRootAssertions n roots k depth faceDepth
       else if source then sourceRootAssertions n roots k depth faceDepth
       else if singletonFaces then singletonFaceRootAssertions n roots k depth faceDepth
@@ -835,7 +841,7 @@ def rootMain (args : List String) : IO UInt32 := do
     IO.println s!"{formula.numLiterals} variables, {formula.clauses.size} clauses"
     return 0
   | _ =>
-    IO.eprintln "Usage: root_decision [--check|--map] [--refine FILE] [--split MASK] [--strong|--ordered|--degree|--pair|--lex|--compact|--counter|--exact|--root-faces|--singleton-faces|--source|--state-ranks|--activation-ranks] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
+    IO.eprintln "Usage: root_decision [--check|--map] [--refine FILE] [--split MASK] [--strong|--ordered|--degree|--pair|--lex|--compact|--counter|--exact|--root-faces|--singleton-faces|--source|--state-ranks|--activation-ranks|--union-ranks] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
     return 2
 
 #print axioms degree_root_partition_formula_sound

@@ -147,6 +147,57 @@ theorem Reach.last_or_same {edge : V → V → Prop} {u v : V}
       exact Or.inr ⟨a, Reach.refl a, arc⟩
     · exact Or.inr ⟨w, Reach.cons arc pre, last⟩
 
+/-- The output obtained by inheriting negative inputs along positive paths. -/
+def expandedOutput (G : Network V) (x : V → Prop) (i : V) : Prop :=
+  ∀ j k, Reach G.positive k i → G.negative j k → ¬ x j
+
+/-- If the positive dependency relation is well founded, expanding all its
+    equations preserves exactly the fixed points of the network. -/
+theorem expanded_fixed_iff (G : Network V) (wf : WellFounded G.positive) (x : V → Prop) :
+    fixed G x ↔ ∀ i, expandedOutput G x i ↔ x i := by
+  constructor
+  · intro h
+    have trueAncestor : ∀ u v, Reach G.positive u v → x v → x u := by
+      intro u v path
+      induction path with
+      | refl => exact fun hv => hv
+      | @cons a b c edge rest ih =>
+        intro hc
+        exact ((h b).2 (ih hc)).1 a edge
+    have expandedTrue : ∀ i, expandedOutput G x i → x i := by
+      intro i
+      induction i using wf.induction with
+      | h i ih =>
+        intro expanded
+        apply (h i).1
+        constructor
+        · intro j edge
+          apply ih j edge
+          intro l k path neg
+          exact expanded l k (Reach.trans path (Reach.cons edge (Reach.refl i))) neg
+        · intro j neg
+          exact expanded j i (Reach.refl i) neg
+    intro i
+    exact ⟨expandedTrue i, fun xi j k path neg => ((h k).2 (trueAncestor k i path xi)).2 j neg⟩
+  · intro h i
+    constructor
+    · intro out
+      apply (h i).1
+      intro j k path neg
+      rcases Reach.last_or_same path with eq | ⟨w, pre, edge⟩
+      · subst k
+        exact out.2 j neg
+      · exact ((h w).2 (out.1 w edge)) j k pre neg
+    · intro xi
+      have expanded := (h i).2 xi
+      constructor
+      · intro w edge
+        apply (h w).1
+        intro j k path neg
+        exact expanded j k (Reach.trans path (Reach.cons edge (Reach.refl i))) neg
+      · intro j neg
+        exact expanded j i (Reach.refl i) neg
+
 def acyclic (edge : V → V → Prop) : Prop :=
   ∀ u v, edge u v → ¬ Reach edge v u
 
@@ -300,6 +351,7 @@ theorem no_single_negative_cycle (G : Network V) (j i : V)
     (path : Reach G.positive i j) : ¬ G.negative j i :=
   positive_closure_minimal G j j i faceFixed noFixed noNegative (Reach.refl j) path
 
+#print axioms expanded_fixed_iff
 #print axioms simultaneous_localization_iff
 #print axioms zero_face_ancestor_state
 #print axioms zero_face_descendant_state

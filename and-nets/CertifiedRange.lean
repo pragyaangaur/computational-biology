@@ -96,21 +96,29 @@ def rankedAnchorRangeStep (lower : FixedRange n) (maxCycle fuel faces : Nat)
 def rootParameters (n : Nat) : List Nat :=
   (List.range (n+1)).filter (fun roots => 2 ≤ roots)
 
-def rootVariantFormula (strong : Bool) (n roots maxCycle fuel faces : Nat) : Std.Sat.CNF Nat :=
-  if strong then strongRootFormula n roots maxCycle fuel faces else rootFormula n roots maxCycle fuel faces
+inductive RootVariant where
+  | basic
+  | strong
+  | ordered
 
-structure RootBatch (strong : Bool) (n maxCycle fuel faces : Nat) (cases : List Nat) : Type where
-  sound : ∀ roots ∈ cases, (rootVariantFormula strong n roots maxCycle fuel faces).Unsat
+def rootVariantFormula (variant : RootVariant) (n roots maxCycle fuel faces : Nat) : Std.Sat.CNF Nat :=
+  match variant with
+  | .basic => rootFormula n roots maxCycle fuel faces
+  | .strong => strongRootFormula n roots maxCycle fuel faces
+  | .ordered => orderedRootFormula n roots maxCycle fuel faces
 
-def replayRootBatch (strong : Bool) (n maxCycle fuel faces : Nat) (directory : System.FilePath) :
-    (cases : List Nat) → IO (Option (RootBatch strong n maxCycle fuel faces cases))
+structure RootBatch (variant : RootVariant) (n maxCycle fuel faces : Nat) (cases : List Nat) : Type where
+  sound : ∀ roots ∈ cases, (rootVariantFormula variant n roots maxCycle fuel faces).Unsat
+
+def replayRootBatch (variant : RootVariant) (n maxCycle fuel faces : Nat) (directory : System.FilePath) :
+    (cases : List Nat) → IO (Option (RootBatch variant n maxCycle fuel faces cases))
   | [] => pure (some ⟨fun roots member => False.elim (List.not_mem_nil member)⟩)
   | roots :: rest => do
     let path := directory / s!"root-{roots}.lrat"
     if let .proved actions unsat ← StreamingLRAT.checkCertificate
-        (rootVariantFormula strong n roots maxCycle fuel faces) path then
+        (rootVariantFormula variant n roots maxCycle fuel faces) path then
       IO.println s!"Positive roots {roots}: {actions} checked actions"
-      let some tail ← replayRootBatch strong n maxCycle fuel faces directory rest | return none
+      let some tail ← replayRootBatch variant n maxCycle fuel faces directory rest | return none
       return some ⟨fun q member => by
         rcases List.mem_cons.mp member with eq | member
         · subst q
@@ -118,18 +126,20 @@ def replayRootBatch (strong : Bool) (n maxCycle fuel faces : Nat) (directory : S
         · exact tail.sound q member⟩
     return none
 
-def rootRangeStep (lower : FixedRange n) (strong : Bool) (maxCycle fuel faces : Nat)
-    (batch : RootBatch strong (n+1) maxCycle fuel faces (rootParameters (n+1))) : FixedRange (n+1) :=
+def rootRangeStep (lower : FixedRange n) (variant : RootVariant) (maxCycle fuel faces : Nat)
+    (batch : RootBatch variant (n+1) maxCycle fuel faces (rootParameters (n+1))) : FixedRange (n+1) :=
   lower.extend (fun G noCycle => by
     have allCases : ∀ roots, 2 ≤ roots → roots ≤ n+1 →
-        (rootVariantFormula strong (n+1) roots maxCycle fuel faces).Unsat := by
+        (rootVariantFormula variant (n+1) roots maxCycle fuel faces).Unsat := by
       intro roots low high
       apply batch.sound
       exact List.mem_filter.mpr ⟨List.mem_range.mpr (by omega), decide_eq_true low⟩
-    cases strong
+    cases variant
     · exact root_partition_formula_sound_nonempty (n+1) maxCycle fuel faces (by omega)
         allCases (fun m less => lower.sound m (by omega)) G noCycle
     · exact strong_root_partition_formula_sound (n+1) maxCycle fuel faces (by omega)
+        allCases (fun m less => lower.sound m (by omega)) G noCycle
+    · exact ordered_root_partition_formula_sound (n+1) maxCycle fuel faces (by omega)
         allCases (fun m less => lower.sound m (by omega)) G noCycle)
 
 /-- Replay and compose the actual certificate proofs in dimensional order.
@@ -177,10 +187,10 @@ def replayRange (cases : Array (List String)) : (n : Nat) → IO (Option (FixedR
             (rankedFormula (n+1) k depth faceDepth) path then
           IO.println s!"Dimension {n+1}: {actions} checked actions"
           return some (rankedRangeStep lower k depth faceDepth unsat)
-      else if mode == "root" || mode == "strong-root" then
-        let strong := mode == "strong-root"
-        let some batch ← replayRootBatch strong (n+1) k depth faceDepth path (rootParameters (n+1)) | return none
-        return some (rootRangeStep lower strong k depth faceDepth batch)
+      else if mode == "root" || mode == "strong-root" || mode == "ordered-root" then
+        let variant : RootVariant := if mode == "root" then .basic else if mode == "strong-root" then .strong else .ordered
+        let some batch ← replayRootBatch variant (n+1) k depth faceDepth path (rootParameters (n+1)) | return none
+        return some (rootRangeStep lower variant k depth faceDepth batch)
       else if mode == "ranked-anchor" then
         let directory : System.FilePath := path
         if let .proved actions anchorProof ← StreamingLRAT.checkCertificate

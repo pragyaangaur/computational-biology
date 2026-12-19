@@ -12,8 +12,8 @@ ROOT = Path(__file__).resolve().parent
 def command(arguments):
     mode, *parameters = arguments
     executables = ROOT / '.lake/build/bin'
-    if mode in ('root', 'strong-root'):
-        return [str(executables / 'root_decision'), *(['--strong'] if mode == 'strong-root' else []), *parameters]
+    if mode in ('root', 'strong-root', 'ordered-root'):
+        return [str(executables / 'root_decision'), *(['--strong'] if mode == 'strong-root' else ['--ordered'] if mode == 'ordered-root' else []), *parameters]
     if mode in ('internal', 'ranked-internal'):
         return [str(executables / 'internal_anchor_decision'), *(['--ranked'] if mode == 'ranked-internal' else []), *parameters]
     return [str(executables / 'shared_decision'), *arguments]

@@ -88,15 +88,17 @@ theorem relabel_root_iff (G : Network (Fin n)) (r : VertexRelabel (Fin n) (Fin n
 
 /-- An acyclic positive dependency graph can be relabeled so all its positive
 edges enter higher labels. -/
-theorem positive_order_and_root_prefix_exists (G : Network (Fin n)) (acyclicG : acyclic G.positive) :
+theorem positive_order_with_sorted_ancestors_exists (G : Network (Fin n)) (acyclicG : acyclic G.positive) :
     ∃ r : VertexRelabel (Fin n) (Fin n),
       (∀ i j, (relabelNetwork G r).positive i j → i.val < j.val) ∧
       (∀ i j, i.val < j.val → (∀ u, ¬ (relabelNetwork G r).positive u j) →
-        ∀ u, ¬ (relabelNetwork G r).positive u i) := by
+        ∀ u, ¬ (relabelNetwork G r).positive u i) ∧
+      (∀ i j : Fin n, i.val < j.val →
+        (positiveAncestors G (r.forward i)).length ≤ (positiveAncestors G (r.forward j)).length) := by
   classical
   obtain ⟨r, _, sorted⟩ := sorting_preserves_prefix n 0 (Nat.zero_le n)
     (fun v => (positiveAncestors G v).length)
-  refine ⟨r, ?_, ?_⟩
+  refine ⟨r, ?_, ?_, fun i j order => sorted i j (Nat.zero_le _) order⟩
   · intro i j edge
     have strict := positive_ancestor_count_lt G acyclicG (r.forward i) (r.forward j) edge
     by_cases ordered : i.val < j.val
@@ -118,6 +120,14 @@ theorem positive_order_and_root_prefix_exists (G : Network (Fin n)) (acyclicG : 
     have countI : (positiveAncestors G (r.forward i)).length = 1 := by omega
     exact (relabel_root_iff G r i).mpr
       ((root_ancestor_count G acyclicG (r.forward i)).mp countI)
+
+theorem positive_order_and_root_prefix_exists (G : Network (Fin n)) (acyclicG : acyclic G.positive) :
+    ∃ r : VertexRelabel (Fin n) (Fin n),
+      (∀ i j, (relabelNetwork G r).positive i j → i.val < j.val) ∧
+      (∀ i j, i.val < j.val → (∀ u, ¬ (relabelNetwork G r).positive u j) →
+        ∀ u, ¬ (relabelNetwork G r).positive u i) := by
+  obtain ⟨r,topo,down,_⟩ := positive_order_with_sorted_ancestors_exists G acyclicG
+  exact ⟨r,topo,down⟩
 
 theorem positive_topological_order_exists (G : Network (Fin n)) (acyclicG : acyclic G.positive) :
     ∃ r : VertexRelabel (Fin n) (Fin n),
@@ -164,6 +174,50 @@ theorem positive_root_partition_exists (G : Network (Fin n)) (acyclicG : acyclic
   obtain ⟨k, bound, initialSegment⟩ := finite_prefix_exists
     (fun i => ∀ u, ¬ (relabelNetwork G r).positive u i) down
   exact ⟨r,k,bound,topo,initialSegment⟩
+
+theorem relabel_positive_reach (G : Network B) (r : VertexRelabel A B) (i j : A) :
+    Reach (relabelNetwork G r).positive i j ↔ Reach G.positive (r.forward i) (r.forward j) := by
+  constructor
+  · intro path
+    induction path with
+    | refl => exact Reach.refl _
+    | cons edge _ ih => exact Reach.cons edge ih
+  · intro path
+    have mapped : ∀ u v, Reach G.positive u v →
+        Reach (relabelNetwork G r).positive (r.backward u) (r.backward v) := by
+      intro u v reach
+      induction reach with
+      | refl => exact Reach.refl _
+      | cons edge _ ih =>
+        exact Reach.cons (by simpa [relabelNetwork,r.rightInverse] using edge) ih
+    simpa [r.leftInverse] using mapped _ _ path
+
+theorem relabel_positive_ancestor_count (G : Network (Fin n)) (r : VertexRelabel (Fin n) (Fin n)) (i : Fin n) :
+    (positiveAncestors (relabelNetwork G r) i).length =
+      (positiveAncestors G (r.forward i)).length := by
+  classical
+  unfold positiveAncestors
+  have perm := (relabel_finRange_perm r).filter (fun j => decide (Reach G.positive j (r.forward i)))
+  rw [List.filter_map] at perm
+  have same : (fun j : Fin n => decide (Reach (relabelNetwork G r).positive j i)) =
+      (fun j : Fin n => decide (Reach G.positive (r.forward j) (r.forward i))) := by
+    funext j
+    apply Bool.eq_iff_iff.mpr
+    simp [relabel_positive_reach]
+  rw [same]
+  simpa [Function.comp_def] using perm.length_eq
+
+theorem positive_sorted_root_partition_exists (G : Network (Fin n)) (acyclicG : acyclic G.positive) :
+    ∃ (r : VertexRelabel (Fin n) (Fin n)) (k : Nat), k ≤ n ∧
+      (∀ i j, (relabelNetwork G r).positive i j → i.val < j.val) ∧
+      (∀ i, (∀ u, ¬ (relabelNetwork G r).positive u i) ↔ i.val < k) ∧
+      (∀ i j : Fin n, i.val < j.val → (positiveAncestors (relabelNetwork G r) i).length ≤
+        (positiveAncestors (relabelNetwork G r) j).length) := by
+  obtain ⟨r,topo,down,sorted⟩ := positive_order_with_sorted_ancestors_exists G acyclicG
+  obtain ⟨k,bound,initialSegment⟩ := finite_prefix_exists (fun i => ∀ u, ¬ (relabelNetwork G r).positive u i) down
+  exact ⟨r,k,bound,topo,initialSegment,fun i j before => by
+    rw [relabel_positive_ancestor_count,relabel_positive_ancestor_count]
+    exact sorted i j before⟩
 
 #print axioms positive_topological_order_exists
 #print axioms positive_root_partition_exists

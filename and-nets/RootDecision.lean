@@ -5,6 +5,8 @@ public import FiniteDecision
 public import FaceEncoding
 public import SharedCircuit
 public import StrongEncoding
+public import AncestorOrderEncoding
+public import RankedEncoding
 
 @[expose] public section
 
@@ -118,6 +120,12 @@ def strongRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (Input
 def strongRootFormula (n roots maxCycle fuel faces : Nat) : Std.Sat.CNF Nat :=
   numberFormula (compileSharedAssertions (strongRootAssertions n roots maxCycle fuel faces))
 
+def orderedRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
+  rankedAssertions n maxCycle fuel faces ++ positiveOrderAssertions n roots ++ ancestorCountOrderAssertions n
+
+def orderedRootFormula (n roots maxCycle fuel faces : Nat) : Std.Sat.CNF Nat :=
+  numberFormula (compileSharedAssertions (orderedRootAssertions n roots maxCycle fuel faces))
+
 /-- Refuting every possible positive root count proves the dimension theorem
 directly, without any internal anchor-existence premise. -/
 theorem root_partition_formula_sound_nonempty (n maxCycle fuel faces : Nat) (nonempty : 0 < n)
@@ -186,6 +194,39 @@ theorem strong_root_partition_formula_sound (n maxCycle fuel faces : Nat) (nonem
     exact False.elim (unsat_compilation_refutes _ (shared_unsat_refutes _
       ((numberFormula_unsat_iff _).mp (unsat roots rootLower bound))) ⟨_,satisfied⟩)
 
+theorem ordered_root_partition_formula_sound (n maxCycle fuel faces : Nat) (nonempty : 0 < n)
+    (unsat : ∀ roots, 2 ≤ roots → roots ≤ n → (orderedRootFormula n roots maxCycle fuel faces).Unsat)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x)
+    (G : Network (Fin n)) (noCycle : NoDerivativeNegativeCycle G) : ∃ x, fixed G x := by
+  classical
+  apply finite_fixed_of_disjoint n smaller _ G noCycle
+  intro original disjoint originalNoCycle
+  by_cases found : ∃ x, fixed original x
+  · exact found
+  · have noFixed : ∀ x, ¬ fixed original x := fun x h => found ⟨x,h⟩
+    have conditions := finite_minimal_conditions original disjoint originalNoCycle noFixed smaller
+    obtain ⟨normal,normalDisjoint,normalNoCycle,normalNoFixed,normalized⟩ :=
+      normalized_minimum_counterexample original conditions disjoint originalNoCycle noFixed
+    have normalConditions := finite_minimal_conditions normal normalDisjoint normalNoCycle normalNoFixed smaller
+    obtain ⟨r,roots,bound,order,root,sorted⟩ := positive_sorted_root_partition_exists normal normalConditions.positiveAcyclic
+    let H := relabelNetwork normal r
+    have hDisjoint : ∀ a b, H.positive a b → ¬ H.negative a b := fun a b => normalDisjoint _ _
+    have hNoCycle := relabel_no_negative_cycle normal r normalNoCycle
+    have hNoFixed : ∀ x, ¬ fixed H x := fun x fixed => normalNoFixed _ (relabel_fixed normal r x fixed)
+    have hConditions := finite_minimal_conditions H hDisjoint hNoCycle hNoFixed smaller
+    have hNormalized := relabel_normalized_unary normal r normalized
+    have rootLower := minimum_two_positive_roots H nonempty roots order root hConditions hDisjoint hNoCycle hNoFixed
+    have satisfied : ∀ e ∈ orderedRootAssertions n roots maxCycle fuel faces,
+        e.evaluate (assignmentOfNetwork H) = true := by
+      intro e member
+      simp only [orderedRootAssertions,List.mem_append] at member
+      rcases member with (structural | ordered) | ancestors
+      · exact ranked_assertions_valid H maxCycle fuel faces hConditions hNormalized hDisjoint hNoCycle hNoFixed smaller e structural
+      · exact positive_order_assertions_valid H roots order root e ordered
+      · exact ancestor_count_order_assertions_valid H sorted e ancestors
+    exact False.elim (unsat_compilation_refutes _ (shared_unsat_refutes _
+      ((numberFormula_unsat_iff _).mp (unsat roots rootLower bound))) ⟨_,satisfied⟩)
+
 theorem root_partition_formula_sound (n maxCycle fuel faces : Nat)
     (unsat : ∀ roots ≤ n, (rootFormula n roots maxCycle fuel faces).Unsat)
     (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x)
@@ -202,7 +243,8 @@ def rootMain (args : List String) : IO UInt32 := do
   let mapOnly := args.head? == some "--map"
   let rest := if checkOnly || mapOnly then args.drop 1 else args
   let strong := rest.head? == some "--strong"
-  let rest := if strong then rest.drop 1 else rest
+  let ordered := rest.head? == some "--ordered"
+  let rest := if strong || ordered then rest.drop 1 else rest
   match rest with
   | [dimension, rootCount, maxCycle, fuel, faces, path] =>
     let some n := dimension.toNat? | throw (IO.userError "Expected dimension")
@@ -210,7 +252,8 @@ def rootMain (args : List String) : IO UInt32 := do
     let some k := maxCycle.toNat? | throw (IO.userError "Expected maximum cycle length")
     let some depth := fuel.toNat? | throw (IO.userError "Expected positive reachability depth")
     let some faceDepth := faces.toNat? | throw (IO.userError "Expected face depth")
-    let assertions := if strong then strongRootAssertions n roots k depth faceDepth else rootAssertions n roots k depth faceDepth
+    let assertions := if ordered then orderedRootAssertions n roots k depth faceDepth
+      else if strong then strongRootAssertions n roots k depth faceDepth else rootAssertions n roots k depth faceDepth
     let raw := compileSharedAssertions assertions
     if mapOnly then
       exportNetworkMap n raw path
@@ -226,9 +269,10 @@ def rootMain (args : List String) : IO UInt32 := do
     IO.println s!"{formula.numLiterals} variables, {formula.clauses.size} clauses"
     return 0
   | _ =>
-    IO.eprintln "Usage: root_decision [--check|--map] [--strong] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
+    IO.eprintln "Usage: root_decision [--check|--map] [--strong|--ordered] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
     return 2
 
+#print axioms ordered_root_partition_formula_sound
 #print axioms strong_root_partition_formula_sound
 #print axioms root_partition_formula_sound_nonempty
 #print axioms root_partition_formula_sound

@@ -16,6 +16,18 @@ on:
         description: Maximum cycle anchor length
         type: number
         default: 10
+      anchor_pairs:
+        description: Optional JSON list of anchor pairs to restrict the search
+        type: string
+        default: '[]'
+      expanded_zero_faces:
+        description: Add expanded negative equations and all zero-face propagation
+        type: boolean
+        default: false
+      face_rank:
+        description: Add signed SCC ranking on single-coordinate face witnesses
+        type: boolean
+        default: false
       max_cycle:
         description: Maximum cycle length constrained in the initial CNF
         type: number
@@ -65,6 +77,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Select uncertified cases
         id: remaining
+        env:
+          REQUESTED_PAIRS: ${{ inputs.anchor_pairs }}
         run: |
           python3 - <<'PYCODE'
           import json, os
@@ -96,6 +110,11 @@ jobs:
               cases = [c for c in cases if (c['length'], c['distance'], c['degree'], c['input_kind']) not in checked
                        and (c['length'], c['distance'], 'multiple', c['input_kind']) not in checked
                        and (not large_count_split or (c['length'], c['distance'], 'three-plus', c['input_kind']) not in checked)]
+          requested_pairs = json.loads(os.environ['REQUESTED_PAIRS'])
+          assert all(type(k) is int and type(d) is int and 2 <= k < dimension and 1 <= d < k for k,d in requested_pairs)
+          if requested_pairs:
+              allowed = set(map(tuple, requested_pairs))
+              cases = [case for case in cases if (case['length'], case['distance']) in allowed]
           with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
               f.write('cases=' + json.dumps(cases) + '\n')
           PYCODE
@@ -132,6 +151,12 @@ jobs:
           flags=()
           if [ "${{ inputs.strong_zero_faces }}" = true ]; then
             flags+=(--face-closure --multi-zero-closure --descendant-closure --zero-face-order)
+          fi
+          if [ "${{ inputs.expanded_zero_faces }}" = true ]; then
+            flags+=(--anchored-collapsed --collapsed-zero-faces --all-zero-faces --anchor-complement-faces)
+          fi
+          if [ "${{ inputs.face_rank }}" = true ]; then
+            flags+=(--face-rank)
           fi
           if [ "${{ inputs.triangle_split }}" = true ] || [ "${{ inputs.triangle_input_split }}" = true ] || [ "${{ inputs.triangle_count_split }}" = true ] || [ "${{ inputs.triangle_large_count_split }}" = true ]; then
             flags+=(--anchor-sign 7 --anchor-external-order --anchor-faces --anchor-external-degree "${{ matrix.degree }}")

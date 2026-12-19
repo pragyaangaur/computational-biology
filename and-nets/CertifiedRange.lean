@@ -3,6 +3,7 @@ module
 public import SharedDecision
 public import InternalAnchorDecision
 public import MixedRootEncoding
+public import TwoTargetTemplates
 public import RuetWitness
 
 @[expose] public section
@@ -325,6 +326,40 @@ def mixedRootStrictRangeStep (lower : FixedRange n)
       (List.mem_filter.mpr ⟨List.mem_range.mpr (by omega), decide_eq_true low⟩))
     (fun m less => lower.sound m (by omega)))
 
+structure TargetTemplateBatch (n : Nat) (cases : List TargetTemplate) : Type where
+  sound : ∀ template ∈ cases, TargetTemplateCase n template
+
+def replayTargetTemplateBatch (n : Nat) (directory : System.FilePath) :
+    (cases : List TargetTemplate) → IO (Option (TargetTemplateBatch n cases))
+  | [] => pure (some ⟨fun template member => False.elim (List.not_mem_nil member)⟩)
+  | template :: rest => do
+    let description ← IO.FS.readFile (directory / s!"template-{template.first}-{template.second}-{template.third}.txt")
+    let parts := description.trimAscii.toString.splitOn "|"
+    let ["target-template",maxCycle,fuel,faces,path] := parts | return none
+    let k ← parseNat maxCycle
+    let depth ← parseNat fuel
+    let faceDepth ← parseNat faces
+    let .proved actions unsat ← StreamingLRAT.checkCertificate (targetTemplateFormula n k depth faceDepth template) path
+      | return none
+    IO.println s!"Two-target template {template.first},{template.second},{template.third}: {actions} checked actions"
+    let some tail ← replayTargetTemplateBatch n directory rest | return none
+    let certificate : TargetTemplateCase n template := ⟨k,depth,faceDepth,unsat⟩
+    return some ⟨fun t member =>
+      if eq : t = template then eq.symm ▸ certificate
+      else tail.sound t ((List.mem_cons.mp member).resolve_left eq)⟩
+
+def templateOrdinaryRootParameters (n : Nat) : List Nat :=
+  (List.range (n-2)).filter fun roots => decide (2 ≤ roots)
+
+def mixedRootTemplateRangeStep (lower : FixedRange n)
+    (ordinary : MixedRootBatch (n+1) (templateOrdinaryRootParameters (n+1)))
+    (templates : TargetTemplateBatch (n+1) (targetTemplates (n+1))) : FixedRange (n+1) :=
+  lower.extend (mixed_root_partition_template_sound (n+1) (by omega)
+    (fun roots low high => ordinary.sound roots
+      (List.mem_filter.mpr ⟨List.mem_range.mpr (by omega), decide_eq_true low⟩))
+    (fun template valid => templates.sound template ((target_template_mem _ _).mpr valid))
+    (fun m less => lower.sound m (by omega)))
+
 /-- Replay and compose the actual certificate proofs in dimensional order.
 The successful result contains a proof of the full mathematical statement. -/
 def replayRange (cases : Array (List String)) : (n : Nat) → IO (Option (FixedRange n))
@@ -341,6 +376,10 @@ def replayRange (cases : Array (List String)) : (n : Nat) → IO (Option (FixedR
   | n+1 => do
     let some lower ← replayRange cases n | return none
     match cases[n+1]! with
+    | ["mixed-root-templates", path] =>
+      let some ordinary ← replayMixedRootBatch (n+1) path (templateOrdinaryRootParameters (n+1)) | return none
+      let some templates ← replayTargetTemplateBatch (n+1) path (targetTemplates (n+1)) | return none
+      return some (mixedRootTemplateRangeStep lower ordinary templates)
     | ["mixed-root-strict", path] =>
       let some batch ← replayMixedRootBatch (n+1) path (strictRootParameters (n+1)) | return none
       return some (mixedRootStrictRangeStep lower batch)

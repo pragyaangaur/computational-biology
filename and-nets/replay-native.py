@@ -79,6 +79,31 @@ def complete_split_cases(records):
     return complete
 
 
+def template_cuts(dimension):
+    return {(first, second, third)
+            for first in range(2, dimension + 1)
+            for second in range(first + 2, dimension + 1)
+            for third in range(second + 2, dimension + 1)}
+
+
+def complete_template_cases(records):
+    groups = {}
+    for record in records:
+        mode, dimension, *parameters = record['arguments']
+        if mode != 'target-template':
+            continue
+        dimension = int(dimension)
+        cuts = tuple(map(int, parameters[:3]))
+        if cuts not in template_cuts(dimension):
+            continue
+        group = groups.setdefault(dimension, {})
+        previous = group.get(cuts)
+        if previous is None or record['clauses'] < previous['clauses']:
+            group[cuts] = record
+    return {dimension: group for dimension, group in groups.items()
+            if set(group) == template_cuts(dimension)}
+
+
 def split_generator_args(record):
     mode, *case, mask = record['arguments']
     flag = {'split-source-root': '--source', 'split-state-root': '--state-ranks',
@@ -91,6 +116,7 @@ def replay(limit):
     records = json.loads((ROOT / 'native-formal-certificates.json').read_text())
     single, roots, anchors, internal = native_cases(records)
     splits = complete_split_cases(records)
+    templates = complete_template_cases(records)
     subprocess.run(['lake', 'build', 'finite_decision', 'shared_decision', 'root_decision',
                     'internal_anchor_decision', 'certified_range'], cwd=ROOT, check=True)
     binpath = ROOT / '.lake/build/bin'
@@ -132,13 +158,17 @@ def replay(limit):
                     if previous is None or record['clauses'] < previous['clauses']:
                         mixed_roots[count] = record
             split_roots = {count: batch for (n,count), batch in splits.items() if n == dimension}
-            if set(range(2, dimension-1)) <= set(mixed_roots) | set(split_roots):
+            available = set(mixed_roots) | set(split_roots)
+            full = set(range(2, dimension-1)) <= available
+            use_templates = (not full and set(range(2, dimension-2)) <= available
+                             and (dimension in templates or not template_cuts(dimension)))
+            if full or use_templates:
                 prefix.mkdir()
                 flags = {'root': [], 'strong-root': ['--strong'],
                          'ordered-root': ['--ordered'], 'degree-root': ['--degree'],
                          'pair-root': ['--pair'], 'lex-root': ['--lex'], 'compact-root': ['--compact'], 'counter-root': ['--counter'], 'exact-root': ['--exact'], 'face-root': ['--root-faces'], 'singleton-root': ['--singleton-faces'], 'source-root': ['--source'], 'state-root': ['--state-ranks'], 'activation-root': ['--activation-ranks'], 'union-root': ['--union-ranks'], 'sink-root': ['--sink'], 'sink-union-root': ['--sink-union'], 'source-three-root': ['--source-three'], 'source-three-union-root': ['--source-three-union'], 'parity-root': ['--parity-closure'], 'missing-root': ['--missing-sources'], 'missing-parity-root': ['--missing-parity'], 'cooccurring-root': ['--cooccurring-sources'], 'blocker-root': ['--omitted-blockers'], 'flat-missing-root': ['--flat-missing-sources'], 'flat-blocker-root': ['--flat-omitted-blockers'], 'nary-missing-root': ['--nary-missing-sources'], 'nary-blocker-root': ['--nary-omitted-blockers'], 'nary-reachable-blocker-root': ['--nary-reachable-blockers'],
                          'refined-strong-root': ['--strong'], 'refined-ordered-root': ['--ordered'], 'refined-compact-root': ['--compact'], 'refined-sink-root': ['--sink'], 'refined-source-three-root': ['--source-three'], 'refined-sink-union-root': ['--sink-union'], 'refined-parity-closure-root': ['--parity-closure'], 'refined-missing-sources-root': ['--missing-sources'], 'refined-missing-parity-root': ['--missing-parity'], 'refined-cooccurring-sources-root': ['--cooccurring-sources'], 'refined-nary-missing-sources-root': ['--nary-missing-sources'], 'refined-nary-omitted-blockers-root': ['--nary-omitted-blockers']}
-                for count in range(2, dimension-1):
+                for count in range(2, dimension-2 if use_templates else dimension-1):
                     if count not in mixed_roots:
                         batch = split_roots[count]
                         mode, _, _, *parameters, _ = batch[0]['arguments']
@@ -163,7 +193,16 @@ def replay(limit):
                         extra.append(str(trace))
                     proof = regenerate(binpath / 'root_decision', args, record, prefix / f'root-{count}')
                     (prefix / f'root-{count}.txt').write_text('|'.join([mode, *parameters, *extra, str(proof)]))
-                cases.append(f'mixed-root-strict|{prefix}')
+                if use_templates:
+                    subprocess.run(['lake', 'build', 'target_template_decision'], cwd=ROOT, check=True)
+                    for cuts, record in sorted(templates.get(dimension, {}).items()):
+                        _, _, *parameters = record['arguments']
+                        label = 'template-' + '-'.join(map(str, cuts))
+                        proof = regenerate(binpath / 'target_template_decision', [str(dimension), *parameters], record, prefix / label)
+                        (prefix / f'{label}.txt').write_text('|'.join(['target-template', *parameters[3:], str(proof)]))
+                    cases.append(f'mixed-root-templates|{prefix}')
+                else:
+                    cases.append(f'mixed-root-strict|{prefix}')
                 continue
             complete_anchors = [(key, batch) for key, batch in anchors.items()
                                if key[0] == dimension and (key[0], key[2]) in internal

@@ -1,6 +1,6 @@
 module
 
-public import RootDecision
+public import MixedRootEncoding
 
 @[expose] public section
 
@@ -8,10 +8,10 @@ namespace AndNet
 
 /-- Place the two positive-input targets first, followed by the roots. -/
 def targetFront (n roots : Nat) (count : roots+2 = n) (i : Fin n) : Fin n :=
-  if i.val < 2 then ⟨roots+i.val,by omega⟩ else ⟨i.val-2,by have := i.isLt; omega⟩
+  if h : i.val < 2 then ⟨roots+i.val,by omega⟩ else ⟨i.val-2,by have := i.isLt; omega⟩
 
 def targetBack (n roots : Nat) (count : roots+2 = n) (i : Fin n) : Fin n :=
-  if i.val < roots then ⟨i.val+2,by omega⟩ else ⟨i.val-roots,by have := i.isLt; omega⟩
+  if h : i.val < roots then ⟨i.val+2,by omega⟩ else ⟨i.val-roots,by have := i.isLt; omega⟩
 
 def targetFrontRelabel (n roots : Nat) (count : roots+2 = n) : VertexRelabel (Fin n) (Fin n) where
   forward := targetFront n roots count
@@ -113,7 +113,7 @@ theorem sorted_target_cuts (n : Nat) (size : 2 ≤ n) (key : Fin n → Nat)
     ∃ first second third : Nat, 2 ≤ first ∧ first ≤ second ∧ second ≤ third ∧ third ≤ n ∧
       ∀ i : Fin n, 2 ≤ i.val →
         (key i < 1 ↔ i.val < first) ∧ (key i < 2 ↔ i.val < second) ∧ (key i < 3 ↔ i.val < third) := by
-  have prefix (threshold : Nat) : ∃ k ≤ n, 2 ≤ k ∧
+  have cutExists (threshold : Nat) : ∃ k ≤ n, 2 ≤ k ∧
       ∀ i : Fin n, 2 ≤ i.val → (key i < threshold ↔ i.val < k) := by
     obtain ⟨k, bound, initial⟩ := finite_prefix_exists (fun i : Fin n => i.val < 2 ∨ key i < threshold) (by
       intro i j ordered belongs
@@ -128,9 +128,9 @@ theorem sorted_target_cuts (n : Nat) (size : 2 ≤ n) (key : Fin n → Nat)
       omega
     refine ⟨k,bound,lower,fun i after => ?_⟩
     simpa [show ¬ i.val < 2 by omega] using initial i
-  obtain ⟨first, boundF, lowerF, cutF⟩ := prefix 1
-  obtain ⟨second,boundS,lowerS,cutS⟩ := prefix 2
-  obtain ⟨third,boundT,lowerT,cutT⟩ := prefix 3
+  obtain ⟨first, boundF, lowerF, cutF⟩ := cutExists 1
+  obtain ⟨second,boundS,lowerS,cutS⟩ := cutExists 2
+  obtain ⟨third,boundT,lowerT,cutT⟩ := cutExists 3
   have FS : first ≤ second := by
     by_cases le : first ≤ second
     · exact le
@@ -480,10 +480,17 @@ theorem target_template_assertions_valid (G : Network (Fin n)) (maxCycle fuel fa
     exact target_template_base_valid G maxCycle fuel faces template conditions normalized disjoint noCycle noFixed smaller original belongs
   · exact target_template_literals_valid G template matches conditions e fixed
 
+/-- A checked refutation may use its own cycle and face depth. -/
+structure TargetTemplateCase (n : Nat) (template : TargetTemplate) where
+  maxCycle : Nat
+  fuel : Nat
+  faces : Nat
+  unsat : (targetTemplateFormula n maxCycle fuel faces template).Unsat
+
 /-- Refuting every fixed positive template excludes the entire two-target
 root count without using any symmetry assumption about the negative graph. -/
-theorem two_target_template_refutations_sound (G : Network (Fin n)) (roots maxCycle fuel faces : Nat)
-    (count : roots+2 = n) (certificates : ∀ template, template.valid n → (targetTemplateFormula n maxCycle fuel faces template).Unsat)
+theorem two_target_template_refutations_sound (G : Network (Fin n)) (roots : Nat)
+    (count : roots+2 = n) (certificates : ∀ template, template.valid n → TargetTemplateCase n template)
     (order : ∀ j i, G.positive j i → j.val < i.val)
     (root : ∀ i, (∀ u, ¬ G.positive u i) ↔ i.val < roots)
     (conditions : FiniteMinimalConditions G) (normalized : ∀ i j s, UnaryRow G i j s → s = false)
@@ -504,9 +511,46 @@ theorem two_target_template_refutations_sound (G : Network (Fin n)) (roots maxCy
   have kNormalized := relabel_normalized_unary H second hNormalized
   have kConditions := finite_minimal_conditions K kDisjoint kNoCycle kNoFixed smaller
   obtain ⟨template,valid,matches⟩ := sorted_two_target_template_exists K (by omega) shape sorted kDisjoint kNoCycle kNoFixed smaller
-  have satisfies := target_template_assertions_valid K maxCycle fuel faces template matches kConditions kNormalized
-    kDisjoint kNoCycle kNoFixed smaller
-  exact nary_unsat_refutes _ ((numberFormula_unsat_iff _).mp (certificates template valid)) ⟨_,satisfies⟩
+  let certificate := certificates template valid
+  have satisfies := target_template_assertions_valid K certificate.maxCycle certificate.fuel certificate.faces template
+    matches kConditions kNormalized kDisjoint kNoCycle kNoFixed smaller
+  exact nary_unsat_refutes _ ((numberFormula_unsat_iff _).mp certificate.unsat) ⟨_,satisfies⟩
+
+/-- Compose the ordinary root partitions with the complete set of fixed
+positive templates for the highest admissible root count. -/
+theorem mixed_root_partition_template_sound (n : Nat) (nonempty : 0 < n)
+    (ordinary : ∀ roots, 2 ≤ roots → roots+2 < n → RootCaseCertificate n roots)
+    (templates : ∀ template, template.valid n → TargetTemplateCase n template)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x)
+    (G : Network (Fin n)) (noCycle : NoDerivativeNegativeCycle G) : ∃ x, fixed G x := by
+  classical
+  apply finite_fixed_of_disjoint n smaller _ G noCycle
+  intro original disjoint originalNoCycle
+  by_cases found : ∃ x, fixed original x
+  · exact found
+  · have noFixed : ∀ x, ¬ fixed original x := fun x h => found ⟨x,h⟩
+    have conditions := finite_minimal_conditions original disjoint originalNoCycle noFixed smaller
+    obtain ⟨normal,normalDisjoint,normalNoCycle,normalNoFixed,normalized⟩ :=
+      normalized_minimum_counterexample original conditions disjoint originalNoCycle noFixed
+    have normalConditions := finite_minimal_conditions normal normalDisjoint normalNoCycle normalNoFixed smaller
+    obtain ⟨r,roots,bound,order,root,sorted,lex⟩ := positive_lex_sorted_root_partition_exists normal normalConditions.positiveAcyclic
+    let H := relabelNetwork normal r
+    have hDisjoint : ∀ a b, H.positive a b → ¬ H.negative a b := fun a b => normalDisjoint _ _
+    have hNoCycle := relabel_no_negative_cycle normal r normalNoCycle
+    have hNoFixed : ∀ x, ¬ fixed H x := fun x fixed => normalNoFixed _ (relabel_fixed normal r x fixed)
+    have hConditions := finite_minimal_conditions H hDisjoint hNoCycle hNoFixed smaller
+    have hNormalized := relabel_normalized_unary normal r normalized
+    have rootLower := minimum_two_positive_roots H nonempty roots order root hConditions hDisjoint hNoCycle hNoFixed
+    have rootUpper := minimum_root_count_strict_upper H roots bound root hConditions hDisjoint hNoCycle hNoFixed smaller
+    by_cases highest : roots+2 = n
+    · exact False.elim (two_target_template_refutations_sound H roots highest templates order root hConditions hNormalized
+        hDisjoint hNoCycle hNoFixed smaller)
+    · let certificate := ordinary roots rootLower (by omega)
+      have satisfied := root_case_assertions_valid H roots certificate.config hConditions hNormalized hDisjoint
+        hNoCycle hNoFixed smaller order root sorted lex
+      exact False.elim (certificate.sound ⟨_,satisfied⟩)
+
+#print axioms mixed_root_partition_template_sound
 
 #print axioms two_target_template_refutations_sound
 

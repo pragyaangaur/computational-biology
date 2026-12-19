@@ -14,6 +14,8 @@ replay_module = runpy.run_path(str(ROOT / 'replay-native.py'))
 native_cases = replay_module['native_cases']
 regenerate = replay_module['regenerate']
 complete_split_cases = replay_module['complete_split_cases']
+complete_template_cases = replay_module['complete_template_cases']
+template_cuts = replay_module['template_cuts']
 split_generator_args = replay_module['split_generator_args']
 BINS = ROOT / '.lake/build/bin'
 
@@ -31,6 +33,7 @@ def make_plan(limit):
     records = json.loads((ROOT / 'native-formal-certificates.json').read_text())
     single, roots, anchors, internal = native_cases(records)
     splits = complete_split_cases(records)
+    templates = complete_template_cases(records)
     cases, groups = {}, []
 
     def add(case_id, generator, arguments, record):
@@ -57,9 +60,13 @@ def make_plan(limit):
                 if count not in mixed or record['clauses'] < mixed[count]['clauses']:
                     mixed[count] = record
         split_roots = {count: batch for (dimension,count), batch in splits.items() if dimension == n}
-        if set(range(2, n-1)) <= set(mixed) | set(split_roots):
+        available = set(mixed) | set(split_roots)
+        full = set(range(2, n-1)) <= available
+        use_templates = (not full and set(range(2, n-2)) <= available
+                         and (n in templates or not template_cuts(n)))
+        if full or use_templates:
             items = []
-            for count in range(2, n-1):
+            for count in range(2, n-2 if use_templates else n-1):
                 if count not in mixed:
                     batch = split_roots[count]
                     mode, _, _, *parameters, _ = batch[0]['arguments']
@@ -78,7 +85,17 @@ def make_plan(limit):
                 case_id = f'{n}-root-{count}'
                 add(case_id, 'root_decision', [*ROOT_FLAGS[mode], dimension, str(count), *parameters], record)
                 items.append({'case': case_id, 'count': count, 'mode': mode, 'parameters': parameters})
-            groups.append({'mode': 'mixed-root-strict', 'dimension': n, 'items': items})
+            if use_templates:
+                template_items = []
+                for cuts, record in sorted(templates.get(n, {}).items()):
+                    _, _, *parameters = record['arguments']
+                    case_id = f'{n}-template-' + '-'.join(map(str, cuts))
+                    add(case_id, 'target_template_decision', [dimension, *parameters], record)
+                    template_items.append({'case': case_id, 'cuts': cuts, 'parameters': parameters[3:]})
+                groups.append({'mode': 'mixed-root-templates', 'dimension': n,
+                               'items': items, 'templates': template_items})
+            else:
+                groups.append({'mode': 'mixed-root-strict', 'dimension': n, 'items': items})
             continue
         complete = [(key, batch) for key, batch in anchors.items()
                     if key[0] == n and (n, key[2]) in internal
@@ -135,7 +152,7 @@ def compose(plan, root):
             continue
         directory = root / f'dimension-{group["dimension"]}'
         directory.mkdir(exist_ok=True)
-        if mode in ('mixed-root', 'mixed-root-strict'):
+        if mode in ('mixed-root', 'mixed-root-strict', 'mixed-root-templates'):
             for item in group['items']:
                 if 'cases' in item:
                     (directory / f'root-{item["count"]}.txt').write_text('|'.join(
@@ -149,6 +166,10 @@ def compose(plan, root):
                     extra.append(str(trace))
                 (directory / f'root-{item["count"]}.txt').write_text(
                     '|'.join([item['mode'], *item['parameters'], *extra, str(proof(item['case']))]))
+            for item in group.get('templates', []):
+                label = 'template-' + '-'.join(map(str, item['cuts']))
+                (directory / f'{label}.txt').write_text('|'.join(
+                    ['target-template', *item['parameters'], str(proof(item['case']))]))
             descriptions.append(f'{mode}|{directory}')
         else:
             (directory / 'internal.lrat').hardlink_to(proof(group['internal']))

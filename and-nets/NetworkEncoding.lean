@@ -18,6 +18,7 @@ inductive InputAtom (V : Type) where
   | face (fixed : List (V × Bool)) (vertex : V)
   | faceRank (fixed : List (V × Bool)) (bound : Nat) (vertex : V) (threshold : Nat)
   | faceColor (fixed : List (V × Bool)) (bound : Nat) (vertex : V)
+  | threshold (sources : List V) (target : V) (ancestors : Bool) (count : Nat)
   deriving DecidableEq, Hashable
 
 def networkOfAssignment (assignment : InputAtom V → Bool) : Network V where
@@ -47,6 +48,8 @@ noncomputable def assignmentOfNetwork (G : Network V) : InputAtom V → Bool := 
     | .face fixed i => decide (selectedFace G fixed i)
     | .faceRank fixed bound i threshold => decide ((selectedRanking G fixed bound).1 i ≤ threshold)
     | .faceColor fixed bound i => (selectedRanking G fixed bound).2 i
+    | .threshold sources i ancestors count =>
+      decide (count ≤ (sources.filter (fun j => decide (if ancestors then Reach G.positive j i else G.negative j i))).length)
 
 theorem assignment_network_inverse (G : Network V) : networkOfAssignment (assignmentOfNetwork G) = G := by
   classical

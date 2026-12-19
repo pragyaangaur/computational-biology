@@ -11,6 +11,7 @@ public import CycleRefinement
 public import NegativeOnly
 public import RootLexOrdering
 public import ExprSimplification
+public import RootCounters
 
 @[expose] public section
 
@@ -180,6 +181,8 @@ def rootKnownValue (roots : Nat) : InputAtom (Fin n) → Option Bool
   | .neg j i => if j = i then some false else none
   | .ancestor j i =>
     if j = i then some true else if i.val < roots ∨ i.val ≤ j.val then some false else none
+  | .threshold sources _ _ count =>
+    if count = 0 then some true else if sources.length < count then some false else none
   | _ => none
 
 theorem ordered_reach_le (G : Network (Fin n))
@@ -238,12 +241,41 @@ theorem root_known_value_valid (G : Network (Fin n)) (roots : Nat)
         · have le := ordered_reach_le G order reach
           exact different (Fin.ext (Nat.le_antisymm le backwards))
       · contradiction
+  | threshold sources target ancestors count =>
+    simp only [rootKnownValue] at known
+    split at known
+    · rename_i zero
+      cases known
+      subst count
+      simp [assignmentOfNetwork]
+    · split at known
+      · rename_i tooLarge
+        cases known
+        apply Bool.eq_false_iff.mpr
+        intro present
+        have enough : count ≤ (sources.filter (fun j =>
+          decide (if ancestors then Reach G.positive j target else G.negative j target))).length := by
+          simpa [assignmentOfNetwork] using present
+        have bound := List.length_filter_le (fun j =>
+          decide (if ancestors then Reach G.positive j target else G.negative j target)) sources
+        omega
+      · contradiction
   | face _ _ | faceRank _ _ _ _ | faceColor _ _ _ => contradiction
 
-def compactRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
-  ((lexRootAssertions n roots maxCycle fuel faces).map (Expr.simplifyWith (rootKnownValue roots))).filter
+def compactAssertions (n roots : Nat) (base : List (Expr (InputAtom (Fin n)))) : List (Expr (InputAtom (Fin n))) :=
+  (base.map (Expr.simplifyWith (rootKnownValue roots))).filter
     (fun e => match e with | .constant true => false | _ => true) ++
   positiveOrderAssertions n roots ++ (List.finRange n).map fun i => .not (negativeAtom i i)
+
+def compactRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
+  compactAssertions n roots (lexRootAssertions n roots maxCycle fuel faces)
+
+def counterRootBase (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
+  rankedAssertions n maxCycle fuel faces ++ positiveOrderAssertions n roots ++
+    thresholdDefinitions n ++ counterRootOrdering n
+
+def counterRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
+  compactAssertions n roots (counterRootBase n roots maxCycle fuel faces)
 
 /-- Refuting every possible positive root count proves the dimension theorem
 directly, without any internal anchor-existence premise. -/
@@ -461,7 +493,8 @@ def rootMain (args : List String) : IO UInt32 := do
   let pair := rest.head? == some "--pair"
   let lex := rest.head? == some "--lex"
   let compact := rest.head? == some "--compact"
-  let rest := if strong || ordered || degree || pair || lex || compact then rest.drop 1 else rest
+  let counter := rest.head? == some "--counter"
+  let rest := if strong || ordered || degree || pair || lex || compact || counter then rest.drop 1 else rest
   match rest with
   | [dimension, rootCount, maxCycle, fuel, faces, path] =>
     let some n := dimension.toNat? | throw (IO.userError "Expected dimension")
@@ -473,7 +506,8 @@ def rootMain (args : List String) : IO UInt32 := do
       if strong || ordered then
         pure (refinedRootAssertions ordered n roots k depth faceDepth (← readCycleRefinement n file))
       else throw (IO.userError "Refinement requires --strong or --ordered")
-    else pure (if compact then compactRootAssertions n roots k depth faceDepth
+    else pure (if counter then counterRootAssertions n roots k depth faceDepth
+      else if compact then compactRootAssertions n roots k depth faceDepth
       else if lex then lexRootAssertions n roots k depth faceDepth
       else if pair then pairRootAssertions n roots k depth faceDepth
       else if degree then degreeRootAssertions n roots k depth faceDepth
@@ -494,7 +528,7 @@ def rootMain (args : List String) : IO UInt32 := do
     IO.println s!"{formula.numLiterals} variables, {formula.clauses.size} clauses"
     return 0
   | _ =>
-    IO.eprintln "Usage: root_decision [--check|--map] [--refine FILE] [--strong|--ordered|--degree|--pair|--lex|--compact] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
+    IO.eprintln "Usage: root_decision [--check|--map] [--refine FILE] [--strong|--ordered|--degree|--pair|--lex|--compact|--counter] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
     return 2
 
 #print axioms degree_root_partition_formula_sound

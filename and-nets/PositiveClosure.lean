@@ -244,6 +244,222 @@ theorem faceState_flip (S values : V → Prop) (x : {v : V // ¬ S v} → Prop)
         fun h => eq (congrArg Subtype.val h)
       simp [faceState, flip, fixed, eq, ne]
 
+/-- Conjunction of inputs to a row from vertices other than a single deleted vertex. -/
+def partialOutput (G : Network V) (v : V) (x : {j : V // j ≠ v} → Prop) (i : V) : Prop :=
+  (∀ j : {j : V // j ≠ v}, G.positive j.val i → x j) ∧
+    (∀ j : {j : V // j ≠ v}, G.negative j.val i → ¬ x j)
+
+/-- Substitute a deleted vertex with exclusively positive outgoing literals. -/
+def substitutePositive (G : Network V) (v : V) : Network {j : V // j ≠ v} where
+  positive j i := G.positive j.val i.val ∨ (G.positive v i.val ∧ G.positive j.val v)
+  negative j i := G.negative j.val i.val ∨ (G.positive v i.val ∧ G.negative j.val v)
+
+noncomputable def substitutionLift (G : Network V) (v : V)
+    (x : {j : V // j ≠ v} → Prop) : V → Prop :=
+  faceState (fun i => i = v) (fun _ => partialOutput G v x v) x
+
+/-- The original row at a lifted state has exactly its free literals and,
+    when the deleted vertex is a positive input, that vertex's substituted row. -/
+theorem substitution_original_output (G : Network V) (v : V)
+    (x : {j : V // j ≠ v} → Prop) (i : V)
+    (noNegative : ¬ G.negative v i) :
+    output G (substitutionLift G v x) i ↔
+      partialOutput G v x i ∧ (G.positive v i → partialOutput G v x v) := by
+  classical
+  constructor
+  · intro out
+    refine ⟨⟨?_, ?_⟩, ?_⟩
+    · intro j edge
+      simpa [substitutionLift, faceState, j.property] using out.1 j.val edge
+    · intro j edge
+      simpa [substitutionLift, faceState, j.property] using out.2 j.val edge
+    · intro edge
+      simpa [substitutionLift, faceState] using out.1 v edge
+  · rintro ⟨⟨positiveFree, negativeFree⟩, deleted⟩
+    constructor
+    · intro j edge
+      by_cases eq : j = v
+      · subst j
+        simpa [substitutionLift, faceState] using deleted edge
+      · simpa [substitutionLift, faceState, eq] using positiveFree ⟨j, eq⟩ edge
+    · intro j edge
+      by_cases eq : j = v
+      · subst j
+        exact False.elim (noNegative edge)
+      · simpa [substitutionLift, faceState, eq] using negativeFree ⟨j, eq⟩ edge
+
+/-- Conjunction substitution preserves each free row's output at the lift. -/
+theorem substitution_output (G : Network V) (v : V)
+    (x : {j : V // j ≠ v} → Prop) (i : {j : V // j ≠ v})
+    (noNegative : ¬ G.negative v i.val) :
+    output (substitutePositive G v) x i ↔ output G (substitutionLift G v x) i.val := by
+  rw [substitution_original_output G v x i.val noNegative]
+  constructor
+  · intro out
+    refine ⟨⟨fun j edge => out.1 j (Or.inl edge),
+      fun j edge => out.2 j (Or.inl edge)⟩, ?_⟩
+    intro edge
+    exact ⟨fun j p => out.1 j (Or.inr ⟨edge, p⟩),
+      fun j n => out.2 j (Or.inr ⟨edge, n⟩)⟩
+  · rintro ⟨⟨positiveFree, negativeFree⟩, deleted⟩
+    constructor
+    · intro j edge
+      rcases edge with edge | ⟨vToI, jToV⟩
+      · exact positiveFree j edge
+      · exact (deleted vToI).1 j jToV
+    · intro j edge
+      rcases edge with edge | ⟨vToI, jToV⟩
+      · exact negativeFree j edge
+      · exact (deleted vToI).2 j jToV
+
+/-- A fixed point of the positively substituted system lifts to the original,
+    and a fixed point of the lifted system is fixed on every remaining row. -/
+theorem substitution_fixed_iff (G : Network V) (v : V)
+    (x : {j : V // j ≠ v} → Prop)
+    (noNegative : ∀ i, ¬ G.negative v i) (noLoop : ¬ G.positive v v) :
+    fixed (substitutePositive G v) x ↔ fixed G (substitutionLift G v x) := by
+  classical
+  constructor
+  · intro fixedFree i
+    by_cases eq : i = v
+    · subst i
+      rw [substitution_original_output G v x v (noNegative v)]
+      simp [noLoop, substitutionLift, faceState]
+    · have reduced := fixedFree ⟨i, eq⟩
+      rw [substitution_output G v x ⟨i, eq⟩ (noNegative i)] at reduced
+      simpa [substitutionLift, faceState, eq] using reduced
+  · intro fixedOriginal i
+    rw [substitution_output G v x i (noNegative i.val)]
+    simpa [substitutionLift, faceState, i.property] using fixedOriginal i.val
+
+/-- Lift a reduced state with the deleted coordinate set to true, so every
+    original positive outgoing literal of that coordinate is satisfied. -/
+noncomputable def positiveLocalLift (v : V) (x : {j : V // j ≠ v} → Prop) : V → Prop :=
+  faceState (fun j => j = v) (fun _ => True) x
+
+def LocalRequirements (G : Network V) (x : V → Prop) (j i : V) : Prop :=
+  (∀ k, k ≠ j → G.positive k i → x k) ∧
+    (∀ k, k ≠ j → G.negative k i → ¬ x k)
+
+/-- The local requirements for an original edge survive positive substitution. -/
+theorem substitution_direct_requirements (G : Network V) (v : V)
+    (x : {j : V // j ≠ v} → Prop) (j i : {j : V // j ≠ v})
+    (noNegative : ∀ a, ¬ G.negative v a)
+    (active : LocalRequirements (substitutePositive G v) x j i) :
+    LocalRequirements G (positiveLocalLift v x) j.val i.val := by
+  classical
+  constructor
+  · intro k ne edge
+    by_cases eq : k = v
+    · simp [positiveLocalLift, faceState, eq]
+    · have subNe : (⟨k, eq⟩ : {j : V // j ≠ v}) ≠ j := fun h => ne (congrArg Subtype.val h)
+      simpa [positiveLocalLift, faceState, eq] using active.1 ⟨k, eq⟩ subNe (Or.inl edge)
+  · intro k ne edge
+    by_cases eq : k = v
+    · subst k
+      exact False.elim (noNegative i.val edge)
+    · have subNe : (⟨k, eq⟩ : {j : V // j ≠ v}) ≠ j := fun h => ne (congrArg Subtype.val h)
+      simpa [positiveLocalLift, faceState, eq] using active.2 ⟨k, eq⟩ subNe (Or.inl edge)
+
+/-- Inherited literals give an active edge into the deleted vertex followed
+    by an active positive edge from it to the original target. -/
+theorem substitution_path_requirements (G : Network V) (v : V)
+    (x : {j : V // j ≠ v} → Prop) (j i : {j : V // j ≠ v})
+    (noNegative : ∀ a, ¬ G.negative v a) (noLoop : ¬ G.positive v v)
+    (indirect : G.positive v i.val) (active : LocalRequirements (substitutePositive G v) x j i)
+    (noDirectPositive : ¬ G.positive j.val i.val) (noDirectNegative : ¬ G.negative j.val i.val) :
+    LocalRequirements G (positiveLocalLift v x) j.val v ∧
+      positiveLocal G (positiveLocalLift v x) v i.val := by
+  classical
+  constructor
+  · constructor
+    · intro k ne edge
+      by_cases eq : k = v
+      · subst k
+        exact False.elim (noLoop edge)
+      · have subNe : (⟨k, eq⟩ : {j : V // j ≠ v}) ≠ j := fun h => ne (congrArg Subtype.val h)
+        simpa [positiveLocalLift, faceState, eq] using active.1 ⟨k, eq⟩ subNe (Or.inr ⟨indirect, edge⟩)
+    · intro k ne edge
+      by_cases eq : k = v
+      · subst k
+        exact False.elim (noNegative v edge)
+      · have subNe : (⟨k, eq⟩ : {j : V // j ≠ v}) ≠ j := fun h => ne (congrArg Subtype.val h)
+        simpa [positiveLocalLift, faceState, eq] using active.2 ⟨k, eq⟩ subNe (Or.inr ⟨indirect, edge⟩)
+  · refine ⟨indirect, ?_, ?_⟩
+    · intro k ne edge
+      have diff : k ≠ j.val := fun eq => noDirectPositive (eq ▸ edge)
+      exact (substitution_direct_requirements G v x j i noNegative active).1 k diff edge
+    · intro k ne edge
+      have diff : k ≠ j.val := fun eq => noDirectNegative (eq ▸ edge)
+      exact (substitution_direct_requirements G v x j i noNegative active).2 k diff edge
+
+/-- A positive reduced local edge is either an original positive local edge
+    or a pair of positive original local edges at the common lifted state. -/
+theorem substitution_positive_local (G : Network V) (v : V)
+    (x : {j : V // j ≠ v} → Prop) (j i : {j : V // j ≠ v})
+    (noNegative : ∀ a, ¬ G.negative v a) (noLoop : ¬ G.positive v v)
+    (active : positiveLocal (substitutePositive G v) x j i)
+    (disjoint : ¬ (substitutePositive G v).negative j i) :
+    positiveLocal G (positiveLocalLift v x) j.val i.val ∨
+      (positiveLocal G (positiveLocalLift v x) j.val v ∧ positiveLocal G (positiveLocalLift v x) v i.val) := by
+  classical
+  by_cases direct : G.positive j.val i.val
+  · exact Or.inl ⟨direct, substitution_direct_requirements G v x j i noNegative active.2⟩
+  · rcases active.1 with direct' | ⟨indirect, source⟩
+    · exact False.elim (direct direct')
+    · have path := substitution_path_requirements G v x j i noNegative noLoop indirect active.2
+        direct (fun negative => disjoint (Or.inl negative))
+      exact Or.inr ⟨⟨source, path.1⟩, path.2⟩
+
+/-- A negative reduced local edge lifts to a negative original edge or a
+    negative edge followed by a positive one at the same state. -/
+theorem substitution_negative_local (G : Network V) (v : V)
+    (x : {j : V // j ≠ v} → Prop) (j i : {j : V // j ≠ v})
+    (noNegative : ∀ a, ¬ G.negative v a) (noLoop : ¬ G.positive v v)
+    (active : negativeLocal (substitutePositive G v) x j i)
+    (disjoint : ¬ (substitutePositive G v).positive j i) :
+    negativeLocal G (positiveLocalLift v x) j.val i.val ∨
+      (negativeLocal G (positiveLocalLift v x) j.val v ∧ positiveLocal G (positiveLocalLift v x) v i.val) := by
+  classical
+  by_cases direct : G.negative j.val i.val
+  · exact Or.inl ⟨direct, substitution_direct_requirements G v x j i noNegative active.2⟩
+  · rcases active.1 with direct' | ⟨indirect, source⟩
+    · exact False.elim (direct direct')
+    · have path := substitution_path_requirements G v x j i noNegative noLoop indirect active.2
+        (fun positive => disjoint (Or.inl positive)) direct
+      exact Or.inr ⟨⟨source, path.1⟩, path.2⟩
+
+/-- Directed walks with a Boolean sign equal to the parity of negative edges. -/
+inductive SignedWalk (positive negative : V → V → Prop) : V → V → Bool → Prop where
+  | nil (u : V) : SignedWalk positive negative u u false
+  | pos {u v w : V} {parity : Bool} : positive u v →
+      SignedWalk positive negative v w parity → SignedWalk positive negative u w parity
+  | neg {u v w : V} {parity : Bool} : negative u v →
+      SignedWalk positive negative v w parity → SignedWalk positive negative u w (!parity)
+
+/-- The local lift preserves the sign and endpoints of every signed walk through
+    nonconflicting reduced input literals. Contradictory rows have no actual
+    local derivative, so they cannot contribute an opposing literal pair. -/
+theorem substitution_signed_walk (G : Network V) (v : V)
+    (x : {j : V // j ≠ v} → Prop) (j i : {j : V // j ≠ v}) (parity : Bool)
+    (noNegative : ∀ a, ¬ G.negative v a) (noLoop : ¬ G.positive v v)
+    (walk : SignedWalk
+      (fun a b => positiveLocal (substitutePositive G v) x a b ∧ ¬ (substitutePositive G v).negative a b)
+      (fun a b => negativeLocal (substitutePositive G v) x a b ∧ ¬ (substitutePositive G v).positive a b)
+      j i parity) :
+    SignedWalk (positiveLocal G (positiveLocalLift v x)) (negativeLocal G (positiveLocalLift v x))
+      j.val i.val parity := by
+  induction walk with
+  | nil u => exact SignedWalk.nil u.val
+  | @pos a b c parity edge tail ih =>
+    rcases substitution_positive_local G v x a b noNegative noLoop edge.1 edge.2 with direct | ⟨first, second⟩
+    · exact SignedWalk.pos direct ih
+    · exact SignedWalk.pos first (SignedWalk.pos second ih)
+  | @neg a b c parity edge tail ih =>
+    rcases substitution_negative_local G v x a b noNegative noLoop edge.1 edge.2 with direct | ⟨first, second⟩
+    · exact SignedWalk.neg direct ih
+    · exact SignedWalk.neg first (SignedWalk.pos second ih)
+
 inductive Reach (edge : V → V → Prop) : V → V → Prop where
   | refl (v : V) : Reach edge v v
   | cons {u v w : V} : edge u v → Reach edge v w → Reach edge u w
@@ -469,6 +685,10 @@ theorem no_single_negative_cycle (G : Network V) (j i : V)
   positive_closure_minimal G j j i faceFixed noFixed noNegative (Reach.refl j) path
 
 #print axioms expanded_fixed_iff
+#print axioms substitution_signed_walk
+#print axioms substitution_positive_local
+#print axioms substitution_negative_local
+#print axioms substitution_fixed_iff
 #print axioms face_output_iff
 #print axioms faceState_flip
 #print axioms local_iff_changed_output

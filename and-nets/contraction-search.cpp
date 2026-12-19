@@ -91,7 +91,7 @@ void add_minimum_closure(Solver& solver) {
 }
 
 int main(int argc, char** argv) {
-    if (argc < 5 || argc > 7) return 2;
+    if (argc < 5 || argc == 8 || argc > 9) return 2;
     Network original{};
     std::ifstream in(argv[1]);
     if (!(in >> original.n) || original.n < 2 || original.n > 12) return 2;
@@ -100,15 +100,20 @@ int main(int argc, char** argv) {
     const int seconds = std::stoi(argv[2]), randomSeed = std::stoi(argv[3]);
     const std::string output = argv[4];
     const std::string mode = argc >= 6 ? argv[5] : "merged";
-    const bool structural = argc == 7 && std::string(argv[6]) == "minimum-closure";
-    if (argc == 7 && !structural) return 2;
-    const int width = mode == "merged" ? 0 : mode == "extra-row" ? 1 : mode == "two-rows" ? 2 : -1;
+    const bool structural = argc >= 7 && std::string(argv[6]) == "minimum-closure";
+    if (argc >= 7 && !structural) return 2;
+    const int width = mode == "merged" ? 0 : mode == "extra-row" ? 1 : mode == "two-rows" ? 2 : mode == "three-rows" ? 3 : -1;
     if (width < 0) return 2;
     int best = 1 << 30;
     std::vector<std::pair<int, int>> pairs;
     for (int a = 0; a < original.n; ++a)
         for (int b = a + 1; b < original.n; ++b)
             pairs.push_back({a, b});
+    if (argc == 9) {
+        const int a = std::stoi(argv[7]), b = std::stoi(argv[8]);
+        if (a < 0 || a >= b || b >= original.n) return 2;
+        pairs = {{a, b}};
+    }
     std::mt19937 rng(randomSeed);
     std::shuffle(pairs.begin(), pairs.end(), rng);
     for (auto [a, b] : pairs) {
@@ -116,7 +121,7 @@ int main(int argc, char** argv) {
         std::vector<Mask> choices;
         for (Mask rows = 0; rows < (1u << seed.n); ++rows)
             if (!(rows & (1u << a)) && std::popcount(rows) == width) choices.push_back(rows);
-        if (width == 2) std::shuffle(choices.begin(), choices.end(), rng);
+        if (width >= 2) std::shuffle(choices.begin(), choices.end(), rng);
         for (Mask rows : choices) {
             Solver solver(seed.n);
             solver.sat.set("seed", randomSeed);

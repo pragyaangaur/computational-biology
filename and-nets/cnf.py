@@ -101,7 +101,7 @@ def structured_cycles(n, base, max_cycle=None, signed=False):
         yield from visit([start])
 
 
-def build(n, minimal=True, faces=0, enhanced=False, max_cycle=None, copies=None, reduce=False, anchor=None, near=None, distance=0, local_rank=False, base=None, anchor_sign=None, signature=False, feedback=None, bad_anchor=False, switch_unary=False, shortest_anchor=False, context_reduce=False, positive_closure=False, positive_order=False, collapsed=False, ancestor_order=False, positive_roots=None, positive_classes=None, symbolic_faces=False, face_closure=False, anchored_collapsed=False, face_rank=False, multi_zero_closure=False, all_zero_faces=False, descendant_closure=False, zero_face_order=False, collapsed_zero_faces=False, anchor_external_order=False, anchor_external_degree=None, anchor_faces=False, anchor_complement_faces=False, triangle_min_degree=False, anchor_external_inputs=None):
+def build(n, minimal=True, faces=0, enhanced=False, max_cycle=None, copies=None, reduce=False, anchor=None, near=None, distance=0, local_rank=False, base=None, anchor_sign=None, signature=False, feedback=None, bad_anchor=False, switch_unary=False, shortest_anchor=False, context_reduce=False, positive_closure=False, positive_order=False, collapsed=False, ancestor_order=False, positive_roots=None, positive_classes=None, symbolic_faces=False, face_closure=False, anchored_collapsed=False, face_rank=False, multi_zero_closure=False, all_zero_faces=False, descendant_closure=False, zero_face_order=False, collapsed_zero_faces=False, anchor_external_order=False, anchor_external_degree=None, anchor_faces=False, anchor_complement_faces=False, triangle_min_degree=False, anchor_external_inputs=None, external_lex_leader=False):
     cnf = CNF()
     p = [[cnf.var() for _ in range(n)] for _ in range(n)]
     m = [[cnf.var() for _ in range(n)] for _ in range(n)]
@@ -457,6 +457,26 @@ def build(n, minimal=True, faces=0, enhanced=False, max_cycle=None, copies=None,
         eq = cnf.both([prefix]+[-cnf.xor(a,b) for a,b in zip(pc[i],pc[i+1])])
         for a,b in zip(mc[i],mc[i+1]):
             cnf.add(-eq,-a,b)
+    if external_lex_leader:
+        assert anchor is not None and signature
+        k = anchor[0]
+        for a,b in itertools.combinations(range(k+1,n),2):
+            equalities = [-cnf.xor(x,y) for x,y in zip(pc[a]+mc[a],pc[b]+mc[b])]
+            for j in range(k+1):
+                a_bits = (p[a][j],m[a][j],p[j][a],m[j][a])
+                b_bits = (p[b][j],m[b][j],p[j][b],m[j][b])
+                equalities.extend(-cnf.xor(x,y) for x,y in zip(a_bits,b_bits))
+            prefix = cnf.both(equalities)
+            rename = list(range(n))
+            rename[a],rename[b] = b,a
+            for i in range(n):
+                for j in range(n):
+                    for matrix in (p,m):
+                        original = matrix[i][j]
+                        swapped = matrix[rename[i]][rename[j]]
+                        if original != swapped:
+                            cnf.add(-prefix,-original,swapped)
+                            prefix = cnf.both((prefix,-cnf.xor(original,swapped)))
     if enhanced and not signature:
         for i in range(max(1,sort_start),n-1):
             eq = cnf.both(-cnf.xor(a,b) for a,b in zip(pc[i]+mc[i],pc[i+1]+mc[i+1]))
@@ -573,7 +593,8 @@ if __name__ == '__main__':
     parser.add_argument('--anchor-complement-faces',action='store_true')
     parser.add_argument('--triangle-min-degree',action='store_true')
     parser.add_argument('--anchor-external-inputs',choices=['negative-only','has-positive'])
+    parser.add_argument('--external-lex-leader',action='store_true')
     args=parser.parse_args()
-    cnf=build(args.n,not args.general,args.faces,args.enhanced,args.max_cycle,args.copies,args.reduce,args.anchor,json.loads(args.near.read_text())['rows'] if args.near else None,args.distance,args.local_rank,args.base,args.anchor_sign,args.signature,args.feedback,args.bad_anchor,args.switch_unary,args.shortest_anchor,args.context_reduce,args.positive_closure,args.positive_order,args.collapsed,args.ancestor_order,args.positive_roots,args.positive_classes,args.symbolic_faces,args.face_closure,args.anchored_collapsed,args.face_rank,args.multi_zero_closure,args.all_zero_faces,args.descendant_closure,args.zero_face_order,args.collapsed_zero_faces,args.anchor_external_order,args.anchor_external_degree,args.anchor_faces,args.anchor_complement_faces,args.triangle_min_degree,args.anchor_external_inputs)
+    cnf=build(args.n,not args.general,args.faces,args.enhanced,args.max_cycle,args.copies,args.reduce,args.anchor,json.loads(args.near.read_text())['rows'] if args.near else None,args.distance,args.local_rank,args.base,args.anchor_sign,args.signature,args.feedback,args.bad_anchor,args.switch_unary,args.shortest_anchor,args.context_reduce,args.positive_closure,args.positive_order,args.collapsed,args.ancestor_order,args.positive_roots,args.positive_classes,args.symbolic_faces,args.face_closure,args.anchored_collapsed,args.face_rank,args.multi_zero_closure,args.all_zero_faces,args.descendant_closure,args.zero_face_order,args.collapsed_zero_faces,args.anchor_external_order,args.anchor_external_degree,args.anchor_faces,args.anchor_complement_faces,args.triangle_min_degree,args.anchor_external_inputs,args.external_lex_leader)
     cnf.write(args.output)
     print(f'{args.n}: {cnf.variables} variables, {len(cnf.clauses)} clauses')

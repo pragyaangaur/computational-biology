@@ -35,7 +35,7 @@ jobs:
   search:
     needs: prepare
     runs-on: ubuntu-24.04
-    timeout-minutes: 180
+    timeout-minutes: 270
     strategy:
       fail-fast: false
       max-parallel: 6
@@ -68,6 +68,11 @@ jobs:
           echo "$status" > "$RUNNER_TEMP/result/status.txt"
           if [ -f "$RUNNER_TEMP/result/witness.json" ]; then
             python3 verify.py "$RUNNER_TEMP/result/witness.json" | tee "$RUNNER_TEMP/result/verification.json"
+          elif [ "$status" = 20 ]; then
+            curl --fail --silent --show-error --location https://raw.githubusercontent.com/leanprover/elan/v4.2.4/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+            sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+            export PATH="$HOME/.elan/bin:$RUNNER_TEMP/cadical/build:$PATH"
+            python3 certify-anchors.py 11 --workers 1 --length-min ${{ matrix.length }} --length-max ${{ matrix.length }} --distance ${{ matrix.distance }} --timeout ${{ inputs.seconds }} --solver-seed 19 --reduce --signature --switch-unary --shortest-anchor --positive-closure --context-reduce --symbolic-faces --faces 2 --max-cycle 6 --face-closure --multi-zero-closure --descendant-closure --zero-face-order --binary "${flags[@]}" --refinement-trace "$RUNNER_TEMP/result/witness.json.refinement.json" --output "$RUNNER_TEMP/result/result.json"
           fi
       - name: Preserve candidate and logs
         if: always()

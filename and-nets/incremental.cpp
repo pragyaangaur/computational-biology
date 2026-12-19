@@ -110,6 +110,29 @@ struct Solver {
         }
         return true;
     }
+    void write_refinement(const std::string& filename) const {
+        std::ofstream out(filename);
+        out << "{\n  \"cycles\": [";
+        bool firstCycle=true;
+        for(const auto& cycle:cycles) {
+            if(!firstCycle)out << ", ";
+            firstCycle=false;
+            out << '[';
+            for(unsigned i=0;i<cycle.size();++i) {
+                if(i)out << ", ";
+                out << cycle[i];
+            }
+            out << ']';
+        }
+        out << "],\n  \"states\": [";
+        bool firstState=true;
+        for(Mask state:states) {
+            if(!firstState)out << ", ";
+            firstState=false;
+            out << state;
+        }
+        out << "]\n}\n";
+    }
     Network model() {
         Network g{n};
         for(int i=0;i<n;++i)for(int j=0;j<n;++j){
@@ -131,11 +154,11 @@ int main(int argc,char** argv) {
     int best=1<<30;
     for(int round=0;;++round){
         int status=s.sat.solve();
-        if(status!=10){std::cout<<"status="<<status<<" rounds="<<round<<" cycles="<<s.cycles.size()<<" direct="<<s.direct_clauses.size()<<std::endl;return status==20?20:1;}
+        if(status!=10){s.write_refinement(std::string(argv[5])+".refinement.json");std::cout<<"status="<<status<<" rounds="<<round<<" cycles="<<s.cycles.size()<<" direct="<<s.direct_clauses.size()<<std::endl;return status==20?20:1;}
         Network g=s.model();Scorer score(g);auto fixed=score.fixed_states();int count=score.bad_cycles();
         if(!fixed.empty()){std::cerr<<"Invalid fixed point constraint"<<std::endl;return 2;}
         if(count<best){best=count;write(g,std::string(argv[5])+".best");std::cout<<"best="<<best<<" round="<<round<<std::endl;}
-        if(count==0){write(g,argv[5]);std::cout<<"Witness found, rounds="<<round<<std::endl;return 0;}
+        if(count==0){s.write_refinement(std::string(argv[5])+".refinement.json");write(g,argv[5]);std::cout<<"Witness found, rounds="<<round<<std::endl;return 0;}
         bool changed=false;
         for(const auto& c:score.paths){
             changed |= direct?s.direct_cycle(c,g):s.cycle(c);

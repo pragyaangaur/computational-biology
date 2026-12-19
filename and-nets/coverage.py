@@ -54,7 +54,7 @@ def whole_case_coverage(dimension):
     for record in checked(ROOT / f'certificates-{dimension}-partial.json', dimension):
         assert record.get('anchor_external_degree') is None
         assert record.get('anchor_external_inputs') is None
-        assert record.get('anchor_sign') is None
+        assert record.get('anchor_sign') is None or (record['length'] == 3 and record['anchor_sign'] == 7 and record.get('positive_closure'))
         complete.add((record['length'], record['distance']))
     return complete
 

@@ -4,6 +4,7 @@ from cnf import build
 
 def build_record(record):
     n, k, d = record['dimension'], record['length'], record['distance']
+    refinement = record.get('refinement', {})
     return build(n,True,record.get('faces',1),True,max_cycle=record.get('max_cycle'),
                   reduce=record.get('reduce',True),anchor=(k,d),anchor_sign=record.get('anchor_sign'),signature=record.get('signature',False),
                   bad_anchor=record.get('bad_anchor',False),switch_unary=record.get('switch_unary',False),
@@ -25,4 +26,5 @@ def build_record(record):
                   anchor_complement_faces=record.get('anchor_complement_faces',False),
                   triangle_min_degree=record.get('triangle_min_degree',False),
                   anchor_external_inputs=record.get('anchor_external_inputs'),
-                  external_lex_leader=record.get('external_lex_leader',False))
+                  external_lex_leader=record.get('external_lex_leader',False),
+                  refinement_cycles=refinement.get('cycles'), refinement_states=refinement.get('states'))

@@ -79,7 +79,7 @@ The optional `--positive-closure` clauses implement these two facts using a tran
 
 With a positive topological order, recursively define $D_i=N_i\cup\bigcup_{j\in P_i}D_j$, where $D_i$ is the set of negative inputs inherited through positive dependencies. At a fixed point, substituting earlier fixed-point equations gives $x_i=\bigwedge_{j\in D_i}\neg x_j$. Conversely, if these expanded equations hold, replacing each earlier conjunction by its given coordinate recovers the original equations in topological order. Hence the expanded negative-only network has exactly the same fixed points. The optional `--collapsed` clauses redundantly assert that this expanded network has no fixed point, enabling the solver to reason directly about inherited negative inputs. The positive-closure lemma implies $i\notin D_i$.
 
-The dimension-ten shortest-anchor case $(2,1)$ and 16 further cases have independently checked binary LRAT refutations. The individual results and checksums are recorded in `certificates-10-partial.json`. The remaining cases are unresolved, so this does not increase the certified lower bound.
+The dimension-ten shortest-anchor case $(2,1)$ and 21 further cases have independently checked binary LRAT refutations. The individual results and checksums are recorded in `certificates-10-partial.json`. The remaining cases are unresolved, so this does not increase the certified lower bound.
 
 The abstract zero-face and positive-ancestor arguments are also formalized in [PositiveClosure.lean](PositiveClosure.lean). Its `positive_acyclic` and `positive_closure_minimal` theorems use the zero-face fixed-point property of minimal counterexamples and the local closed-walk condition. Both compile in Lean 4.36.0 with only the standard axioms `propext`, `Classical.choice` and `Quot.sound`. The reductions from minimality to the face property and from absence of negative local cycles to the closed-walk condition are justified in this document.
 
@@ -109,4 +109,6 @@ The Lean theorems `zero_face_ancestor_state` and `zero_face_descendant_state` fo
 
 The optional `--zero-face-order` also imposes downward closure of the true state coordinates under positive reachability for every symbolic all-zero face witness. This is the contrapositive of `zero_face_descendant_state`, which holds for every coordinate that is zero at the witness.
 
-The dimension-ten case $(7,3)$ has been excluded using the explicit single- and multi-zero face constraints and descendant closure. Its independent Lean checker accepted 1,767,793 LRAT actions. The case manifest now excludes 17 of 36 cases.
+The dimension-ten case $(7,3)$ has been excluded using the explicit single- and multi-zero face constraints and descendant closure. Its independent Lean checker accepted 1,767,793 LRAT actions. The case manifest at that intermediate milestone excluded 17 of 36 cases.
+
+All six length-seven anchor cases now have independently checked LRAT refutations using zero-face propagation. Only lengths three through six remain in dimension ten. The certified interval is still $10\leq d_\wedge\leq12$.

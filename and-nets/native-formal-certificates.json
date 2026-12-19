@@ -26,5 +26,21 @@
     "cnf_sha256": "d5157dfcb8770cb5dd8a54b0418c6f44331a5393cc7a5c25c91947a986be3bdf",
     "lrat_sha256": "cdd8b1b5ad34204ade5e6a985497ac47bbffc5b3fb5ccd0adf32364be4190f61",
     "lean_checker": "Shared formal formula LRAT verified (283424 clauses, 1687608 actions)"
+  },
+  {
+    "arguments": [
+      "ranked-anchor",
+      "8",
+      "2",
+      "1",
+      "6",
+      "0",
+      "2"
+    ],
+    "variables": 339531,
+    "clauses": 1014067,
+    "cnf_sha256": "ec5846028628f736b8afb7076a233793640256207eb9fae7a791eb1dfc5d12f0",
+    "lrat_sha256": "d8b845821045df1bad4006d9de691522ddfecc813c31ae79719a69958fbbf615",
+    "lean_checker": "Shared formal formula LRAT verified (1014067 clauses, 136646 actions)"
   }
 ]

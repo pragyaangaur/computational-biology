@@ -1,6 +1,7 @@
 module
 
 public import SharedDecision
+public import InternalAnchorDecision
 
 @[expose] public section
 
@@ -44,6 +45,52 @@ def rankedRangeStep (lower : FixedRange n) (maxCycle fuel faces : Nat)
     (unsat : (rankedFormula (n+1) maxCycle fuel faces).Unsat) : FixedRange (n+1) :=
   lower.extend (ranked_formula_sound (n+1) maxCycle fuel faces unsat
     (fun m less => lower.sound m (by omega)))
+
+def finiteAnchorParameters (n : Nat) : List (AnchorParameters n) :=
+  (List.range n).flatMap fun k => (List.range k).filterMap fun d =>
+    if h : 2 ≤ k ∧ k < n ∧ 0 < d ∧ d < k then
+      some ⟨k,d,h.1,h.2.1,h.2.2.1,h.2.2.2⟩
+    else none
+
+theorem finite_anchor_parameters_complete (p : AnchorParameters n) : p ∈ finiteAnchorParameters n := by
+  unfold finiteAnchorParameters
+  apply List.mem_flatMap.mpr
+  refine ⟨p.length,List.mem_range.mpr p.lengthUpper,?_⟩
+  apply List.mem_filterMap.mpr
+  refine ⟨p.distance,List.mem_range.mpr p.distanceUpper,?_⟩
+  have h : 2 ≤ p.length ∧ p.length < n ∧ 0 < p.distance ∧ p.distance < p.length :=
+    ⟨p.lengthLower,p.lengthUpper,p.distancePositive,p.distanceUpper⟩
+  simp only [h]
+  cases p
+  rfl
+
+structure AnchorBatch (n maxCycle fuel faces : Nat) (cases : List (AnchorParameters n)) : Type where
+  sound : ∀ p ∈ cases, (rankedAnchoredFormula p maxCycle fuel faces).Unsat
+
+def replayAnchorBatch (n maxCycle fuel faces : Nat) (directory : System.FilePath) :
+    (cases : List (AnchorParameters n)) → IO (Option (AnchorBatch n maxCycle fuel faces cases))
+  | [] => pure (some ⟨fun p member => False.elim (List.not_mem_nil member)⟩)
+  | p :: rest => do
+    let path := directory / s!"anchor-{p.length}-{p.distance}.lrat"
+    if let .proved actions unsat ← StreamingLRAT.checkCertificate
+        (rankedAnchoredFormula p maxCycle fuel faces) path then
+      IO.println s!"Anchor {p.length},{p.distance}: {actions} checked actions"
+      let some tail ← replayAnchorBatch n maxCycle fuel faces directory rest | return none
+      return some ⟨fun q member => by
+        rcases List.mem_cons.mp member with eq | member
+        · subst q
+          exact unsat
+        · exact tail.sound q member⟩
+    return none
+
+def rankedAnchorRangeStep (lower : FixedRange n) (maxCycle fuel faces : Nat)
+    (internalUnsat : (rankedInternalAnchorFormula (n+1) maxCycle fuel faces).Unsat)
+    (batch : AnchorBatch (n+1) maxCycle fuel faces (finiteAnchorParameters (n+1))) : FixedRange (n+1) :=
+  lower.extend (ranked_anchored_formula_sound (n+1) maxCycle fuel faces
+    (fun p => batch.sound p (finite_anchor_parameters_complete p))
+    (fun m less => lower.sound m (by omega))
+    (ranked_internal_anchor_formula_sound (n+1) maxCycle fuel faces internalUnsat
+      (fun m less => lower.sound m (by omega))))
 
 /-- Replay and compose the actual certificate proofs in dimensional order.
 The successful result contains a proof of the full mathematical statement. -/
@@ -90,6 +137,14 @@ def replayRange (cases : Array (List String)) : (n : Nat) → IO (Option (FixedR
             (rankedFormula (n+1) k depth faceDepth) path then
           IO.println s!"Dimension {n+1}: {actions} checked actions"
           return some (rankedRangeStep lower k depth faceDepth unsat)
+      else if mode == "ranked-anchor" then
+        let directory : System.FilePath := path
+        if let .proved actions anchorProof ← StreamingLRAT.checkCertificate
+            (rankedInternalAnchorFormula (n+1) k depth faceDepth) (directory / "internal.lrat") then
+          IO.println s!"Dimension {n+1} internal anchor principle: {actions} checked actions"
+          let some batch ← replayAnchorBatch (n+1) k depth faceDepth directory
+            (finiteAnchorParameters (n+1)) | return none
+          return some (rankedAnchorRangeStep lower k depth faceDepth anchorProof batch)
       return none
     | _ => return none
 
@@ -108,6 +163,7 @@ def rangeMain (args : List String) : IO UInt32 := do
 #print axioms directRangeStep
 #print axioms minimumRangeStep
 #print axioms expandedRangeStep
+#print axioms rankedAnchorRangeStep
 
 end AndNet
 

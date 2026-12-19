@@ -144,4 +144,3 @@ def internalAnchorMain (args : List String) : IO UInt32 := do
 
 end AndNet
 
-def main (args : List String) : IO UInt32 := AndNet.internalAnchorMain args

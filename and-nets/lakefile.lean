@@ -4,7 +4,7 @@ open Lake DSL
 package «and-nets» where
 
 lean_lib AndNetProofs where
-  roots := #[`StreamingLRAT, `PositiveClosure, `CycleEncoding, `CircuitEncoding, `CNFNumbering, `NetworkEncoding, `FiniteReduction, `FiniteDecision, `Switching, `UnaryNormalization, `ContextReduction, `MinimalEncoding, `CycleAnchor, `AnchoredEncoding, `FaceEncoding, `SharedCircuit, `Ordering, `PositiveOrdering, `AncestorEncoding, `SymbolicFaces, `StrongEncoding, `ExpandedEncoding, `SharedDecision, `LocalRanking, `FaceRanking, `RankedEncoding, `AnchorOrderingEncoding, `RankedAnchoredEncoding]
+  roots := #[`StreamingLRAT, `PositiveClosure, `CycleEncoding, `CircuitEncoding, `CNFNumbering, `NetworkEncoding, `FiniteReduction, `FiniteDecision, `Switching, `UnaryNormalization, `ContextReduction, `MinimalEncoding, `CycleAnchor, `AnchoredEncoding, `FaceEncoding, `SharedCircuit, `Ordering, `PositiveOrdering, `AncestorEncoding, `SymbolicFaces, `StrongEncoding, `ExpandedEncoding, `SharedDecision, `LocalRanking, `FaceRanking, `RankedEncoding, `AnchorOrderingEncoding, `RankedAnchoredEncoding, `InternalAnchorDecision]
 
 @[default_target]
 lean_exe finite_decision where
@@ -20,7 +20,7 @@ lean_exe shared_decision where
   root := `SharedDecisionMain
 
 lean_exe internal_anchor_decision where
-  root := `InternalAnchorDecision
+  root := `InternalAnchorDecisionMain
 
 lean_exe root_decision where
   root := `RootDecision

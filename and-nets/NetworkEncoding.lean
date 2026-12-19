@@ -13,17 +13,29 @@ namespace AndNet
 inductive InputAtom (V : Type) where
   | pos (source target : V)
   | neg (source target : V)
+  | ancestor (source target : V)
+  | face (fixed : List (V × Bool)) (vertex : V)
   deriving DecidableEq, Hashable
 
 def networkOfAssignment (assignment : InputAtom V → Bool) : Network V where
   positive j i := assignment (.pos j i) = true
   negative j i := assignment (.neg j i) = true
 
+/-- The fixed coordinates and the free equations of a face witness. -/
+def FaceChoice (G : Network V) (fixed : List (V × Bool)) (x : V → Prop) : Prop :=
+  (∀ i b, (i,b) ∈ fixed → (x i ↔ b = true)) ∧
+  (∀ i, (¬ ∃ b, (i,b) ∈ fixed) → (output G x i ↔ x i))
+
+noncomputable def selectedFace (G : Network V) (fixed : List (V × Bool)) : V → Prop :=
+  Classical.epsilon (FaceChoice G fixed)
+
 noncomputable def assignmentOfNetwork (G : Network V) : InputAtom V → Bool := by
   classical
   exact fun atom => match atom with
     | .pos j i => decide (G.positive j i)
     | .neg j i => decide (G.negative j i)
+    | .ancestor j i => decide (Reach G.positive j i)
+    | .face fixed i => decide (selectedFace G fixed i)
 
 theorem assignment_network_inverse (G : Network V) : networkOfAssignment (assignmentOfNetwork G) = G := by
   classical

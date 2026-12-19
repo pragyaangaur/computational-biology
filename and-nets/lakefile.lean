@@ -4,7 +4,7 @@ open Lake DSL
 package «and-nets» where
 
 lean_lib AndNetProofs where
-  roots := #[`StreamingLRAT, `PositiveClosure, `CycleEncoding, `CircuitEncoding, `CNFNumbering, `NetworkEncoding, `FiniteReduction, `FiniteDecision, `Switching, `UnaryNormalization, `ContextReduction, `MinimalEncoding, `CycleAnchor, `AnchoredEncoding, `FaceEncoding, `SharedCircuit, `Ordering, `PositiveOrdering]
+  roots := #[`StreamingLRAT, `PositiveClosure, `CycleEncoding, `CircuitEncoding, `CNFNumbering, `NetworkEncoding, `FiniteReduction, `FiniteDecision, `Switching, `UnaryNormalization, `ContextReduction, `MinimalEncoding, `CycleAnchor, `AnchoredEncoding, `FaceEncoding, `SharedCircuit, `Ordering, `PositiveOrdering, `AncestorEncoding, `SymbolicFaces, `StrongEncoding]
 
 @[default_target]
 lean_exe finite_decision where

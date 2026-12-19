@@ -64,3 +64,9 @@ The exact witness search also considers arbitrary replacements of one or more co
 The composed Lean range checker has now accepted all certificates through dimension seven. The [replay transcript](experiments/native-range-7.txt) records the eight checked proof lengths, and [native-formal-certificates.json](native-formal-certificates.json) records two independent native refutations for dimension seven. Run `python3 and-nets/replay-native.py 7` from the repository root to regenerate the formulas and compose their proofs within Lean.
 
 The [composed dimension-eight replay](experiments/native-range-8.txt) has now passed. The seven positive-root case refutations are in the native certificate manifest, and `python3 and-nets/replay-native.py 8` regenerates the certificates and combines their soundness proofs. The later [negative-only theorem](NegativeOnly.lean) establishes directly that a minimum counterexample must have at least one positive input edge. Together with the two-root lower bound, the native root partition now needs only counts from two through one less than the dimension.
+
+### Compute resource policy
+
+The research workstation has 16 GiB of RAM. Run large formula generation, SAT searches, certificate replay, and Lean builds on the GitHub-hosted workflows. Local operations are limited to editing, inspecting small metadata, and Git. A local computational run requires a verified memory limit and a single-job lock before execution. Certificate artifacts may be large, so download compact result records for inspection and perform their computational replay on a remote runner.
+
+The native manifest now also records checked refutations for dimension nine with two, three, and four positive roots and for dimension ten with two positive roots. These are individual conditional cases in the full Lean range proof. The exact minimum remains unresolved.

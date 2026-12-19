@@ -43,6 +43,11 @@ on:
         type: boolean
         required: true
         default: true
+      anchor_sign_split:
+        description: Split each anchor by every feasible odd cycle sign mask
+        type: boolean
+        required: true
+        default: false
       triangle_split:
         description: Search only unresolved negative triangles split by external indegree
         type: boolean
@@ -91,6 +96,8 @@ jobs:
           count_split = '${{ inputs.triangle_count_split }}' == 'true' or large_count_split
           input_split = '${{ inputs.triangle_input_split }}' == 'true' or count_split
           split = '${{ inputs.triangle_split }}' == 'true' or input_split
+          sign_split = '${{ inputs.anchor_sign_split }}' == 'true'
+          assert not (split and sign_split)
           if split:
               import sys
               sys.path.insert(0, 'and-nets')
@@ -110,6 +117,16 @@ jobs:
               cases = [c for c in cases if (c['length'], c['distance'], c['degree'], c['input_kind']) not in checked
                        and (c['length'], c['distance'], 'multiple', c['input_kind']) not in checked
                        and (not large_count_split or (c['length'], c['distance'], 'three-plus', c['input_kind']) not in checked)]
+          if sign_split:
+              sign_manifest = Path(f'and-nets/certificates-{dimension}-sign-subcases.json')
+              records = json.loads(sign_manifest.read_text()) if sign_manifest.exists() else []
+              finished = {(r['length'],r['distance'],r['anchor_sign']) for r in records
+                          if 'lean_checker' in r}
+              cases = [dict(case, sign=mask) for case in cases if case['length'] >= 4
+                       for mask in range(1 << case['length']) if mask.bit_count() >= 3 and mask.bit_count() % 2
+                       and (case['length'],case['distance'],mask) not in finished]
+          else:
+              cases = [dict(case, sign='whole') for case in cases]
           requested_pairs = json.loads(os.environ['REQUESTED_PAIRS'])
           assert all(type(k) is int and type(d) is int and 2 <= k < dimension and 1 <= d < k for k,d in requested_pairs)
           if requested_pairs:
@@ -158,6 +175,9 @@ jobs:
           if [ "${{ inputs.face_rank }}" = true ]; then
             flags+=(--face-rank)
           fi
+          if [ "${{ inputs.anchor_sign_split }}" = true ]; then
+            flags+=(--anchor-sign "${{ matrix.sign }}")
+          fi
           if [ "${{ inputs.triangle_split }}" = true ] || [ "${{ inputs.triangle_input_split }}" = true ] || [ "${{ inputs.triangle_count_split }}" = true ] || [ "${{ inputs.triangle_large_count_split }}" = true ]; then
             flags+=(--anchor-sign 7 --anchor-external-order --anchor-faces --anchor-external-degree "${{ matrix.degree }}")
           fi
@@ -169,6 +189,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: result-${{ matrix.length }}-${{ matrix.distance }}-${{ matrix.degree }}-${{ matrix.input_kind }}
+          name: result-${{ matrix.length }}-${{ matrix.distance }}-${{ matrix.degree }}-${{ matrix.input_kind }}-${{ matrix.sign }}
           path: ${{ runner.temp }}/result.json
           if-no-files-found: warn

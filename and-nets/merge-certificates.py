@@ -19,6 +19,12 @@ def manifest_name(record):
         assert record['length'] == 3
         assert record['anchor_sign'] == 7 and record['positive_closure']
         return f'certificates-{dimension}-triangle-subcases.json'
+    if record.get('anchor_sign') is not None and record['length'] >= 4:
+        mask = record['anchor_sign']
+        assert 0 <= mask < (1 << record['length'])
+        assert mask.bit_count() % 2 and mask.bit_count() >= 3 and record['positive_closure']
+        assert record.get('anchor_external_inputs') is None
+        return f'certificates-{dimension}-sign-subcases.json'
     assert record.get('anchor_sign') is None or (record['length'] == 3 and record['anchor_sign'] == 7 and record.get('positive_closure'))
     assert record.get('anchor_external_inputs') is None
     return f'certificates-{dimension}-partial.json'

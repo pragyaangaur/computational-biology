@@ -39,6 +39,14 @@ def covered_cases(dimension=10):
             return covers_kind('negative-only') and covers_kind('has-positive')
         if unary and any(covers_nonunary(parts) for parts in partitions.values()):
             complete.add((3, d))
+    signRecords = checked(ROOT / f'certificates-{dimension}-sign-subcases.json', dimension)
+    for k in range(4, dimension):
+        masks = {mask for mask in range(1 << k) if mask.bit_count() >= 3 and mask.bit_count() % 2}
+        for d in range(1, k):
+            seen = {r['anchor_sign'] for r in signRecords if (r['length'], r['distance']) == (k,d)}
+            assert seen <= masks
+            if seen == masks:
+                complete.add((k,d))
     return complete
 
 

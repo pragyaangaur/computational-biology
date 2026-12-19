@@ -173,52 +173,80 @@ def rootRangeStep (lower : FixedRange n) (variant : RootVariant) (maxCycle fuel 
 structure MixedRootBatch (n : Nat) (cases : List Nat) : Type where
   sound : ∀ roots ∈ cases, RootCaseCertificate n roots
 
+def replayRootCase (n roots : Nat) (parts : List String) : IO (Option (RootCaseCertificate n roots)) := do
+  if let [mode,maxCycle,fuel,faces,p0,p1,p2,p3] := parts then
+    let variant : Option (RootCaseVariant n) :=
+      if mode == "split-source-root" then some .source
+      else if mode == "split-state-root" then some .stateRanks else none
+    let some variant := variant | return none
+    let config : RootCaseConfig n := ⟨variant, ← parseNat maxCycle, ← parseNat fuel, ← parseNat faces⟩
+    let .proved a0 h0 ← StreamingLRAT.checkCertificate (splitRootCaseFormula n roots config 0) p0 | return none
+    let .proved a1 h1 ← StreamingLRAT.checkCertificate (splitRootCaseFormula n roots config 1) p1 | return none
+    let .proved a2 h2 ← StreamingLRAT.checkCertificate (splitRootCaseFormula n roots config 2) p2 | return none
+    let .proved a3 h3 ← StreamingLRAT.checkCertificate (splitRootCaseFormula n roots config 3) p3 | return none
+    IO.println s!"Positive roots {roots} ({mode}): {a0}, {a1}, {a2}, {a3} checked actions across four cases"
+    return some (RootCaseCertificate.ofSplit config (fun mask bound => by
+      by_cases zero : mask = 0
+      · subst mask
+        exact h0
+      · by_cases one : mask = 1
+        · subst mask
+          exact h1
+        · by_cases two : mask = 2
+          · subst mask
+            exact h2
+          · have three : mask = 3 := by omega
+            subst mask
+            exact h3))
+  let (mode,maxCycle,fuel,faces,path,variant) ←
+    match parts with
+    | [mode,maxCycle,fuel,faces,path] =>
+      let variant : Option (RootCaseVariant n) :=
+        match mode with
+        | "root" => some .basic
+        | "strong-root" => some .strong
+        | "ordered-root" => some .ordered
+        | "degree-root" => some .degree
+        | "pair-root" => some .pair
+        | "lex-root" => some .lex
+        | "compact-root" => some .compact
+        | "counter-root" => some .counter
+        | "exact-root" => some .exactReach
+        | "face-root" => some .rootFaces
+        | "singleton-root" => some .singletonFaces
+        | "source-root" => some .source
+        | "state-root" => some .stateRanks
+        | _ => none
+      pure (mode,maxCycle,fuel,faces,path,variant)
+    | [mode,maxCycle,fuel,faces,refinementPath,path] => do
+      let variant : Option (RootCaseVariant n) ←
+        if mode == "refined-strong-root" then
+          pure (some (.refinedStrong (← readCycleRefinement n refinementPath)))
+        else if mode == "refined-ordered-root" then
+          pure (some (.refinedOrdered (← readCycleRefinement n refinementPath)))
+        else if mode == "refined-compact-root" then
+          pure (some (.refinedCompact (← readCycleRefinement n refinementPath)))
+        else pure none
+      pure (mode,maxCycle,fuel,faces,path,variant)
+    | _ => pure ("","","","","",none)
+  let some variant := variant | return none
+  let config : RootCaseConfig n := ⟨variant, ← parseNat maxCycle, ← parseNat fuel, ← parseNat faces⟩
+  if let .proved actions unsat ← StreamingLRAT.checkCertificate (rootCaseFormula n roots config) path then
+    IO.println s!"Positive roots {roots} ({mode}): {actions} checked actions"
+    return some (RootCaseCertificate.ofUnsat config unsat)
+  return none
+
 def replayMixedRootBatch (n : Nat) (directory : System.FilePath) :
     (cases : List Nat) → IO (Option (MixedRootBatch n cases))
   | [] => pure (some ⟨fun roots member => False.elim (List.not_mem_nil member)⟩)
   | roots :: rest => do
     let description ← IO.FS.readFile (directory / s!"root-{roots}.txt")
     let parts := description.trimAscii.toString.splitOn "|"
-    let (mode,maxCycle,fuel,faces,path,variant) ←
-      match parts with
-      | [mode,maxCycle,fuel,faces,path] =>
-        let variant : Option (RootCaseVariant n) :=
-          match mode with
-          | "root" => some .basic
-          | "strong-root" => some .strong
-          | "ordered-root" => some .ordered
-          | "degree-root" => some .degree
-          | "pair-root" => some .pair
-          | "lex-root" => some .lex
-          | "compact-root" => some .compact
-          | "counter-root" => some .counter
-          | "exact-root" => some .exactReach
-          | "face-root" => some .rootFaces
-          | "singleton-root" => some .singletonFaces
-          | "source-root" => some .source
-          | "state-root" => some .stateRanks
-          | _ => none
-        pure (mode,maxCycle,fuel,faces,path,variant)
-      | [mode,maxCycle,fuel,faces,refinementPath,path] => do
-        let variant : Option (RootCaseVariant n) ←
-          if mode == "refined-strong-root" then
-            pure (some (.refinedStrong (← readCycleRefinement n refinementPath)))
-          else if mode == "refined-ordered-root" then
-            pure (some (.refinedOrdered (← readCycleRefinement n refinementPath)))
-          else if mode == "refined-compact-root" then
-            pure (some (.refinedCompact (← readCycleRefinement n refinementPath)))
-          else pure none
-        pure (mode,maxCycle,fuel,faces,path,variant)
-      | _ => pure ("","","","","",none)
-    let some variant := variant | return none
-    let config : RootCaseConfig n := ⟨variant, ← parseNat maxCycle, ← parseNat fuel, ← parseNat faces⟩
-    if let .proved actions unsat ← StreamingLRAT.checkCertificate (rootCaseFormula n roots config) path then
-      IO.println s!"Positive roots {roots} ({mode}): {actions} checked actions"
-      let some tail ← replayMixedRootBatch n directory rest | return none
-      return some ⟨fun q member =>
-        if eq : q = roots then eq.symm ▸ (⟨config,unsat⟩ : RootCaseCertificate n roots)
-        else tail.sound q ((List.mem_cons.mp member).resolve_left eq)⟩
-    return none
+    let some certificate ← replayRootCase n roots parts | return none
+    let some tail ← replayMixedRootBatch n directory rest | return none
+    return some ⟨fun q member =>
+      if eq : q = roots then eq.symm ▸ certificate
+      else tail.sound q ((List.mem_cons.mp member).resolve_left eq)⟩
 
 def mixedRootRangeStep (lower : FixedRange n)
     (batch : MixedRootBatch (n+1) (rootParameters (n+1))) : FixedRange (n+1) :=

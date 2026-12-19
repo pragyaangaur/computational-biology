@@ -13,6 +13,8 @@ ROOT = Path(__file__).resolve().parent
 replay_module = runpy.run_path(str(ROOT / 'replay-native.py'))
 native_cases = replay_module['native_cases']
 regenerate = replay_module['regenerate']
+complete_split_cases = replay_module['complete_split_cases']
+split_generator_args = replay_module['split_generator_args']
 BINS = ROOT / '.lake/build/bin'
 
 ROOT_FLAGS = {
@@ -26,8 +28,9 @@ ROOT_FLAGS = {
 
 def make_plan(limit):
     direct = {r['dimension']: r for r in json.loads((ROOT / 'direct-formal-certificates.json').read_text())}
-    single, roots, anchors, internal = native_cases(
-        json.loads((ROOT / 'native-formal-certificates.json').read_text()))
+    records = json.loads((ROOT / 'native-formal-certificates.json').read_text())
+    single, roots, anchors, internal = native_cases(records)
+    splits = complete_split_cases(records)
     cases, groups = {}, []
 
     def add(case_id, generator, arguments, record):
@@ -53,9 +56,20 @@ def make_plan(limit):
             for count, record in batch.items():
                 if count not in mixed or record['clauses'] < mixed[count]['clauses']:
                     mixed[count] = record
-        if set(range(2, n-1)) <= set(mixed):
+        split_roots = {count: batch for (dimension,count), batch in splits.items() if dimension == n}
+        if set(range(2, n-1)) <= set(mixed) | set(split_roots):
             items = []
             for count in range(2, n-1):
+                if count not in mixed:
+                    batch = split_roots[count]
+                    mode, _, _, *parameters, _ = batch[0]['arguments']
+                    case_ids = []
+                    for mask, record in enumerate(batch):
+                        case_id = f'{n}-root-{count}-split-{mask}'
+                        add(case_id, 'root_decision', split_generator_args(record), record)
+                        case_ids.append(case_id)
+                    items.append({'cases': case_ids, 'count': count, 'mode': mode, 'parameters': parameters})
+                    continue
                 record = mixed[count]
                 mode, _, _, *parameters = record['arguments']
                 case_id = f'{n}-root-{count}'
@@ -120,6 +134,10 @@ def compose(plan, root):
         directory.mkdir(exist_ok=True)
         if mode in ('mixed-root', 'mixed-root-strict'):
             for item in group['items']:
+                if 'cases' in item:
+                    (directory / f'root-{item["count"]}.txt').write_text('|'.join(
+                        [item['mode'], *item['parameters'], *(str(proof(case)) for case in item['cases'])]))
+                    continue
                 record = plan['cases'][item['case']]['record']
                 extra = []
                 if 'refinement' in record:

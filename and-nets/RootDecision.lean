@@ -719,12 +719,60 @@ theorem refined_root_partition_formula_sound (ordered : Bool) (n maxCycle fuel f
     exact False.elim (unsat_compilation_refutes _ (shared_unsat_refutes _
       ((numberFormula_unsat_iff _).mp (unsat roots rootLower rootUpper))) ⟨_,satisfied⟩)
 
+/-- Two Boolean predicates partition a root-count case by the last vertex's
+positive indegree and whether it receives a positive arc from a nonroot. -/
+def lastPositiveInputs (n : Nat) : List (Expr (InputAtom (Fin n))) :=
+  ((List.finRange n).filter fun i => i.val + 1 == n).flatMap fun i =>
+    ((List.finRange n).filter fun j => j.val < i.val).map fun j => positiveAtom j i
+
+def lastNonrootPositiveInput (n roots : Nat) : Expr (InputAtom (Fin n)) :=
+  Expr.any (((List.finRange n).filter fun i => i.val + 1 == n).flatMap fun i =>
+    ((List.finRange n).filter fun j => roots ≤ j.val ∧ j.val < i.val).map fun j => positiveAtom j i)
+
+def splitLiteral (e : Expr A) (value : Bool) : Expr A :=
+  if value then e else .not e
+
+theorem split_literal_valid (e : Expr A) (assignment : A → Bool) (value : Bool)
+    (h : e.evaluate assignment = value) : (splitLiteral e value).evaluate assignment = true := by
+  cases value <;> simp [splitLiteral,Expr.evaluate,h]
+
+def rootSplitAssertions (n roots mask : Nat) : List (Expr (InputAtom (Fin n))) :=
+  [splitLiteral (atLeastExpr (lastPositiveInputs n) 2) (mask % 2 == 1),
+    splitLiteral (lastNonrootPositiveInput n roots) (mask / 2 == 1)]
+
+theorem root_split_covers (n roots : Nat) (assignment : InputAtom (Fin n) → Bool) :
+    ∃ mask, mask < 4 ∧ ∀ e ∈ rootSplitAssertions n roots mask, e.evaluate assignment = true := by
+  cases first : (atLeastExpr (lastPositiveInputs n) 2).evaluate assignment <;>
+    cases second : (lastNonrootPositiveInput n roots).evaluate assignment
+  · refine ⟨0,by decide,?_⟩
+    intro e member
+    simp only [rootSplitAssertions,List.mem_cons,List.not_mem_nil,or_false] at member
+    rcases member with rfl | rfl <;> apply split_literal_valid <;> simp [first,second]
+  · refine ⟨2,by decide,?_⟩
+    intro e member
+    simp only [rootSplitAssertions,List.mem_cons,List.not_mem_nil,or_false] at member
+    rcases member with rfl | rfl <;> apply split_literal_valid <;> simp [first,second]
+  · refine ⟨1,by decide,?_⟩
+    intro e member
+    simp only [rootSplitAssertions,List.mem_cons,List.not_mem_nil,or_false] at member
+    rcases member with rfl | rfl <;> apply split_literal_valid <;> simp [first,second]
+  · refine ⟨3,by decide,?_⟩
+    intro e member
+    simp only [rootSplitAssertions,List.mem_cons,List.not_mem_nil,or_false] at member
+    rcases member with rfl | rfl <;> apply split_literal_valid <;> simp [first,second]
+
 def rootMain (args : List String) : IO UInt32 := do
   let checkOnly := args.head? == some "--check"
   let mapOnly := args.head? == some "--map"
   let rest := if checkOnly || mapOnly then args.drop 1 else args
   let refinementPath : Option String := if rest.head? == some "--refine" then rest[1]? else none
   let rest := if refinementPath.isSome then rest.drop 2 else rest
+  let split ← if rest.head? == some "--split" then do
+    let some mask := rest[1]?.bind String.toNat? | throw (IO.userError "Expected root split mask")
+    if mask ≥ 4 then throw (IO.userError "Root split mask must be below four")
+    pure (some mask)
+  else pure none
+  let rest := if split.isSome then rest.drop 2 else rest
   let strong := rest.head? == some "--strong"
   let ordered := rest.head? == some "--ordered"
   let degree := rest.head? == some "--degree"
@@ -763,6 +811,9 @@ def rootMain (args : List String) : IO UInt32 := do
       else if degree then degreeRootAssertions n roots k depth faceDepth
       else if ordered then orderedRootAssertions n roots k depth faceDepth
       else if strong then strongRootAssertions n roots k depth faceDepth else rootAssertions n roots k depth faceDepth)
+    let assertions := match split with
+      | some mask => assertions ++ rootSplitAssertions n roots mask
+      | none => assertions
     let raw := compileSharedAssertions assertions
     if mapOnly then
       exportNetworkMap n raw path
@@ -778,7 +829,7 @@ def rootMain (args : List String) : IO UInt32 := do
     IO.println s!"{formula.numLiterals} variables, {formula.clauses.size} clauses"
     return 0
   | _ =>
-    IO.eprintln "Usage: root_decision [--check|--map] [--refine FILE] [--strong|--ordered|--degree|--pair|--lex|--compact|--counter|--exact|--root-faces|--singleton-faces|--source|--state-ranks] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
+    IO.eprintln "Usage: root_decision [--check|--map] [--refine FILE] [--split MASK] [--strong|--ordered|--degree|--pair|--lex|--compact|--counter|--exact|--root-faces|--singleton-faces|--source|--state-ranks] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
     return 2
 
 #print axioms degree_root_partition_formula_sound

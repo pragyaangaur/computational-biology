@@ -15,7 +15,7 @@ jobs:
           curl --fail --silent --show-error --location https://raw.githubusercontent.com/leanprover/elan/v4.2.4/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
           sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
           export PATH="$HOME/.elan/bin:$PATH"
-          lake build finite_decision certified_range
+          lake build finite_decision root_decision certified_range
       - name: Build proof solver
         run: |
           git clone --depth 1 --branch rel-3.0.1 https://github.com/arminbiere/cadical.git "$RUNNER_TEMP/cadical"
@@ -38,6 +38,23 @@ jobs:
           done
           set -o pipefail
           .lake/build/bin/certified_range "direct|$RUNNER_TEMP/0.lrat" "direct|$RUNNER_TEMP/1.lrat" "direct|$RUNNER_TEMP/2.lrat" "mixed-root-strict|$RUNNER_TEMP/empty-root-batch" | tee "$RUNNER_TEMP/structural-control.txt"
+      - name: Check four complementary cases and compose through dimension four
+        working-directory: and-nets
+        run: |
+          mkdir "$RUNNER_TEMP/split-root-batch"
+          proof_paths=()
+          for mask in 0 1 2 3; do
+            .lake/build/bin/root_decision --split "$mask" --source 4 2 4 0 1 "$RUNNER_TEMP/split-$mask.cnf"
+            set +e
+            cadical --lrat --binary "$RUNNER_TEMP/split-$mask.cnf" "$RUNNER_TEMP/split-$mask.lrat"
+            code=$?
+            set -e
+            test "$code" = 20
+            proof_paths+=("$RUNNER_TEMP/split-$mask.lrat")
+          done
+          printf 'split-source-root|4|0|1|%s|%s|%s|%s\n' "${proof_paths[@]}" > "$RUNNER_TEMP/split-root-batch/root-2.txt"
+          set -o pipefail
+          .lake/build/bin/certified_range "direct|$RUNNER_TEMP/0.lrat" "direct|$RUNNER_TEMP/1.lrat" "direct|$RUNNER_TEMP/2.lrat" "mixed-root-strict|$RUNNER_TEMP/empty-root-batch" "mixed-root-strict|$RUNNER_TEMP/split-root-batch" | tee -a "$RUNNER_TEMP/structural-control.txt"
       - uses: actions/upload-artifact@v4
         with:
           name: structural-root-bound-transcript

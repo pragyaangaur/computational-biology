@@ -49,9 +49,41 @@ def native_cases(records):
     return single, roots, anchors, internal
 
 
+def complete_split_cases(records):
+    """Collect only splits for which all four complementary masks are certified."""
+    groups = {}
+    for record in records:
+        mode, *args = record['arguments']
+        if mode not in ('split-source-root', 'split-state-root'):
+            continue
+        dimension, roots, max_cycle, fuel, faces, mask = map(int, args)
+        key = (dimension, roots, mode, max_cycle, fuel, faces)
+        batch = groups.setdefault(key, {})
+        previous = batch.get(mask)
+        if previous is None or record['clauses'] < previous['clauses']:
+            batch[mask] = record
+    complete = {}
+    for (dimension, roots, mode, max_cycle, fuel, faces), batch in groups.items():
+        if set(batch) != set(range(4)):
+            continue
+        records = [batch[mask] for mask in range(4)]
+        old = complete.get((dimension, roots))
+        if old is None or sum(r['clauses'] for r in records) < sum(r['clauses'] for r in old):
+            complete[dimension, roots] = records
+    return complete
+
+
+def split_generator_args(record):
+    mode, *case, mask = record['arguments']
+    flag = '--source' if mode == 'split-source-root' else '--state-ranks'
+    return ['--split', mask, flag, *case]
+
+
 def replay(limit):
     direct = {r['dimension']: r for r in json.loads((ROOT / 'direct-formal-certificates.json').read_text())}
-    single, roots, anchors, internal = native_cases(json.loads((ROOT / 'native-formal-certificates.json').read_text()))
+    records = json.loads((ROOT / 'native-formal-certificates.json').read_text())
+    single, roots, anchors, internal = native_cases(records)
+    splits = complete_split_cases(records)
     subprocess.run(['lake', 'build', 'finite_decision', 'shared_decision', 'root_decision',
                     'internal_anchor_decision', 'certified_range'], cwd=ROOT, check=True)
     binpath = ROOT / '.lake/build/bin'
@@ -92,13 +124,24 @@ def replay(limit):
                     previous = mixed_roots.get(count)
                     if previous is None or record['clauses'] < previous['clauses']:
                         mixed_roots[count] = record
-            if set(range(2, dimension-1)) <= set(mixed_roots):
+            split_roots = {count: batch for (n,count), batch in splits.items() if n == dimension}
+            if set(range(2, dimension-1)) <= set(mixed_roots) | set(split_roots):
                 prefix.mkdir()
                 flags = {'root': [], 'strong-root': ['--strong'],
                          'ordered-root': ['--ordered'], 'degree-root': ['--degree'],
                          'pair-root': ['--pair'], 'lex-root': ['--lex'], 'compact-root': ['--compact'], 'counter-root': ['--counter'], 'exact-root': ['--exact'], 'face-root': ['--root-faces'], 'singleton-root': ['--singleton-faces'], 'source-root': ['--source'], 'state-root': ['--state-ranks'],
                          'refined-strong-root': ['--strong'], 'refined-ordered-root': ['--ordered'], 'refined-compact-root': ['--compact']}
                 for count in range(2, dimension-1):
+                    if count not in mixed_roots:
+                        batch = split_roots[count]
+                        mode, _, _, *parameters, _ = batch[0]['arguments']
+                        proofs = []
+                        for mask, record in enumerate(batch):
+                            proof = regenerate(binpath / 'root_decision', split_generator_args(record),
+                                               record, prefix / f'root-{count}-split-{mask}')
+                            proofs.append(str(proof))
+                        (prefix / f'root-{count}.txt').write_text('|'.join([mode, *parameters, *proofs]))
+                        continue
                     record = mixed_roots[count]
                     mode, n, roots_count, *parameters = record['arguments']
                     args = [*flags[mode], n, roots_count, *parameters]

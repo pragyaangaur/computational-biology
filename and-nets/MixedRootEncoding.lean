@@ -54,7 +54,27 @@ def rootCaseFormula (n roots : Nat) (config : RootCaseConfig n) : Std.Sat.CNF Na
 
 structure RootCaseCertificate (n roots : Nat) : Type where
   config : RootCaseConfig n
-  sound : (rootCaseFormula n roots config).Unsat
+  sound : ¬ ∃ assignment : InputAtom (Fin n) → Bool,
+    ∀ e ∈ rootCaseAssertions n roots config, e.evaluate assignment = true
+
+def RootCaseCertificate.ofUnsat (config : RootCaseConfig n)
+    (unsat : (rootCaseFormula n roots config).Unsat) : RootCaseCertificate n roots :=
+  ⟨config,unsat_compilation_refutes _ (shared_unsat_refutes _ ((numberFormula_unsat_iff _).mp unsat))⟩
+
+def splitRootCaseFormula (n roots : Nat) (config : RootCaseConfig n) (mask : Nat) : Std.Sat.CNF Nat :=
+  numberFormula (compileSharedAssertions (rootCaseAssertions n roots config ++ rootSplitAssertions n roots mask))
+
+def RootCaseCertificate.ofSplit (config : RootCaseConfig n)
+    (unsat : ∀ mask, mask < 4 → (splitRootCaseFormula n roots config mask).Unsat) :
+    RootCaseCertificate n roots := by
+  refine ⟨config,?_⟩
+  rintro ⟨assignment,satisfied⟩
+  obtain ⟨mask,bound,split⟩ := root_split_covers n roots assignment
+  apply unsat_compilation_refutes _ (shared_unsat_refutes _ ((numberFormula_unsat_iff _).mp (unsat mask bound)))
+  refine ⟨assignment,fun e member => ?_⟩
+  rcases List.mem_append.mp member with base | extra
+  · exact satisfied e base
+  · exact split e extra
 
 theorem root_case_assertions_valid (G : Network (Fin n)) (roots : Nat) (config : RootCaseConfig n)
     (conditions : FiniteMinimalConditions G)
@@ -229,8 +249,7 @@ theorem mixed_root_partition_strict_sound (n : Nat) (nonempty : 0 < n)
     let certificate := certificates roots rootLower rootUpper
     have satisfied := root_case_assertions_valid H roots certificate.config hConditions hNormalized hDisjoint
       hNoCycle hNoFixed smaller order root sorted lex
-    exact False.elim (unsat_compilation_refutes _ (shared_unsat_refutes _
-      ((numberFormula_unsat_iff _).mp certificate.sound)) ⟨_,satisfied⟩)
+    exact False.elim (certificate.sound ⟨_,satisfied⟩)
 
 theorem mixed_root_partition_sound (n : Nat) (nonempty : 0 < n)
     (certificates : ∀ roots, 2 ≤ roots → roots < n → RootCaseCertificate n roots)
@@ -239,6 +258,7 @@ theorem mixed_root_partition_sound (n : Nat) (nonempty : 0 < n)
   mixed_root_partition_strict_sound n nonempty
     (fun roots low high => certificates roots low (by omega)) smaller G noCycle
 
+#print axioms RootCaseCertificate.ofSplit
 #print axioms mixed_root_partition_strict_sound
 #print axioms mixed_root_partition_sound
 

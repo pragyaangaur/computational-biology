@@ -1,0 +1,147 @@
+#include <algorithm>
+#include <chrono>
+#include <iostream>
+#include <random>
+#include <unordered_set>
+#include "network.hpp"
+
+using Clock = std::chrono::steady_clock;
+
+struct Row {
+    Mask positive, negative;
+};
+
+std::vector<Row> possible_rows(int n, int target) {
+    std::vector<Row> rows{{0, 0}};
+    for (int source = 0; source < n; ++source) {
+        if (source == target) continue;
+        const auto size = rows.size();
+        for (size_t i = 0; i < size; ++i) {
+            rows.push_back({rows[i].positive | (1u << source), rows[i].negative});
+            rows.push_back({rows[i].positive, rows[i].negative | (1u << source)});
+        }
+    }
+    return rows;
+}
+
+// Only states satisfying all the unchanged equations could become fixed.
+std::vector<Mask> partial_fixed_states(const Network& g, int target) {
+    std::vector<Mask> states;
+    for (Mask x = 0; x < (1u << g.n); ++x) {
+        bool partial = true;
+        for (int i = 0; i < g.n; ++i) {
+            if (i == target) continue;
+            const bool value = (x & g.p[i]) == g.p[i] && !(x & g.m[i]);
+            if (value != bool(x & (1u << i))) {
+                partial = false;
+                break;
+            }
+        }
+        if (partial) states.push_back(x);
+    }
+    return states;
+}
+
+bool avoids_fixed_points(const Row& row, int target, const std::vector<Mask>& states) {
+    for (Mask x : states) {
+        const bool value = (x & row.positive) == row.positive && !(x & row.negative);
+        if (value == bool(x & (1u << target))) return false;
+    }
+    return true;
+}
+
+// In a minimum witness every source has a negative outgoing arc and every
+// row has at least one input.
+bool admissible(const Network& g) {
+    Mask negativeOutgoing = 0;
+    for (int i = 0; i < g.n; ++i) {
+        if (!(g.p[i] | g.m[i])) return false;
+        negativeOutgoing |= g.m[i];
+    }
+    return negativeOutgoing == (1u << g.n) - 1;
+}
+
+std::string network_key(const Network& g) {
+    std::string key;
+    key.reserve(4 * g.n);
+    for (int i = 0; i < g.n; ++i) {
+        for (Mask row : {g.p[i], g.m[i]}) {
+            key.push_back(char(row & 255));
+            key.push_back(char(row >> 8));
+        }
+    }
+    return key;
+}
+
+int main(int argc, char** argv) {
+    if (argc != 5) return 2;
+    Network g{};
+    std::ifstream in(argv[1]);
+    if (!(in >> g.n) || g.n < 1 || g.n > 12) return 2;
+    for (int i = 0; i < g.n; ++i) in >> g.p[i] >> g.m[i];
+    if (!in || !Scorer(g).fixed_states().empty()) return 2;
+    const auto deadline = Clock::now() + std::chrono::seconds(std::stoi(argv[2]));
+    std::mt19937 rng(std::stoi(argv[3]));
+    std::string output = argv[4];
+    std::vector<std::vector<Row>> rows;
+    for (int i = 0; i < g.n; ++i) rows.push_back(possible_rows(g.n, i));
+
+    int globalBest = Scorer(g).bad_cycles();
+    Network best = g;
+    std::uint64_t examined = 0;
+    std::unordered_set<std::string> visited{network_key(g)};
+    for (unsigned round = 0; Clock::now() < deadline; ++round) {
+        Scorer current(g);
+        const int bound = current.bad_cycles();
+        int target = rng() % g.n;
+        if (round % 4 != 3 && !current.paths.empty()) {
+            const auto& path = current.paths[rng() % current.paths.size()];
+            target = path[rng() % path.size()];
+        }
+        const auto fixed = partial_fixed_states(g, target);
+        std::shuffle(rows[target].begin(), rows[target].end(), rng);
+        Network selected = g;
+        int selectedBad = bound + 1;
+        unsigned tied = 0;
+        for (const Row& row : rows[target]) {
+            if (Clock::now() >= deadline) break;
+            if (row.positive == g.p[target] && row.negative == g.m[target]) continue;
+            if (!avoids_fixed_points(row, target, fixed)) continue;
+            Network candidate = g;
+            candidate.p[target] = row.positive;
+            candidate.m[target] = row.negative;
+            if (!admissible(candidate)) continue;
+            ++examined;
+            Scorer scorer(candidate);
+            const int bad = scorer.bad_cycles();
+            if (bad == 0) {
+                write(candidate, output);
+                std::cout << "Witness found after " << examined << " rows" << std::endl;
+                return 0;
+            }
+            if (bad > selectedBad || visited.contains(network_key(candidate))) continue;
+            if (bad < selectedBad) {
+                selectedBad = bad;
+                selected = candidate;
+                tied = 1;
+            } else if (bad == selectedBad && rng() % ++tied == 0) {
+                selected = candidate;
+            }
+        }
+        if (tied && selectedBad <= bound + (round % 5 == 4)) {
+            g = selected;
+            visited.insert(network_key(g));
+        }
+        if (selectedBad < globalBest) {
+            globalBest = selectedBad;
+            best = selected;
+            write(best, output + ".best");
+            std::cout << "Best cycles=" << globalBest << " after " << examined << " rows" << std::endl;
+        }
+        if (round % 50 == 49) g = best;
+        if (round % 10 == 0)
+            std::cout << "Round=" << round << " current=" << Scorer(g).bad_cycles()
+                      << " best=" << globalBest << " rows=" << examined << std::endl;
+    }
+    return 1;
+}

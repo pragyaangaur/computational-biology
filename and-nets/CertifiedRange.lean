@@ -65,18 +65,18 @@ theorem finite_anchor_parameters_complete (p : AnchorParameters n) : p ∈ finit
   cases p
   rfl
 
-structure AnchorBatch (n maxCycle fuel faces : Nat) (cases : List (AnchorParameters n)) : Type where
-  sound : ∀ p ∈ cases, (rankedAnchoredFormula p maxCycle fuel faces).Unsat
+structure AnchorBatch (ordered : Bool) (n maxCycle fuel faces : Nat) (cases : List (AnchorParameters n)) : Type where
+  sound : ∀ p ∈ cases, (canonicalAnchoredFormula ordered p maxCycle fuel faces).Unsat
 
-def replayAnchorBatch (n maxCycle fuel faces : Nat) (directory : System.FilePath) :
-    (cases : List (AnchorParameters n)) → IO (Option (AnchorBatch n maxCycle fuel faces cases))
+def replayAnchorBatch (ordered : Bool) (n maxCycle fuel faces : Nat) (directory : System.FilePath) :
+    (cases : List (AnchorParameters n)) → IO (Option (AnchorBatch ordered n maxCycle fuel faces cases))
   | [] => pure (some ⟨fun p member => False.elim (List.not_mem_nil member)⟩)
   | p :: rest => do
     let path := directory / s!"anchor-{p.length}-{p.distance}.lrat"
     if let .proved actions unsat ← StreamingLRAT.checkCertificate
-        (rankedAnchoredFormula p maxCycle fuel faces) path then
+        (canonicalAnchoredFormula ordered p maxCycle fuel faces) path then
       IO.println s!"Anchor {p.length},{p.distance}: {actions} checked actions"
-      let some tail ← replayAnchorBatch n maxCycle fuel faces directory rest | return none
+      let some tail ← replayAnchorBatch ordered n maxCycle fuel faces directory rest | return none
       return some ⟨fun q member => by
         rcases List.mem_cons.mp member with eq | member
         · subst q
@@ -84,10 +84,10 @@ def replayAnchorBatch (n maxCycle fuel faces : Nat) (directory : System.FilePath
         · exact tail.sound q member⟩
     return none
 
-def rankedAnchorRangeStep (lower : FixedRange n) (maxCycle fuel faces : Nat)
+def rankedAnchorRangeStep (lower : FixedRange n) (ordered : Bool) (maxCycle fuel faces : Nat)
     (internalUnsat : (rankedInternalAnchorFormula (n+1) maxCycle fuel faces).Unsat)
-    (batch : AnchorBatch (n+1) maxCycle fuel faces (finiteAnchorParameters (n+1))) : FixedRange (n+1) :=
-  lower.extend (ranked_anchored_formula_sound (n+1) maxCycle fuel faces
+    (batch : AnchorBatch ordered (n+1) maxCycle fuel faces (finiteAnchorParameters (n+1))) : FixedRange (n+1) :=
+  lower.extend (canonical_anchored_formula_sound ordered (n+1) maxCycle fuel faces
     (fun p => batch.sound p (finite_anchor_parameters_complete p))
     (fun m less => lower.sound m (by omega))
     (ranked_internal_anchor_formula_sound (n+1) maxCycle fuel faces internalUnsat
@@ -191,14 +191,15 @@ def replayRange (cases : Array (List String)) : (n : Nat) → IO (Option (FixedR
         let variant : RootVariant := if mode == "root" then .basic else if mode == "strong-root" then .strong else .ordered
         let some batch ← replayRootBatch variant (n+1) k depth faceDepth path (rootParameters (n+1)) | return none
         return some (rootRangeStep lower variant k depth faceDepth batch)
-      else if mode == "ranked-anchor" then
+      else if mode == "ranked-anchor" || mode == "ordered-anchor" then
+        let ordered := mode == "ordered-anchor"
         let directory : System.FilePath := path
         if let .proved actions anchorProof ← StreamingLRAT.checkCertificate
             (rankedInternalAnchorFormula (n+1) k depth faceDepth) (directory / "internal.lrat") then
           IO.println s!"Dimension {n+1} internal anchor principle: {actions} checked actions"
-          let some batch ← replayAnchorBatch (n+1) k depth faceDepth directory
+          let some batch ← replayAnchorBatch ordered (n+1) k depth faceDepth directory
             (finiteAnchorParameters (n+1)) | return none
-          return some (rankedAnchorRangeStep lower k depth faceDepth anchorProof batch)
+          return some (rankedAnchorRangeStep lower ordered k depth faceDepth anchorProof batch)
       return none
     | _ => return none
 

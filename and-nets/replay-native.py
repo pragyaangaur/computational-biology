@@ -39,9 +39,9 @@ def native_cases(records):
         elif mode in ('root', 'strong-root', 'ordered-root'):
             count, *args = parameters
             roots.setdefault((n, mode, tuple(args)), {})[int(count)] = record
-        elif mode == 'ranked-anchor':
+        elif mode in ('ranked-anchor', 'ordered-anchor'):
             k, d, *args = parameters
-            anchors.setdefault((n, tuple(args)), {})[(int(k), int(d))] = record
+            anchors.setdefault((n, mode, tuple(args)), {})[(int(k), int(d))] = record
         elif mode == 'ranked-internal':
             internal[(n, tuple(parameters))] = record
     return single, roots, anchors, internal
@@ -81,17 +81,17 @@ def replay(limit):
                 cases.append('|'.join([mode, *parameters, str(prefix)]))
                 continue
             complete_anchors = [(key, batch) for key, batch in anchors.items()
-                               if key[0] == dimension and key in internal
+                               if key[0] == dimension and (key[0], key[2]) in internal
                                and set(batch) == {(k,d) for k in range(2,dimension) for d in range(1,k)}]
             if complete_anchors:
                 key, batch = complete_anchors[0]
-                _, parameters = key
+                _, mode, parameters = key
                 prefix.mkdir()
                 regenerate(binpath / 'internal_anchor_decision', ['--ranked', str(dimension), *parameters],
-                           internal[key], prefix / 'internal')
+                           internal[(dimension, parameters)], prefix / 'internal')
                 for (k,d), record in sorted(batch.items()):
                     regenerate(binpath / 'shared_decision', record['arguments'], record, prefix / f'anchor-{k}-{d}')
-                cases.append('|'.join(['ranked-anchor', *parameters, str(prefix)]))
+                cases.append('|'.join([mode, *parameters, str(prefix)]))
                 continue
             raise RuntimeError(f'No complete native certificate family for dimension {dimension}')
         subprocess.run([str(binpath / 'certified_range'), *cases], check=True)

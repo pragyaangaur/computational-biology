@@ -117,7 +117,9 @@ def sharedFormulaArgs (args : List String) : IO SharedFormulaInput := do
     let faceDepth ← parseNat faces
     if h : 2 ≤ k ∧ k < n ∧ 0 < d ∧ d < k then
       let p : AnchorParameters n := ⟨k,d,h.1,h.2.1,h.2.2.1,h.2.2.2⟩
-      if mode == "ranked-anchor" then
+      if mode == "ordered-anchor" then
+        return ⟨n,orderedAnchoredAssertions p limit depth faceDepth,path⟩
+      else if mode == "ranked-anchor" then
         return ⟨n,rankedAnchoredAssertions p limit depth faceDepth,path⟩
       else if mode == "anchor" then
         return ⟨n,anchoredExpressions p (finiteStates n) (boundedCycles n limit) depth ++ finiteFaceAssertions n faceDepth,path⟩

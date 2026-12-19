@@ -2,6 +2,7 @@ module
 
 public import Ordering
 public import AnchoredEncoding
+public import CardinalityEncoding
 
 @[expose] public section
 
@@ -136,7 +137,156 @@ def LabeledAnchor.relabelSuffix {G : Network (Fin n)} (anchor : LabeledAnchor G)
       obtain ⟨j,member,h⟩ := anchor.shorterConflict _ _ less restored.1 restored.2.1
       exact restored.2.2 j member h
 
+def sameWordExpr : List (Expr A) → List (Expr A) → Expr A
+  | [], [] => .constant true
+  | a :: as, b :: bs => .and (.not (.xor a b)) (sameWordExpr as bs)
+  | _, _ => .constant false
+
+theorem same_word_expr_sound (assignment : A → Bool) (left right : List (Expr A))
+    (same : (sameWordExpr left right).evaluate assignment = true) :
+    left.map (Expr.evaluate assignment) = right.map (Expr.evaluate assignment) := by
+  induction left generalizing right with
+  | nil =>
+    cases right <;> simp [sameWordExpr,Expr.evaluate] at same ⊢
+  | cons a as ih =>
+    cases right with
+    | nil => simp [sameWordExpr,Expr.evaluate] at same
+    | cons b bs =>
+      simp only [sameWordExpr,Expr.evaluate,Bool.and_eq_true] at same
+      have head : a.evaluate assignment = b.evaluate assignment := by
+        cases l : a.evaluate assignment <;> cases r : b.evaluate assignment <;> simp_all
+      simp [head,ih bs same.2]
+
+def degreeBits (n : Nat) (i : Fin n) (negative : Bool) : List (Expr (InputAtom (Fin n))) :=
+  (List.finRange n).map fun j => if negative then negativeAtom j i else positiveAtom j i
+
+theorem degree_bits_value (G : Network (Fin n)) (i : Fin n) (negative : Bool) :
+    ((degreeBits n i negative).filter (Expr.evaluate (assignmentOfNetwork G))).length =
+      (if negative then negativeIndegree G i else positiveIndegree G i) := by
+  classical
+  cases negative <;> simp [degreeBits,positiveIndegree,negativeIndegree,List.filter_map,
+    Function.comp_def,positiveAtom,negativeAtom,Expr.evaluate,assignmentOfNetwork]
+
+def equalCountExpr (left right : List (Expr A)) : Expr A :=
+  .and (countLEExpr left right) (countLEExpr right left)
+
+theorem equal_count_expr_sound (assignment : A → Bool) (left right : List (Expr A))
+    (holds : (equalCountExpr left right).evaluate assignment = true) :
+    (left.filter (Expr.evaluate assignment)).length = (right.filter (Expr.evaluate assignment)).length := by
+  simp only [equalCountExpr,Expr.evaluate,Bool.and_eq_true] at holds
+  exact Nat.le_antisymm (count_le_expr_sound assignment left right holds.1)
+    (count_le_expr_sound assignment right left holds.2)
+
+def anchorDegreeOrderAssertions (n fixed : Nat) : List (Expr (InputAtom (Fin n))) :=
+  ((List.finRange n).filter (fun i => fixed ≤ i.val)).flatMap fun i =>
+    ((List.finRange n).filter (fun j => i.val < j.val)).flatMap fun j =>
+      let equalSignature := sameWordExpr (signatureExpressions n fixed i) (signatureExpressions n fixed j)
+      let positiveI := degreeBits n i false
+      let positiveJ := degreeBits n j false
+      let equalPositive := equalCountExpr positiveI positiveJ
+      [.or (.not equalSignature) (countLEExpr positiveI positiveJ),
+       .or (.not (.and equalSignature equalPositive)) (countLEExpr (degreeBits n i true) (degreeBits n j true))]
+
+theorem anchor_degree_order_assertions_valid (G : Network (Fin n)) (fixed : Nat)
+    (ordered : ∀ i j : Fin n, fixed ≤ i.val → i.val < j.val →
+      anchoredSortKey G fixed i ≤ anchoredSortKey G fixed j) :
+    ∀ e ∈ anchorDegreeOrderAssertions n fixed, e.evaluate (assignmentOfNetwork G) = true := by
+  classical
+  intro e member
+  obtain ⟨i,iMember,found⟩ := List.mem_flatMap.mp member
+  obtain ⟨j,jMember,found⟩ := List.mem_flatMap.mp found
+  have free := of_decide_eq_true (List.mem_filter.mp iMember).2
+  have before := of_decide_eq_true (List.mem_filter.mp jMember).2
+  have component := anchored_key_components G fixed i j (ordered i j free before)
+  let signature := sameWordExpr (signatureExpressions n fixed i) (signatureExpressions n fixed j)
+  let positiveI := degreeBits n i false
+  let positiveJ := degreeBits n j false
+  have signatureEqual : signature.evaluate (assignmentOfNetwork G) = true →
+      bitWord (anchorSignature G fixed i) = bitWord (anchorSignature G fixed j) := by
+    intro h
+    have words := same_word_expr_sound (assignmentOfNetwork G) _ _ h
+    rw [signature_expression_value,signature_expression_value] at words
+    exact congrArg bitWord words
+  simp only [List.mem_cons,List.not_mem_nil,or_false] at found
+  rcases found with rfl | rfl
+  · simp only [Expr.evaluate,Bool.or_eq_true]
+    by_cases same : signature.evaluate (assignmentOfNetwork G) = true
+    · apply Or.inr
+      apply count_le_expr_valid
+      rw [degree_bits_value,degree_bits_value]
+      exact (component.2 (signatureEqual same)).1
+    · apply Or.inl
+      change !signature.evaluate (assignmentOfNetwork G) = true
+      rw [Bool.eq_false_iff.mpr same]
+      rfl
+  · simp only [Expr.evaluate,Bool.or_eq_true]
+    by_cases same : (signature.evaluate (assignmentOfNetwork G) &&
+        (equalCountExpr positiveI positiveJ).evaluate (assignmentOfNetwork G)) = true
+    · apply Or.inr
+      simp only [Bool.and_eq_true] at same
+      have equalDegree := equal_count_expr_sound (assignmentOfNetwork G) positiveI positiveJ same.2
+      unfold positiveI positiveJ at equalDegree
+      rw [degree_bits_value,degree_bits_value] at equalDegree
+      apply count_le_expr_valid
+      rw [degree_bits_value,degree_bits_value]
+      exact (component.2 (signatureEqual same.1)).2 equalDegree
+    · apply Or.inl
+      change !(signature.evaluate (assignmentOfNetwork G) &&
+        (equalCountExpr positiveI positiveJ).evaluate (assignmentOfNetwork G)) = true
+      rw [Bool.eq_false_iff.mpr same]
+      rfl
+
+def triangleSignAssertions (p : AnchorParameters n) : List (Expr (InputAtom (Fin n))) :=
+  if p.length = 3 then (walkEdges p.vertices p.start).map (fun edge => negativeAtom edge.1 edge.2) else []
+
+theorem triangle_anchor_vertices (p : AnchorParameters n) (length : p.length = 3) :
+    p.vertices = [p.start,⟨1,by have := p.lengthUpper; omega⟩,⟨2,by have := p.lengthUpper; omega⟩] := by
+  cases p with
+  | mk k d lower upper pos less =>
+    change k = 3 at length
+    subst k
+    rfl
+
+theorem triangle_sign_assertions_valid (G : Network (Fin n)) (anchor : LabeledAnchor G)
+    (conditions : FiniteMinimalConditions (relabelNetwork G anchor.relabel))
+    (disjoint : ∀ a b, (relabelNetwork G anchor.relabel).positive a b →
+      ¬ (relabelNetwork G anchor.relabel).negative a b)
+    (noCycle : NoDerivativeNegativeCycle (relabelNetwork G anchor.relabel))
+    (noFixed : ∀ x, ¬ fixed (relabelNetwork G anchor.relabel) x) :
+    ∀ e ∈ triangleSignAssertions anchor.parameters,
+      e.evaluate (assignmentOfNetwork (relabelNetwork G anchor.relabel)) = true := by
+  classical
+  let H := relabelNetwork G anchor.relabel
+  let p := anchor.parameters
+  change ∀ e ∈ triangleSignAssertions p, e.evaluate (assignmentOfNetwork H) = true
+  intro e member
+  by_cases length : p.length = 3
+  · have localNoCycle : NoNegativeCycle H := by
+      intro x start vertices distinct cycle
+      exact no_local_negative_walk_of_derivative H noCycle disjoint x start cycle.unmarked
+    have noSingle : ∀ j i, Reach H.positive i j → ¬ H.negative j i :=
+      fun j i path => positive_closure_of_no_negative_cycle H j j i conditions.zeroFaces noFixed localNoCycle
+        (Reach.refl j) path
+    let b : Fin n := ⟨1,by have := p.lengthUpper; omega⟩
+    let c : Fin n := ⟨2,by have := p.lengthUpper; omega⟩
+    have listEq : p.vertices = [p.start,b,c] := triangle_anchor_vertices p length
+    have cycle : MarkedWalk H.positive H.negative p.start p.start p.vertices true := anchor.internalCycle.2.1
+    rw [listEq] at cycle
+    have signs := triangle_all_negative H p.start b c disjoint noSingle cycle
+    simp only [triangleSignAssertions,length,ite_true] at member
+    obtain ⟨edge,belongs,rfl⟩ := List.mem_map.mp member
+    rw [listEq] at belongs
+    simp only [walkEdges,List.headD_cons,List.headD_nil,List.mem_cons,List.not_mem_nil,or_false] at belongs
+    apply (negative_atom_iff H edge.1 edge.2).mpr
+    rcases belongs with eq | eq | eq <;> subst edge
+    · exact signs.1
+    · exact signs.2.1
+    · exact signs.2.2
+  · simp [triangleSignAssertions,length] at member
+
 #print axioms anchor_order_assertions_valid
+#print axioms anchor_degree_order_assertions_valid
+#print axioms triangle_sign_assertions_valid
 #print axioms LabeledAnchor.relabelSuffix
 
 end AndNet

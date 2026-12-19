@@ -12,6 +12,11 @@ on:
         type: boolean
         required: true
         default: true
+      triangle_split:
+        description: Search only unresolved negative triangles split by external indegree
+        type: boolean
+        required: true
+        default: false
 permissions:
   contents: read
 jobs:
@@ -29,8 +34,11 @@ jobs:
           with open('and-nets/certificates-10-partial.json') as f:
               completed = {(r['length'], r['distance']) for r in json.load(f)
                            if 'lean_checker' in r}
-          cases = [{'length': k, 'distance': d} for k in range(2, 10)
-                   for d in range(1, k) if (k, d) not in completed]
+          split = '${{ inputs.triangle_split }}' == 'true'
+          cases = [{'length': k, 'distance': d, 'degree': degree}
+                   for k in ([3] if split else range(2, 10))
+                   for d in range(1, k) if (k, d) not in completed
+                   for degree in (['unary', 'multiple'] if split else ['whole'])]
           with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
               f.write('cases=' + json.dumps(cases) + '\n')
           PYCODE
@@ -68,11 +76,14 @@ jobs:
           if [ "${{ inputs.strong_zero_faces }}" = true ]; then
             flags+=(--face-closure --multi-zero-closure --descendant-closure --zero-face-order)
           fi
+          if [ "${{ inputs.triangle_split }}" = true ]; then
+            flags+=(--anchor-sign 7 --anchor-external-order --anchor-faces --anchor-external-degree "${{ matrix.degree }}")
+          fi
           python3 certify-anchors.py 10 --workers 1 --length-min ${{ matrix.length }} --length-max ${{ matrix.length }} --distance ${{ matrix.distance }} --timeout ${{ inputs.seconds }} --reduce --signature --switch-unary --shortest-anchor --positive-closure --context-reduce --symbolic-faces --faces 2 --max-cycle 6 --binary "${flags[@]}" --output "$RUNNER_TEMP/result.json"
       - name: Preserve case result
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: result-${{ matrix.length }}-${{ matrix.distance }}
+          name: result-${{ matrix.length }}-${{ matrix.distance }}-${{ matrix.degree }}
           path: ${{ runner.temp }}/result.json
           if-no-files-found: warn

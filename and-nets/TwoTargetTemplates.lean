@@ -321,6 +321,7 @@ theorem target_template_mem (n : Nat) (template : TargetTemplate) :
   · intro member
     have checked := (List.mem_filter.mp member).2
     change decide (2 ≤ first ∧ first+2 ≤ second ∧ second+2 ≤ third ∧ third ≤ n) = true at checked
+    change 2 ≤ first ∧ first+2 ≤ second ∧ second+2 ≤ third ∧ third ≤ n
     exact of_decide_eq_true checked
   · intro valid
     change 2 ≤ first ∧ first+2 ≤ second ∧ second+2 ≤ third ∧ third ≤ n at valid

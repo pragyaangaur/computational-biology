@@ -906,6 +906,53 @@ theorem two_missing_positive_row_assertions_valid (G : Network (Fin n))
 def missingRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
   sourceThreeRootAssertions n roots maxCycle fuel faces ++ twoMissingPositiveRowAssertions n
 
+/-- Two omitted positive sources must occur together among the inputs of some row. -/
+def omittedPositiveSourceExpression (n : Nat) (v j : Fin n) : Expr (InputAtom (Fin n)) :=
+  .and (positiveOutgoingExpression (List.finRange n) j) (.not (positiveAtom j v))
+
+theorem omitted_positive_source_expression_iff (G : Network (Fin n)) (v j : Fin n) :
+    (omittedPositiveSourceExpression n v j).evaluate (assignmentOfNetwork G) = true ↔
+      (∃ z, G.positive j z) ∧ ¬ G.positive j v := by
+  simp [omittedPositiveSourceExpression, Expr.evaluate, Bool.and_eq_true,
+    Bool.eq_false_iff, positive_atom_iff, positive_outgoing_expression_iff G _ List.mem_finRange]
+
+def cooccurringOmittedSourceAssertions (n : Nat) : List (Expr (InputAtom (Fin n))) :=
+  (List.finRange n).map fun v => Expr.any ((List.finRange n).flatMap fun i =>
+    (List.finRange n).flatMap fun j => (List.finRange n).map fun k =>
+      .and (.constant (decide (j ≠ k))) (.and (omittedPositiveSourceExpression n v j)
+        (.and (omittedPositiveSourceExpression n v k) (.and (edgeExpression (j,i)) (edgeExpression (k,i))))))
+
+theorem cooccurring_omitted_source_assertions_valid (G : Network (Fin n))
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G) (noFixed : ∀ x, ¬ fixed G x)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x) :
+    ∀ e ∈ cooccurringOmittedSourceAssertions n, e.evaluate (assignmentOfNetwork G) = true := by
+  classical
+  intro e member
+  obtain ⟨v,_,rfl⟩ := List.mem_map.mp member
+  let optional : Fin n → Prop := fun j => (∃ z, G.positive j z) ∧ ¬ G.positive j v
+  have pair : ∃ i j k, j ≠ k ∧ optional j ∧ optional k ∧
+      (G.positive j i ∨ G.negative j i) ∧ (G.positive k i ∨ G.negative k i) := by
+    apply Classical.byContradiction
+    intro absent
+    have cover : ∀ j i, G.positive j i → optional j ∨ G.positive j v := by
+      intro j i edge
+      by_cases present : G.positive j v
+      · exact Or.inr present
+      · exact Or.inl ⟨⟨i,edge⟩,present⟩
+    have unique : ∀ i j k, optional j → optional k →
+        (G.positive j i ∨ G.negative j i) → (G.positive k i ∨ G.negative k i) → j = k := by
+      intro i j k oj ok ej ek
+      by_contra different
+      exact absent ⟨i,j,k,different,oj,ok,ej,ek⟩
+    obtain ⟨x,h⟩ := isolated_optional_sources_fixed G v optional cover unique disjoint noCycle smaller
+    exact noFixed x h
+  simpa [Expr.any_evaluate, List.any_eq_true, Expr.evaluate, edge_expr_network,
+    omitted_positive_source_expression_iff, optional] using pair
+
+def cooccurringRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
+  missingRootAssertions n roots maxCycle fuel faces ++ cooccurringOmittedSourceAssertions n
+
 def missingParityRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
   parityRootAssertions n roots maxCycle fuel faces ++ twoMissingPositiveRowAssertions n
 
@@ -1172,7 +1219,8 @@ def rootMain (args : List String) : IO UInt32 := do
   let parity := rest.head? == some "--parity-closure"
   let missing := rest.head? == some "--missing-sources"
   let missingParity := rest.head? == some "--missing-parity"
-  let rest := if strong || ordered || degree || pair || lex || compact || counter || exactReach || rootFaces || singletonFaces || source || state || activation || union || sink || sinkUnion || sourceThree || sourceThreeUnion || parity || missing || missingParity then rest.drop 1 else rest
+  let cooccurring := rest.head? == some "--cooccurring-sources"
+  let rest := if strong || ordered || degree || pair || lex || compact || counter || exactReach || rootFaces || singletonFaces || source || state || activation || union || sink || sinkUnion || sourceThree || sourceThreeUnion || parity || missing || missingParity || cooccurring then rest.drop 1 else rest
   match rest with
   | [dimension, rootCount, maxCycle, fuel, faces, path] =>
     let some n := dimension.toNat? | throw (IO.userError "Expected dimension")
@@ -1180,7 +1228,8 @@ def rootMain (args : List String) : IO UInt32 := do
     let some k := maxCycle.toNat? | throw (IO.userError "Expected maximum cycle length")
     let some depth := fuel.toNat? | throw (IO.userError "Expected positive reachability depth")
     let some faceDepth := faces.toNat? | throw (IO.userError "Expected face depth")
-    let assertions := if missingParity then missingParityRootAssertions n roots k depth faceDepth
+    let assertions := if cooccurring then cooccurringRootAssertions n roots k depth faceDepth
+      else if missingParity then missingParityRootAssertions n roots k depth faceDepth
       else if missing then missingRootAssertions n roots k depth faceDepth
       else if parity then parityRootAssertions n roots k depth faceDepth
       else if sourceThreeUnion then sourceThreeUnionRootAssertions n roots k depth faceDepth
@@ -1202,7 +1251,7 @@ def rootMain (args : List String) : IO UInt32 := do
       else if ordered then orderedRootAssertions n roots k depth faceDepth
       else if strong then strongRootAssertions n roots k depth faceDepth else rootAssertions n roots k depth faceDepth
     let assertions ← if let some file := refinementPath then
-      if strong || ordered || compact || sink || sourceThree || sinkUnion || parity || missing || missingParity then
+      if strong || ordered || compact || sink || sourceThree || sinkUnion || parity || missing || missingParity || cooccurring then
         pure (assertions ++ refinementAssertions (← readCycleRefinement n file))
       else throw (IO.userError "Refinement is unavailable for this formula variant")
     else pure assertions
@@ -1224,7 +1273,7 @@ def rootMain (args : List String) : IO UInt32 := do
     IO.println s!"{formula.numLiterals} variables, {formula.clauses.size} clauses"
     return 0
   | _ =>
-    IO.eprintln "Usage: root_decision [--check|--map] [--refine FILE] [--split MASK] [--strong|--ordered|--degree|--pair|--lex|--compact|--counter|--exact|--root-faces|--singleton-faces|--source|--state-ranks|--activation-ranks|--union-ranks|--sink|--sink-union|--source-three|--source-three-union|--parity-closure|--missing-sources|--missing-parity] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
+    IO.eprintln "Usage: root_decision [--check|--map] [--refine FILE] [--split MASK] [--strong|--ordered|--degree|--pair|--lex|--compact|--counter|--exact|--root-faces|--singleton-faces|--source|--state-ranks|--activation-ranks|--union-ranks|--sink|--sink-union|--source-three|--source-three-union|--parity-closure|--missing-sources|--missing-parity|--cooccurring-sources] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
     return 2
 
 #print axioms degree_root_partition_formula_sound

@@ -7,12 +7,14 @@ public import SinglePositiveTarget
 
 namespace AndNet
 
-/-- A minimum counterexample cannot have a row containing all but at most
-one source of a positive edge. The row's own positive inputs are preserved
-by the alternating local reachability extension. The sole optional source
-can be used as the changed predecessor in any negative mismatch it blocks. -/
-theorem one_excluded_positive_source_row_fixed (G : Network (Fin n)) (p v : Fin n)
-    (cover : ∀ j i, G.positive j i → j = p ∨ G.positive j v)
+/-- A row's positive inputs can be preserved while extending its zero-face
+fixed point if every other positive source is optional and every row has at
+most one signed incoming edge from optional sources. -/
+theorem isolated_optional_sources_fixed (G : Network (Fin n)) (v : Fin n)
+    (optional : Fin n → Prop)
+    (cover : ∀ j i, G.positive j i → optional j ∨ G.positive j v)
+    (unique : ∀ i j k, optional j → optional k →
+      (G.positive j i ∨ G.negative j i) → (G.positive k i ∨ G.negative k i) → j = k)
     (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
     (noCycle : NoDerivativeNegativeCycle G)
     (smaller : ∀ m, m < n → ∀ H : Network (Fin m),
@@ -33,17 +35,15 @@ theorem one_excluded_positive_source_row_fixed (G : Network (Fin n)) (p v : Fin 
       · subst i
         exact ⟨fun h => False.elim (absent h),fun h => False.elim (zeroV h)⟩
       · exact freeX i eq
-    let active : Fin n → Prop := fun i => G.positive i v ∨ (i = p ∧ x p)
+    let active : Fin n → Prop := fun i => G.positive i v ∨ (optional i ∧ x i)
     have activeTrue : ∀ i, active i → x i := by
-      rintro i (positive | ⟨eq,trueP⟩)
+      rintro i (positive | ⟨_,trueI⟩)
       · exact outV.1 i positive
-      · subst i
-        exact trueP
+      · exact trueI
     have sourceActive : ∀ j i, G.positive j i → x j → active j := by
       intro j i positive trueJ
-      rcases cover j i positive with eq | input
-      · subst j
-        exact Or.inr ⟨rfl,trueJ⟩
+      rcases cover j i positive with opt | input
+      · exact Or.inr ⟨opt,trueJ⟩
       · exact Or.inl input
     let edge : Fin n → Fin n → Prop := fun a b =>
       (positiveLocal G active a b ∧ (x a ↔ x b)) ∨
@@ -143,43 +143,41 @@ theorem one_excluded_positive_source_row_fixed (G : Network (Fin n)) (p v : Fin 
             by_cases trueJ : x j
             · exact trueJ
             · exfalso
-              have jEq : j = p := (cover j i positive).resolve_right (fun input => trueJ (outV.1 j input))
-              have zeroP : ¬ x p := fun h => trueJ (jEq.symm ▸ h)
-              have activeY : ∀ t, active t → y t := by
-                rintro t (input | ⟨_,trueP⟩)
-                · exact yP t input
-                · exact False.elim (zeroP trueP)
+              have optJ : optional j := (cover j i positive).resolve_right (fun input => trueJ (outV.1 j input))
               have trueY := outY.1 j positive
               have reachesJ := changed j (fun h => trueJ (h.mp trueY))
               have zeroI : ¬ x i := fun h => trueJ (((freeX i eq).mpr h).1 j positive)
               have localArc : positiveLocal G active j i := by
-                refine ⟨positive,?_,fun k _ negative present => outY.2 k negative (activeY k present)⟩
-                intro k ne other
-                rcases cover k i other with eq | input
-                · exact False.elim (ne (eq.trans jEq.symm))
-                · exact Or.inl input
+                refine ⟨positive,?_,?_⟩
+                · intro k ne other
+                  rcases cover k i other with opt | input
+                  · exact False.elim (ne (unique i k j opt optJ (Or.inl other) (Or.inl positive)))
+                  · exact Or.inl input
+                · intro k ne negative present
+                  rcases present with input | ⟨opt,_⟩
+                  · exact outY.2 k negative (yP k input)
+                  · exact ne (unique i k j opt optJ (Or.inr negative) (Or.inl positive))
               have step : edge j i := Or.inl ⟨localArc,
                 ⟨fun h => False.elim (trueJ h),fun h => False.elim (zeroI h)⟩⟩
               exact reachable (Reach.trans reachesJ (Reach.cons step (Reach.refl i)))
           refine ⟨positiveBefore,?_⟩
           intro j negative trueX
-          -- If the optional second active source is a negative blocker of i,
-          -- use it as the changed predecessor. Otherwise any changed blocker
-          -- is local at the chosen state.
+          -- Use an optional active negative blocker if one exists. The
+          -- uniqueness hypothesis excludes any other such blocker.
           have blocker : ∃ k, G.negative k i ∧ x k ∧ ¬ y k ∧
               ∀ t, active t → G.negative t i → t = k := by
-            by_cases pBlock : G.negative p i ∧ x p
-            · refine ⟨p,pBlock.1,pBlock.2,outY.2 p pBlock.1,?_⟩
+            by_cases optBlock : ∃ k, optional k ∧ G.negative k i ∧ x k
+            · obtain ⟨k,opt,neg,trueK⟩ := optBlock
+              refine ⟨k,neg,trueK,outY.2 k neg,?_⟩
               intro t present negativeT
-              rcases present with input | ⟨equal,_⟩
+              rcases present with input | ⟨other,_⟩
               · exact False.elim (outY.2 t negativeT (yP t input))
-              · exact equal
+              · exact unique i t k other opt (Or.inr negativeT) (Or.inr neg)
             · refine ⟨j,negative,trueX,outY.2 j negative,?_⟩
               intro t present negativeT
-              rcases present with input | ⟨equal,trueP⟩
+              rcases present with input | ⟨opt,trueT⟩
               · exact False.elim (outY.2 t negativeT (yP t input))
-              · subst t
-                exact False.elim (pBlock ⟨negativeT,trueP⟩)
+              · exact False.elim (optBlock ⟨t,opt,negativeT,trueT⟩)
           obtain ⟨k,negativeK,trueK,falseY,unique⟩ := blocker
           have reachesK := changed k (fun h => falseY (h.mpr trueK))
           have zeroI : ¬ x i := fun h => ((freeX i eq).mpr h).2 k negativeK trueK
@@ -212,6 +210,19 @@ theorem one_excluded_positive_source_row_fixed (G : Network (Fin n)) (p v : Fin 
             have step : edge j i := Or.inr ⟨localArc,
               ⟨fun h => False.elim (falseX h),fun h => False.elim (h trueX)⟩⟩
             exact reachable (Reach.trans reachesJ (Reach.cons step (Reach.refl i)))
+
+/-- A row containing all but at most one positive source satisfies the
+optional-source condition with a singleton optional set. -/
+theorem one_excluded_positive_source_row_fixed (G : Network (Fin n)) (p v : Fin n)
+    (cover : ∀ j i, G.positive j i → j = p ∨ G.positive j v)
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m),
+      NoDerivativeNegativeCycle H → ∃ x, fixed H x) : ∃ x, fixed G x :=
+  isolated_optional_sources_fixed G v (fun j => j = p) cover
+    (fun _ _ _ ej ek _ _ => ej.trans ek.symm) disjoint noCycle smaller
+
+#print axioms isolated_optional_sources_fixed
 
 /-- Two positive sources cannot support a minimum counterexample: any row
 receiving one of them omits at most the other source. -/

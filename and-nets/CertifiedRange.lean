@@ -254,6 +254,7 @@ def replayRootCase (n roots : Nat) (parts : List String) : IO (Option (RootCaseC
         | "parity-root" => some .parityClosure
         | "missing-root" => some .missing
         | "missing-parity-root" => some .missingParity
+        | "cooccurring-root" => some .cooccurring
         | _ => none
       pure (mode,maxCycle,fuel,faces,path,variant)
     | [mode,maxCycle,fuel,faces,refinementPath,path] => do

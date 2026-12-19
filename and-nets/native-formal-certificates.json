@@ -782,5 +782,71 @@
     "lrat_sha256": "92659f7707ae2310b2371c7204da5d0805014f7b5fbd24f17ebdd7c91ec315f8",
     "lean_checker": "Root partition formal formula LRAT verified (3000415 clauses, 9415652 actions)",
     "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50494643503"
+  },
+  {
+    "arguments": [
+      "split-missing-root",
+      "10",
+      "5",
+      "5",
+      "0",
+      "2",
+      "0"
+    ],
+    "variables": 519381,
+    "clauses": 1542650,
+    "cnf_sha256": "5e6abc0f5087543460d401d131ae7c0470b9b545907072134dd8057d5d7d1e50",
+    "lrat_sha256": "4febd37b97201d0e9fb67bb4994cb96140d642ec84cc5d386887e304bbe1e394",
+    "lean_checker": "Root partition formal formula LRAT verified (1542650 clauses, 8529476 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50502059825"
+  },
+  {
+    "arguments": [
+      "split-source-root",
+      "10",
+      "8",
+      "6",
+      "0",
+      "2",
+      "3"
+    ],
+    "variables": 996404,
+    "clauses": 3000413,
+    "cnf_sha256": "7d275fbf2642d4477554b9dd8243731107f045b65f42e2b373765dc62cdbb280",
+    "lrat_sha256": "2c50446c99d55699c9c8f22f18bb81df241bed964ae99bf4ef96f8253a454595",
+    "lean_checker": "Root partition formal formula LRAT verified (3000413 clauses, 17424758 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50494643503"
+  },
+  {
+    "arguments": [
+      "nary-blocker-root",
+      "4",
+      "2",
+      "4",
+      "0",
+      "1"
+    ],
+    "variables": 3712,
+    "clauses": 18026,
+    "cnf_sha256": "8622df0162cb72ee85544d38bfd78df97bc0552f500e1a078e54aa4c61a18f05",
+    "lrat_sha256": "16acaf084c939c84c503048af6cc35a559cd6f0155245d5874a5648130efe65f",
+    "lean_checker": "Root partition formal formula LRAT verified (18026 clauses, 1864 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50505745335"
+  },
+  {
+    "arguments": [
+      "nary-reachable-blocker-root",
+      "4",
+      "2",
+      "4",
+      "0",
+      "1"
+    ],
+    "variables": 4704,
+    "clauses": 23746,
+    "cnf_sha256": "66618d21a53da0cc99fc053e7ee916886bd04704b648e7411980670254b5ed3a",
+    "lrat_sha256": "a0c2f84e80acc8c290e657a0d1fb69e7d3310d262a292c4bbdd34acbcd60e01d",
+    "lean_checker": "Root partition formal formula LRAT verified (23746 clauses, 1864 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50505745335"
   }
 ]

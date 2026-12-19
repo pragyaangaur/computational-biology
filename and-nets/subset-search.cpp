@@ -54,8 +54,74 @@ void initialize(Solver& s, const Network& seed, Mask freeRows) {
     }
 }
 
+// Search all row subsets of an exact distance in one formula so learned
+// clauses survive when the solver changes which rows are replaced.
+void constrain_row_distance(Solver& solver, const Network& seed, int width) {
+    std::vector<int> thresholds(width + 2, -solver.truth);
+    thresholds[0] = solver.truth;
+    for (int i = 0; i < seed.n; ++i) {
+        std::vector<int> differences;
+        for (int j = 0; j < seed.n; ++j) {
+            const Mask bit = 1u << j;
+            differences.push_back(seed.p[i] & bit ? -solver.p(i,j) : solver.p(i,j));
+            differences.push_back(seed.m[i] & bit ? -solver.m(i,j) : solver.m(i,j));
+        }
+        const int changed = solver.either(differences);
+        for (int k = width + 1; k >= 1; --k)
+            thresholds[k] = solver.either({thresholds[k], solver.both({thresholds[k-1],changed})});
+    }
+    solver.add({thresholds[width]});
+    solver.add({-thresholds[width+1]});
+}
+
+int solve_repair(Solver& solver, const Network& seed, const std::vector<std::vector<int>>& initialCycles,
+                 int seconds, const std::string& output, const std::string& label, int exactWidth) {
+    for (const auto& cycle : initialCycles) solver.cycle(cycle);
+    Timeout timer;
+    timer.end = std::chrono::steady_clock::now() + std::chrono::seconds(seconds);
+    solver.sat.connect_terminator(&timer);
+    int rounds = 0;
+    int status;
+    while ((status = solver.sat.solve()) == 10) {
+        Network candidate = solver.model();
+        if (exactWidth >= 0) {
+            int changedRows = 0;
+            for (int i = 0; i < seed.n; ++i)
+                if (candidate.p[i] != seed.p[i] || candidate.m[i] != seed.m[i]) ++changedRows;
+            if (changedRows != exactWidth) {
+                std::cerr << "Invalid exact row distance" << std::endl;
+                solver.sat.disconnect_terminator();
+                return 2;
+            }
+        }
+        Scorer scorer(candidate);
+        if (!scorer.fixed_states().empty()) {
+            std::cerr << "Invalid fixed point constraint" << std::endl;
+            solver.sat.disconnect_terminator();
+            return 2;
+        }
+        if (!scorer.bad_cycles()) {
+            write(candidate, output);
+            std::cout << "Witness found; " << label << " rounds=" << rounds << std::endl;
+            solver.sat.disconnect_terminator();
+            return 0;
+        }
+        bool changed = false;
+        for (const auto& cycle : scorer.paths) changed |= solver.cycle(cycle);
+        if (!changed) {
+            solver.sat.disconnect_terminator();
+            return 2;
+        }
+        ++rounds;
+    }
+    std::cout << label << " status=" << status << " rounds=" << rounds
+              << " cycles=" << solver.cycles.size() << std::endl;
+    solver.sat.disconnect_terminator();
+    return 1;
+}
+
 int main(int argc, char** argv) {
-    if (argc != 6 && argc != 9) return 2;
+    if (argc != 6 && argc != 9 && argc != 10) return 2;
     Network seed{};
     std::ifstream in(argv[1]);
     if (!(in >> seed.n) || seed.n < 1 || seed.n > 12) return 2;
@@ -65,14 +131,29 @@ int main(int argc, char** argv) {
     const int seconds = std::stoi(argv[3]);
     const int randomSeed = std::stoi(argv[4]);
     std::string output = argv[5];
-    const int shardIndex = argc == 9 ? std::stoi(argv[6]) : 0;
-    const int shardCount = argc == 9 ? std::stoi(argv[7]) : 1;
-    const bool minimumClosure = argc == 9 && std::string(argv[8]) == "minimum-closure";
+    const int shardIndex = argc >= 9 ? std::stoi(argv[6]) : 0;
+    const int shardCount = argc >= 9 ? std::stoi(argv[7]) : 1;
+    const bool minimumClosure = argc >= 9 && std::string(argv[8]) == "minimum-closure";
     if (shardCount < 1 || shardIndex < 0 || shardIndex >= shardCount) return 2;
-    if (argc == 9 && !minimumClosure && std::string(argv[8]) != "plain") return 2;
+    if (argc >= 9 && !minimumClosure && std::string(argv[8]) != "plain") return 2;
+    const bool entireDistance = argc == 10 && std::string(argv[9]) == "distance";
+    if (argc == 10 && !entireDistance) return 2;
+    if (width < 1 || width > seed.n || seconds < 1) return 2;
     std::vector<Mask> subsets;
     Scorer original(seed);
     original.bad_cycles();
+    if (entireDistance) {
+        Solver solver(seed.n);
+        solver.sat.set("seed", randomSeed + shardIndex);
+        initialize(solver, seed, (1u << seed.n) - 1);
+        constrain_row_distance(solver, seed, width);
+        if (minimumClosure) {
+            add_minimum_closure(solver);
+            add_minimum_source_constraints(solver);
+        }
+        return solve_repair(solver, seed, original.paths, seconds, output,
+                            "ExactChangedRows=" + std::to_string(width), width);
+    }
     for (Mask rows = 1; rows < (1u << seed.n); ++rows) {
         if (std::popcount(rows) != width) continue;
         bool hitsAll = true;
@@ -96,31 +177,9 @@ int main(int argc, char** argv) {
             add_minimum_closure(s);
             add_minimum_source_constraints(s);
         }
-        for (const auto& cycle : original.paths) s.cycle(cycle);
-        Timeout timer;
-        timer.end = std::chrono::steady_clock::now() + std::chrono::seconds(seconds);
-        s.sat.connect_terminator(&timer);
-        int rounds = 0;
-        int status;
-        while ((status = s.sat.solve()) == 10) {
-            Network candidate = s.model();
-            Scorer scorer(candidate);
-            if (!scorer.fixed_states().empty()) {
-                std::cerr << "Invalid fixed point constraint" << std::endl;
-                return 2;
-            }
-            if (!scorer.bad_cycles()) {
-                write(candidate, output);
-                std::cout << "Witness found; rows=" << rows << " rounds=" << rounds << std::endl;
-                return 0;
-            }
-            bool changed = false;
-            for (const auto& cycle : scorer.paths) changed |= s.cycle(cycle);
-            if (!changed) return 2;
-            ++rounds;
-        }
-        std::cout << "Rows=" << rows << " status=" << status
-                  << " rounds=" << rounds << " cycles=" << s.cycles.size() << std::endl;
+        const int result = solve_repair(s, seed, original.paths, seconds, output,
+                                        "Rows=" + std::to_string(rows), -1);
+        if (result != 1) return result;
     }
     return 1;
 }

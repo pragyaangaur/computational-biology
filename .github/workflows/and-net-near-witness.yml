@@ -8,7 +8,7 @@ on:
         required: true
         default: near-11-contraction-0-2.json
       modes:
-        description: JSON list of exact subset sizes or tabu search
+        description: JSON list of subset sizes, exact changed-row distances, or tabu search
         type: string
         default: '["subset-2","subset-3","tabu"]'
       shards:
@@ -23,6 +23,10 @@ on:
         description: Solver time for each exact row subset
         type: number
         default: 20
+      distance_seconds:
+        description: Solver budget for an entire exact row-distance search
+        type: number
+        default: 3600
       tabu_seconds:
         description: Time for the heuristic tabu search
         type: number
@@ -45,7 +49,7 @@ jobs:
           MODE: ${{ matrix.mode }}
         run: |
           case "$MODE" in
-            subset-2|subset-3|subset-4|subset-5|tabu) ;;
+            subset-2|subset-3|subset-4|subset-5|subset-6|distance-5|distance-6|distance-7|distance-8|distance-9|distance-10|distance-11|tabu) ;;
             *) exit 2 ;;
           esac
           if [ "$MODE" = tabu ]; then
@@ -65,6 +69,7 @@ jobs:
           SEED_FILE: ${{ inputs.seed }}
           SUBSET_SECONDS: ${{ inputs.seconds_per_subset }}
           TABU_SECONDS: ${{ inputs.tabu_seconds }}
+          DISTANCE_SECONDS: ${{ inputs.distance_seconds }}
           MODE: ${{ matrix.mode }}
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ inputs.shards }}
@@ -103,6 +108,9 @@ jobs:
             set +e
             if [ "$MODE" = tabu ]; then
               "$RUNNER_TEMP/search" "$RUNNER_TEMP/seed.txt" "$TABU_SECONDS" "$((571 + SHARD))" "$RUNNER_TEMP/result/witness.json" | tee "$RUNNER_TEMP/result/search.log"
+              code=${PIPESTATUS[0]}
+            elif [[ "$MODE" == distance-* ]]; then
+              "$RUNNER_TEMP/search" "$RUNNER_TEMP/seed.txt" "${MODE#distance-}" "$DISTANCE_SECONDS" 571 "$RUNNER_TEMP/result/witness.json" "$SHARD" "$shard_count" "$closure" distance | tee "$RUNNER_TEMP/result/search.log"
               code=${PIPESTATUS[0]}
             else
               "$RUNNER_TEMP/search" "$RUNNER_TEMP/seed.txt" "${MODE#subset-}" "$SUBSET_SECONDS" 571 "$RUNNER_TEMP/result/witness.json" "$SHARD" "$shard_count" "$closure" | tee "$RUNNER_TEMP/result/search.log"

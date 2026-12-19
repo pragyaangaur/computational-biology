@@ -35,8 +35,9 @@ jobs:
           for run, kind in runs:
               directory = Path(os.environ['RUNNER_TEMP']) / str(run)
               directory.mkdir()
+              patterns = ['--pattern', 'native-*'] if kind == 'native' else []
               subprocess.run(['gh', 'run', 'download', str(run), '--repo', repo,
-                              '--dir', str(directory)], check=True)
+                              *patterns, '--dir', str(directory)], check=True)
               script = 'merge-native-certificates.py' if kind == 'native' else 'merge-certificates.py'
               subprocess.run(['python3', 'and-nets/' + script, str(directory),
                               f'https://github.com/{repo}/actions/runs/{run}'], check=True)

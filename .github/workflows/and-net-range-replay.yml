@@ -30,16 +30,16 @@ jobs:
         run: |
           python3 and-nets/distributed-replay.py plan "$LIMIT" "$RUNNER_TEMP/plan.json"
           python3 - <<'PYCODE'
-          import json, os, subprocess
+          import json, os, re, subprocess
           from pathlib import Path
           directory = Path(os.environ['RUNNER_TEMP'])
           plan_path = directory / 'plan.json'
           plan = json.loads(plan_path.read_text())
           source = os.environ['REUSE_RUN'].strip()
           previous = {}
+          repo = os.environ['GITHUB_REPOSITORY']
           if source:
               assert source.isdecimal()
-              repo = os.environ['GITHUB_REPOSITORY']
               run = json.loads(subprocess.check_output(['gh', 'run', 'view', source, '--repo', repo,
                                                         '--json', 'status,conclusion'], text=True))
               assert run == {'status': 'completed', 'conclusion': 'success'}
@@ -49,12 +49,31 @@ jobs:
           def fingerprint(case):
               return (case['generator'], case['arguments'], case['record']['cnf_sha256'],
                       case['record'].get('refinement'))
+          artifact_names = {}
+          def run_artifacts(run):
+              if run not in artifact_names:
+                  result = subprocess.run(['gh', 'api', '--paginate',
+                      f'repos/{repo}/actions/runs/{run}/artifacts?per_page=100',
+                      '--jq', '.artifacts[] | select(.expired == false) | .name'], text=True, capture_output=True)
+                  artifact_names[run] = set(result.stdout.splitlines()) if result.returncode == 0 else set()
+              return artifact_names[run]
           matrix = []
           for key, case in plan['cases'].items():
-              reuse = source if key in previous and fingerprint(case) == fingerprint(previous[key]) else ''
-              matrix.append({'id': key, 'source': reuse})
+              reuse, artifact, kind = '', '', ''
+              prior_artifact = 'proof-' + key
+              if key in previous and fingerprint(case) == fingerprint(previous[key]) and prior_artifact in run_artifacts(source):
+                  reuse, artifact, kind = source, prior_artifact, 'range'
+              else:
+                  record = case['record']
+                  match = re.fullmatch(r'https://github\.com/' + re.escape(repo) + r'/actions/runs/(\d+)',
+                                       record.get('ci_run', ''))
+                  native_artifact = 'checked-lrat-' + '-'.join(record.get('arguments', []))
+                  if match and native_artifact in run_artifacts(match[1]):
+                      reuse, artifact, kind = match[1], native_artifact, 'native'
+              matrix.append({'id': key, 'source': reuse, 'artifact': artifact, 'kind': kind})
               if reuse:
-                  case['reused_from'] = source
+                  case['reused_from'] = reuse
+                  case['reused_artifact'] = artifact
           plan_path.write_text(json.dumps(plan, indent=2) + '\n')
           with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
               f.write('cases=' + json.dumps(matrix) + '\n')
@@ -104,8 +123,21 @@ jobs:
         with:
           github-token: ${{ github.token }}
           run-id: ${{ matrix.case.source }}
-          name: proof-${{ matrix.case.id }}
+          name: ${{ matrix.case.artifact }}
           path: ${{ runner.temp }}/checked
+      - name: Verify retained native proof checksum
+        if: matrix.case.kind == 'native'
+        env:
+          CASE: ${{ matrix.case.id }}
+        run: |
+          python3 - <<'PYCODE'
+          import hashlib, json, os
+          from pathlib import Path
+          root = Path(os.environ['RUNNER_TEMP'])
+          case = json.loads((root / 'plan/plan.json').read_text())['cases'][os.environ['CASE']]
+          with (root / 'checked/proof.lrat').open('rb') as stream:
+              assert hashlib.file_digest(stream, 'sha256').hexdigest() == case['record']['lrat_sha256']
+          PYCODE
       - uses: actions/upload-artifact@v4
         with:
           name: proof-${{ matrix.case.id }}

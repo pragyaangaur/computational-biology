@@ -59,6 +59,7 @@ jobs:
           make -j2
           echo "$RUNNER_TEMP/cadical/build" >> "$GITHUB_PATH"
       - name: Compile and verify native formula
+        id: certificate
         working-directory: and-nets
         env:
           FORMULA_ARGS: ${{ matrix.args }}
@@ -132,6 +133,7 @@ jobs:
           if [ "$code" = 20 ]; then
             "$generator" --check "${args[@]}" "$RUNNER_TEMP/proof.lrat" > "$RUNNER_TEMP/result/lean.txt"
             python3 native-record.py "$RUNNER_TEMP" "$FORMULA_ARGS"
+            echo "verified=true" >> "$GITHUB_OUTPUT"
           elif [ "$code" = 10 ]; then
             "$generator" --map "${args[@]}" "$RUNNER_TEMP/input-map.txt"
             python3 native-model.py "$RUNNER_TEMP/input-map.txt" "$RUNNER_TEMP/result/solver.log" "$RUNNER_TEMP/result/candidate.json"
@@ -142,3 +144,11 @@ jobs:
           name: native-${{ matrix.label }}
           path: ${{ runner.temp }}/result/
           if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: steps.certificate.outputs.verified == 'true'
+        continue-on-error: true
+        with:
+          name: checked-lrat-${{ matrix.label }}
+          path: ${{ runner.temp }}/proof.lrat
+          retention-days: 7
+          compression-level: 1

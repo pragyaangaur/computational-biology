@@ -63,10 +63,11 @@ def make_plan(limit):
                 if count not in mixed:
                     batch = split_roots[count]
                     mode, _, _, *parameters, _ = batch[0]['arguments']
-                    if len(batch) == 2:
-                        mode = 'split-two-target-source-root'
+                    if len(batch) == 1:
+                        mode = 'split-two-target-root-one-mask'
                     case_ids = []
-                    for mask, record in enumerate(batch):
+                    for record in batch:
+                        mask = int(record['arguments'][-1])
                         case_id = f'{n}-root-{count}-split-{mask}'
                         add(case_id, 'root_decision', split_generator_args(record), record)
                         case_ids.append(case_id)

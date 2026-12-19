@@ -50,7 +50,7 @@ def native_cases(records):
 
 
 def complete_split_cases(records):
-    """Collect complete splits, including the two-mask positive-sink reduction."""
+    """Collect complete splits or the sole necessary mask for two positive targets."""
     groups = {}
     for record in records:
         mode, *args = record['arguments']
@@ -64,7 +64,7 @@ def complete_split_cases(records):
             batch[mask] = record
     complete = {}
     for (dimension, roots, mode, max_cycle, fuel, faces), batch in groups.items():
-        required = range(2) if dimension == roots + 2 and mode == 'split-source-root' else range(4)
+        required = [1] if dimension == roots + 2 and mode == 'split-source-root' else range(4)
         if not set(required) <= set(batch):
             continue
         records = [batch[mask] for mask in required]
@@ -136,10 +136,11 @@ def replay(limit):
                     if count not in mixed_roots:
                         batch = split_roots[count]
                         mode, _, _, *parameters, _ = batch[0]['arguments']
-                        if len(batch) == 2:
-                            mode = 'split-two-target-source-root'
+                        if len(batch) == 1:
+                            mode = 'split-two-target-root-one-mask'
                         proofs = []
-                        for mask, record in enumerate(batch):
+                        for record in batch:
+                            mask = int(record['arguments'][-1])
                             proof = regenerate(binpath / 'root_decision', split_generator_args(record),
                                                record, prefix / f'root-{count}-split-{mask}')
                             proofs.append(str(proof))

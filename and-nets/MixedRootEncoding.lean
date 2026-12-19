@@ -25,6 +25,7 @@ inductive RootCaseVariant (n : Nat) where
   | sink
   | sinkUnion
   | twoTargetSource
+  | twoTargetOneMask
   | refinedStrong (refinement : CycleRefinement n)
   | refinedOrdered (refinement : CycleRefinement n)
   | refinedCompact (refinement : CycleRefinement n)
@@ -56,6 +57,8 @@ def rootCaseAssertions (n roots : Nat) (config : RootCaseConfig n) : List (Expr 
   | .sinkUnion => sinkUnionRootAssertions n roots config.maxCycle config.fuel config.faces
   | .twoTargetSource => sourceRootAssertions n roots config.maxCycle config.fuel config.faces ++
       (if roots+2 = n then [.not (lastNonrootPositiveInput n roots)] else [])
+  | .twoTargetOneMask => sourceRootAssertions n roots config.maxCycle config.fuel config.faces ++
+      (if roots+2 = n then rootSplitAssertions n roots 1 else [])
   | .refinedStrong refinement => refinedRootAssertions false n roots config.maxCycle config.fuel config.faces refinement
   | .refinedOrdered refinement => refinedRootAssertions true n roots config.maxCycle config.fuel config.faces refinement
   | .refinedCompact refinement => refinedCompactRootAssertions n roots config.maxCycle config.fuel config.faces refinement
@@ -115,6 +118,17 @@ def RootCaseCertificate.ofTwoTargetSplit (count : roots+2 = n) (maxCycle fuel fa
   rcases List.mem_append.mp member with base | extra
   · exact satisfied' e (List.mem_append_left _ base)
   · exact split e extra
+
+/-- The sink and unary-positive-target reductions together force exactly
+mask one when there are only two positive-input targets. -/
+def RootCaseCertificate.ofTwoTargetOneMask (count : roots+2 = n) (maxCycle fuel faces : Nat)
+    (unsat : (splitRootCaseFormula n roots ⟨.source,maxCycle,fuel,faces⟩ 1).Unsat) :
+    RootCaseCertificate n roots := by
+  refine ⟨⟨.twoTargetOneMask,maxCycle,fuel,faces⟩,?_⟩
+  rintro ⟨assignment,satisfied⟩
+  apply unsat_compilation_refutes _ (shared_unsat_refutes _ ((numberFormula_unsat_iff _).mp unsat))
+  refine ⟨assignment,?_⟩
+  simpa [rootCaseAssertions,count] using satisfied
 
 theorem root_case_assertions_valid (G : Network (Fin n)) (roots : Nat) (config : RootCaseConfig n)
     (conditions : FiniteMinimalConditions G)
@@ -280,6 +294,16 @@ theorem root_case_assertions_valid (G : Network (Fin n)) (roots : Nat) (config :
         rw [last_nonroot_positive_input_false G roots count order root conditions disjoint noCycle noFixed smaller]
         rfl
       · simp [count] at extra
+  | twoTargetOneMask =>
+    simp only [h] at member
+    rcases List.mem_append.mp member with base | extra
+    · exact sourceValid e base
+    · by_cases count : roots+2 = n
+      · simp [count,rootSplitAssertions,splitLiteral] at extra
+        rcases extra with rfl | rfl
+        · exact two_target_last_positive_degree_ge_two G roots count order root sorted conditions disjoint noCycle noFixed smaller
+        · simp [Expr.evaluate,last_nonroot_positive_input_false G roots count order root conditions disjoint noCycle noFixed smaller]
+      · simp [count] at extra
   | refinedStrong refinement =>
     simp only [h, refinedRootAssertions, Bool.false_eq_true, ite_false] at member
     rcases List.mem_append.mp member with strong | extra
@@ -337,6 +361,7 @@ theorem mixed_root_partition_sound (n : Nat) (nonempty : 0 < n)
 
 #print axioms RootCaseCertificate.ofSplit
 #print axioms RootCaseCertificate.ofTwoTargetSplit
+#print axioms RootCaseCertificate.ofTwoTargetOneMask
 #print axioms mixed_root_partition_strict_sound
 #print axioms mixed_root_partition_sound
 

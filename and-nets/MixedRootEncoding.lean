@@ -31,6 +31,8 @@ inductive RootCaseVariant (n : Nat) where
   | missingParity
   | cooccurring
   | blockers
+  | flatMissing
+  | flatBlockers
   | twoTargetSource
   | twoTargetOneMask
   | refinedStrong (refinement : CycleRefinement n)
@@ -76,6 +78,8 @@ def rootCaseAssertions (n roots : Nat) (config : RootCaseConfig n) : List (Expr 
   | .missingParity => missingParityRootAssertions n roots config.maxCycle config.fuel config.faces
   | .cooccurring => cooccurringRootAssertions n roots config.maxCycle config.fuel config.faces
   | .blockers => blockerRootAssertions n roots config.maxCycle config.fuel config.faces
+  | .flatMissing => missingRootAssertions n roots config.maxCycle config.fuel config.faces
+  | .flatBlockers => blockerRootAssertions n roots config.maxCycle config.fuel config.faces
   | .twoTargetSource => sourceRootAssertions n roots config.maxCycle config.fuel config.faces ++
       (if roots+2 = n then [.not (lastNonrootPositiveInput n roots)] else [])
   | .twoTargetOneMask => sourceRootAssertions n roots config.maxCycle config.fuel config.faces ++
@@ -91,8 +95,13 @@ def rootCaseAssertions (n roots : Nat) (config : RootCaseConfig n) : List (Expr 
   | .refinedMissingParity refinement => missingParityRootAssertions n roots config.maxCycle config.fuel config.faces ++ refinementAssertions refinement
   | .refinedCooccurring refinement => cooccurringRootAssertions n roots config.maxCycle config.fuel config.faces ++ refinementAssertions refinement
 
+def RootCaseVariant.usesFlatCompiler : RootCaseVariant n → Bool
+  | .flatMissing | .flatBlockers => true
+  | _ => false
+
 def rootCaseFormula (n roots : Nat) (config : RootCaseConfig n) : Std.Sat.CNF Nat :=
-  numberFormula (compileSharedAssertions (rootCaseAssertions n roots config))
+  if config.variant.usesFlatCompiler then numberFormula (compileFlatAssertions (rootCaseAssertions n roots config))
+  else numberFormula (compileSharedAssertions (rootCaseAssertions n roots config))
 
 structure RootCaseCertificate (n roots : Nat) : Type where
   config : RootCaseConfig n
@@ -100,8 +109,12 @@ structure RootCaseCertificate (n roots : Nat) : Type where
     ∀ e ∈ rootCaseAssertions n roots config, e.evaluate assignment = true
 
 def RootCaseCertificate.ofUnsat (config : RootCaseConfig n)
-    (unsat : (rootCaseFormula n roots config).Unsat) : RootCaseCertificate n roots :=
-  ⟨config,unsat_compilation_refutes _ (shared_unsat_refutes _ ((numberFormula_unsat_iff _).mp unsat))⟩
+    (unsat : (rootCaseFormula n roots config).Unsat) : RootCaseCertificate n roots := by
+  refine ⟨config,?_⟩
+  unfold rootCaseFormula at unsat
+  split at unsat
+  · exact flat_unsat_refutes _ ((numberFormula_unsat_iff _).mp unsat)
+  · exact unsat_compilation_refutes _ (shared_unsat_refutes _ ((numberFormula_unsat_iff _).mp unsat))
 
 def splitRootCaseFormula (n roots : Nat) (config : RootCaseConfig n) (mask : Nat) : Std.Sat.CNF Nat :=
   numberFormula (compileSharedAssertions (rootCaseAssertions n roots config ++ rootSplitAssertions n roots mask))
@@ -362,6 +375,8 @@ theorem root_case_assertions_valid (G : Network (Fin n)) (roots : Nat) (config :
   | missingParity => exact missingParityValid e (by simpa [h] using member)
   | cooccurring => exact cooccurringValid e (by simpa [h] using member)
   | blockers => exact blockerValid e (by simpa [h] using member)
+  | flatMissing => exact missingValid e (by simpa [h] using member)
+  | flatBlockers => exact blockerValid e (by simpa [h] using member)
   | sourceThreeUnion =>
     simp only [h,sourceThreeUnionRootAssertions,List.mem_append] at member
     rcases member with (base | three) | universal

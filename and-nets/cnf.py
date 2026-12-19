@@ -101,7 +101,7 @@ def structured_cycles(n, base, max_cycle=None, signed=False):
         yield from visit([start])
 
 
-def build(n, minimal=True, faces=0, enhanced=False, max_cycle=None, copies=None, reduce=False, anchor=None, near=None, distance=0, local_rank=False, base=None, anchor_sign=None, signature=False, feedback=None, bad_anchor=False, switch_unary=False, shortest_anchor=False, context_reduce=False, positive_closure=False, positive_order=False, collapsed=False, ancestor_order=False, positive_roots=None, positive_classes=None, symbolic_faces=False, face_closure=False, anchored_collapsed=False, face_rank=False, multi_zero_closure=False, all_zero_faces=False, descendant_closure=False, zero_face_order=False, collapsed_zero_faces=False):
+def build(n, minimal=True, faces=0, enhanced=False, max_cycle=None, copies=None, reduce=False, anchor=None, near=None, distance=0, local_rank=False, base=None, anchor_sign=None, signature=False, feedback=None, bad_anchor=False, switch_unary=False, shortest_anchor=False, context_reduce=False, positive_closure=False, positive_order=False, collapsed=False, ancestor_order=False, positive_roots=None, positive_classes=None, symbolic_faces=False, face_closure=False, anchored_collapsed=False, face_rank=False, multi_zero_closure=False, all_zero_faces=False, descendant_closure=False, zero_face_order=False, collapsed_zero_faces=False, anchor_external_order=False):
     cnf = CNF()
     p = [[cnf.var() for _ in range(n)] for _ in range(n)]
     m = [[cnf.var() for _ in range(n)] for _ in range(n)]
@@ -383,6 +383,18 @@ def build(n, minimal=True, faces=0, enhanced=False, max_cycle=None, copies=None,
                     constraints.append(cnf.either((-parity,chordfree[w])))
                 bad.append(cnf.both(constraints))
             cnf.add(cnf.either(bad))
+    if anchor_external_order:
+        assert anchor is not None
+        k,d = anchor
+        for v in range(k+1,n):
+            candidate = cnf.both((p[0][v],m[d][v]))
+            prefix = candidate
+            for j in range(k):
+                a_bits = (p[k][j],m[k][j],p[j][k],m[j][k])
+                b_bits = (p[v][j],m[v][j],p[j][v],m[j][v])
+                for a,b in zip(a_bits,b_bits):
+                    cnf.add(-prefix,-a,b)
+                    prefix = cnf.both((prefix,-cnf.xor(a,b)))
     # Simultaneous relabeling permits sorting by numbers of positive and negative inputs.
     pc = [cnf.unary_count(r) for r in p]
     mc = [cnf.unary_count(r) for r in m]
@@ -513,7 +525,8 @@ if __name__ == '__main__':
     parser.add_argument('--descendant-closure',action='store_true')
     parser.add_argument('--zero-face-order',action='store_true')
     parser.add_argument('--collapsed-zero-faces',action='store_true')
+    parser.add_argument('--anchor-external-order',action='store_true')
     args=parser.parse_args()
-    cnf=build(args.n,not args.general,args.faces,args.enhanced,args.max_cycle,args.copies,args.reduce,args.anchor,json.loads(args.near.read_text())['rows'] if args.near else None,args.distance,args.local_rank,args.base,args.anchor_sign,args.signature,args.feedback,args.bad_anchor,args.switch_unary,args.shortest_anchor,args.context_reduce,args.positive_closure,args.positive_order,args.collapsed,args.ancestor_order,args.positive_roots,args.positive_classes,args.symbolic_faces,args.face_closure,args.anchored_collapsed,args.face_rank,args.multi_zero_closure,args.all_zero_faces,args.descendant_closure,args.zero_face_order,args.collapsed_zero_faces)
+    cnf=build(args.n,not args.general,args.faces,args.enhanced,args.max_cycle,args.copies,args.reduce,args.anchor,json.loads(args.near.read_text())['rows'] if args.near else None,args.distance,args.local_rank,args.base,args.anchor_sign,args.signature,args.feedback,args.bad_anchor,args.switch_unary,args.shortest_anchor,args.context_reduce,args.positive_closure,args.positive_order,args.collapsed,args.ancestor_order,args.positive_roots,args.positive_classes,args.symbolic_faces,args.face_closure,args.anchored_collapsed,args.face_rank,args.multi_zero_closure,args.all_zero_faces,args.descendant_closure,args.zero_face_order,args.collapsed_zero_faces,args.anchor_external_order)
     cnf.write(args.output)
     print(f'{args.n}: {cnf.variables} variables, {len(cnf.clauses)} clauses')

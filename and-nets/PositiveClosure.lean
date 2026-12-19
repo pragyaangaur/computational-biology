@@ -429,6 +429,223 @@ theorem substitution_negative_local (G : Network V) (v : V)
         (fun positive => disjoint (Or.inl positive)) direct
       exact Or.inr ⟨⟨source, path.1⟩, path.2⟩
 
+/-- A vertex with exactly one signed input can be substituted through a
+    negative outgoing edge because the complement of a literal is a literal. -/
+def substituteNegativeUnary (G : Network V) (v : V) (u : {j : V // j ≠ v})
+    (negative : Bool) : Network {j : V // j ≠ v} where
+  positive j i := G.positive j.val i.val ∨ (G.negative v i.val ∧ j = u ∧ negative = true)
+  negative j i := G.negative j.val i.val ∨ (G.negative v i.val ∧ j = u ∧ negative = false)
+
+def unaryValue (x : {j : V // j ≠ v} → Prop) (u : {j : V // j ≠ v})
+    (negative : Bool) : Prop := if negative then ¬ x u else x u
+
+noncomputable def unarySubstitutionLift (v : V) (u : {j : V // j ≠ v})
+    (negative : Bool) (x : {j : V // j ≠ v} → Prop) : V → Prop :=
+  faceState (fun j => j = v) (fun _ => unaryValue x u negative) x
+
+theorem unary_original_output (G : Network V) (v : V) (u : {j : V // j ≠ v})
+    (negative : Bool) (x : {j : V // j ≠ v} → Prop) (i : V)
+    (noPositive : ¬ G.positive v i) :
+    output G (unarySubstitutionLift v u negative x) i ↔
+      partialOutput G v x i ∧ (G.negative v i → ¬ unaryValue x u negative) := by
+  classical
+  constructor
+  · intro out
+    refine ⟨⟨?_, ?_⟩, ?_⟩
+    · intro j edge
+      simpa [unarySubstitutionLift, faceState, j.property] using out.1 j.val edge
+    · intro j edge
+      simpa [unarySubstitutionLift, faceState, j.property] using out.2 j.val edge
+    · intro edge
+      simpa [unarySubstitutionLift, faceState] using out.2 v edge
+  · rintro ⟨⟨positiveFree, negativeFree⟩, deleted⟩
+    constructor
+    · intro j edge
+      by_cases eq : j = v
+      · subst j
+        exact False.elim (noPositive edge)
+      · simpa [unarySubstitutionLift, faceState, eq] using positiveFree ⟨j, eq⟩ edge
+    · intro j edge
+      by_cases eq : j = v
+      · subst j
+        simpa [unarySubstitutionLift, faceState] using deleted edge
+      · simpa [unarySubstitutionLift, faceState, eq] using negativeFree ⟨j, eq⟩ edge
+
+theorem unary_substitution_output (G : Network V) (v : V) (u : {j : V // j ≠ v})
+    (negative : Bool) (x : {j : V // j ≠ v} → Prop) (i : {j : V // j ≠ v})
+    (noPositive : ¬ G.positive v i.val) :
+    output (substituteNegativeUnary G v u negative) x i ↔
+      output G (unarySubstitutionLift v u negative x) i.val := by
+  classical
+  rw [unary_original_output G v u negative x i.val noPositive]
+  constructor
+  · intro out
+    refine ⟨⟨fun j edge => out.1 j (Or.inl edge), fun j edge => out.2 j (Or.inl edge)⟩, ?_⟩
+    intro edge
+    cases negative
+    · simpa [unaryValue] using out.2 u (Or.inr ⟨edge, rfl, rfl⟩)
+    · simpa [unaryValue] using out.1 u (Or.inr ⟨edge, rfl, rfl⟩)
+  · rintro ⟨⟨positiveFree, negativeFree⟩, deleted⟩
+    constructor
+    · intro j edge
+      rcases edge with direct | ⟨indirect, eq, sign⟩
+      · exact positiveFree j direct
+      · subst j
+        subst negative
+        simpa [unaryValue] using deleted indirect
+    · intro j edge
+      rcases edge with direct | ⟨indirect, eq, sign⟩
+      · exact negativeFree j direct
+      · subst j
+        subst negative
+        simpa [unaryValue] using deleted indirect
+
+/-- The deleted vertex's own row is satisfied at its lift when it is unary. -/
+theorem unary_lift_value (G : Network V) (v : V) (u : {j : V // j ≠ v})
+    (negative : Bool) (x : {j : V // j ≠ v} → Prop)
+    (positiveInput : ∀ j, G.positive j v ↔ j = u.val ∧ negative = false)
+    (negativeInput : ∀ j, G.negative j v ↔ j = u.val ∧ negative = true) :
+    output G (unarySubstitutionLift v u negative x) v ↔ unaryValue x u negative := by
+  classical
+  cases negative with
+  | false =>
+    simp only [unaryValue, Bool.false_eq_true, ↓reduceIte]
+    constructor
+    · intro out
+      simpa [unarySubstitutionLift, faceState, u.property] using out.1 u.val ((positiveInput u.val).mpr ⟨rfl, rfl⟩)
+    · intro value
+      constructor
+      · intro j edge
+        obtain ⟨eq, _⟩ := (positiveInput j).mp edge
+        subst j
+        simpa [unarySubstitutionLift, faceState, u.property] using value
+      · intro j edge
+        exact False.elim (Bool.noConfusion ((negativeInput j).mp edge).2)
+  | true =>
+    simp only [unaryValue, ↓reduceIte]
+    constructor
+    · intro out
+      simpa [unarySubstitutionLift, faceState, u.property] using out.2 u.val ((negativeInput u.val).mpr ⟨rfl, rfl⟩)
+    · intro value
+      constructor
+      · intro j edge
+        exact False.elim (Bool.noConfusion ((positiveInput j).mp edge).2)
+      · intro j edge
+        obtain ⟨eq, _⟩ := (negativeInput j).mp edge
+        subst j
+        simpa [unarySubstitutionLift, faceState, u.property] using value
+
+/-- The negative-outgoing unary reduction preserves all fixed points. -/
+theorem unary_substitution_fixed_iff (G : Network V) (v : V) (u : {j : V // j ≠ v})
+    (negative : Bool) (x : {j : V // j ≠ v} → Prop)
+    (noPositive : ∀ i, ¬ G.positive v i)
+    (positiveInput : ∀ j, G.positive j v ↔ j = u.val ∧ negative = false)
+    (negativeInput : ∀ j, G.negative j v ↔ j = u.val ∧ negative = true) :
+    fixed (substituteNegativeUnary G v u negative) x ↔
+      fixed G (unarySubstitutionLift v u negative x) := by
+  classical
+  constructor
+  · intro fixedFree i
+    by_cases eq : i = v
+    · subst i
+      simpa [unarySubstitutionLift, faceState] using unary_lift_value G v u negative x positiveInput negativeInput
+    · have reduced := fixedFree ⟨i, eq⟩
+      rw [unary_substitution_output G v u negative x ⟨i, eq⟩ (noPositive i)] at reduced
+      simpa [unarySubstitutionLift, faceState, eq] using reduced
+  · intro fixedOriginal i
+    rw [unary_substitution_output G v u negative x i (noPositive i.val)]
+    simpa [unarySubstitutionLift, faceState, i.property] using fixedOriginal i.val
+
+/-- Lift a reduced state with the deleted coordinate false, satisfying its
+    negative outgoing literals at every target. -/
+noncomputable def negativeLocalLift (v : V) (x : {j : V // j ≠ v} → Prop) : V → Prop :=
+  faceState (fun j => j = v) (fun _ => False) x
+
+theorem unary_direct_requirements (G : Network V) (v : V) (u : {j : V // j ≠ v})
+    (negative : Bool) (x : {j : V // j ≠ v} → Prop) (j i : {j : V // j ≠ v})
+    (noPositive : ∀ a, ¬ G.positive v a)
+    (active : LocalRequirements (substituteNegativeUnary G v u negative) x j i) :
+    LocalRequirements G (negativeLocalLift v x) j.val i.val := by
+  classical
+  constructor
+  · intro k ne edge
+    by_cases eq : k = v
+    · subst k
+      exact False.elim (noPositive i.val edge)
+    · have subNe : (⟨k, eq⟩ : {j : V // j ≠ v}) ≠ j := fun h => ne (congrArg Subtype.val h)
+      simpa [negativeLocalLift, faceState, eq] using active.1 ⟨k, eq⟩ subNe (Or.inl edge)
+  · intro k ne edge
+    by_cases eq : k = v
+    · simp [negativeLocalLift, faceState, eq]
+    · have subNe : (⟨k, eq⟩ : {j : V // j ≠ v}) ≠ j := fun h => ne (congrArg Subtype.val h)
+      simpa [negativeLocalLift, faceState, eq] using active.2 ⟨k, eq⟩ subNe (Or.inl edge)
+
+theorem unary_outgoing_local (G : Network V) (v : V) (u : {j : V // j ≠ v})
+    (negative : Bool) (x : {j : V // j ≠ v} → Prop) (j i : {j : V // j ≠ v})
+    (noPositive : ∀ a, ¬ G.positive v a)
+    (active : LocalRequirements (substituteNegativeUnary G v u negative) x j i)
+    (indirect : G.negative v i.val)
+    (noDirectPositive : ¬ G.positive j.val i.val) (noDirectNegative : ¬ G.negative j.val i.val) :
+    negativeLocal G (negativeLocalLift v x) v i.val := by
+  refine ⟨indirect, ?_, ?_⟩
+  · intro k _ edge
+    have diff : k ≠ j.val := fun eq => noDirectPositive (eq ▸ edge)
+    exact (unary_direct_requirements G v u negative x j i noPositive active).1 k diff edge
+  · intro k _ edge
+    have diff : k ≠ j.val := fun eq => noDirectNegative (eq ▸ edge)
+    exact (unary_direct_requirements G v u negative x j i noPositive active).2 k diff edge
+
+theorem unary_input_requirements (G : Network V) (v : V) (u : {j : V // j ≠ v})
+    (negative : Bool) (x : V → Prop)
+    (positiveInput : ∀ j, G.positive j v ↔ j = u.val ∧ negative = false)
+    (negativeInput : ∀ j, G.negative j v ↔ j = u.val ∧ negative = true) :
+    LocalRequirements G x u.val v := by
+  constructor
+  · intro k ne edge
+    exact False.elim (ne ((positiveInput k).mp edge).1)
+  · intro k ne edge
+    exact False.elim (ne ((negativeInput k).mp edge).1)
+
+theorem unary_substitution_positive_local (G : Network V) (v : V) (u : {j : V // j ≠ v})
+    (negative : Bool) (x : {j : V // j ≠ v} → Prop) (j i : {j : V // j ≠ v})
+    (noPositive : ∀ a, ¬ G.positive v a)
+    (positiveInput : ∀ j, G.positive j v ↔ j = u.val ∧ negative = false)
+    (negativeInput : ∀ j, G.negative j v ↔ j = u.val ∧ negative = true)
+    (active : positiveLocal (substituteNegativeUnary G v u negative) x j i)
+    (disjoint : ¬ (substituteNegativeUnary G v u negative).negative j i) :
+    positiveLocal G (negativeLocalLift v x) j.val i.val ∨
+      (negativeLocal G (negativeLocalLift v x) j.val v ∧ negativeLocal G (negativeLocalLift v x) v i.val) := by
+  classical
+  by_cases direct : G.positive j.val i.val
+  · exact Or.inl ⟨direct, unary_direct_requirements G v u negative x j i noPositive active.2⟩
+  · rcases active.1 with direct' | ⟨indirect, eq, sign⟩
+    · exact False.elim (direct direct')
+    · subst j
+      exact Or.inr ⟨⟨(negativeInput u.val).mpr ⟨rfl, sign⟩,
+        unary_input_requirements G v u negative _ positiveInput negativeInput⟩,
+        unary_outgoing_local G v u negative x u i noPositive active.2 indirect direct
+          (fun n => disjoint (Or.inl n))⟩
+
+theorem unary_substitution_negative_local (G : Network V) (v : V) (u : {j : V // j ≠ v})
+    (negative : Bool) (x : {j : V // j ≠ v} → Prop) (j i : {j : V // j ≠ v})
+    (noPositive : ∀ a, ¬ G.positive v a)
+    (positiveInput : ∀ j, G.positive j v ↔ j = u.val ∧ negative = false)
+    (negativeInput : ∀ j, G.negative j v ↔ j = u.val ∧ negative = true)
+    (active : negativeLocal (substituteNegativeUnary G v u negative) x j i)
+    (disjoint : ¬ (substituteNegativeUnary G v u negative).positive j i) :
+    negativeLocal G (negativeLocalLift v x) j.val i.val ∨
+      (positiveLocal G (negativeLocalLift v x) j.val v ∧ negativeLocal G (negativeLocalLift v x) v i.val) := by
+  classical
+  by_cases direct : G.negative j.val i.val
+  · exact Or.inl ⟨direct, unary_direct_requirements G v u negative x j i noPositive active.2⟩
+  · rcases active.1 with direct' | ⟨indirect, eq, sign⟩
+    · exact False.elim (direct direct')
+    · subst j
+      exact Or.inr ⟨⟨(positiveInput u.val).mpr ⟨rfl, sign⟩,
+        unary_input_requirements G v u negative _ positiveInput negativeInput⟩,
+        unary_outgoing_local G v u negative x u i noPositive active.2 indirect
+          (fun p => disjoint (Or.inl p)) direct⟩
+
 /-- Directed walks with a Boolean sign equal to the parity of negative edges. -/
 inductive SignedWalk (positive negative : V → V → Prop) : V → V → Bool → Prop where
   | nil (u : V) : SignedWalk positive negative u u false
@@ -459,6 +676,30 @@ theorem substitution_signed_walk (G : Network V) (v : V)
     rcases substitution_negative_local G v x a b noNegative noLoop edge.1 edge.2 with direct | ⟨first, second⟩
     · exact SignedWalk.neg direct ih
     · exact SignedWalk.neg first (SignedWalk.pos second ih)
+
+/-- The unary negative-outgoing substitution also preserves signed walks,
+    including their endpoints and sign parity. -/
+theorem unary_substitution_signed_walk (G : Network V) (v : V) (u : {j : V // j ≠ v})
+    (negative : Bool) (x : {j : V // j ≠ v} → Prop) (j i : {j : V // j ≠ v})
+    (parity : Bool) (noPositive : ∀ a, ¬ G.positive v a)
+    (positiveInput : ∀ a, G.positive a v ↔ a = u.val ∧ negative = false)
+    (negativeInput : ∀ a, G.negative a v ↔ a = u.val ∧ negative = true)
+    (walk : SignedWalk
+      (fun a b => positiveLocal (substituteNegativeUnary G v u negative) x a b ∧ ¬ (substituteNegativeUnary G v u negative).negative a b)
+      (fun a b => negativeLocal (substituteNegativeUnary G v u negative) x a b ∧ ¬ (substituteNegativeUnary G v u negative).positive a b)
+      j i parity) :
+    SignedWalk (positiveLocal G (negativeLocalLift v x)) (negativeLocal G (negativeLocalLift v x))
+      j.val i.val parity := by
+  induction walk with
+  | nil a => exact SignedWalk.nil a.val
+  | @pos a b c parity edge tail ih =>
+    rcases unary_substitution_positive_local G v u negative x a b noPositive positiveInput negativeInput edge.1 edge.2 with direct | ⟨first, second⟩
+    · exact SignedWalk.pos direct ih
+    · simpa only [Bool.not_not] using SignedWalk.neg first (SignedWalk.neg second ih)
+  | @neg a b c parity edge tail ih =>
+    rcases unary_substitution_negative_local G v u negative x a b noPositive positiveInput negativeInput edge.1 edge.2 with direct | ⟨first, second⟩
+    · exact SignedWalk.neg direct ih
+    · exact SignedWalk.pos first (SignedWalk.neg second ih)
 
 inductive Reach (edge : V → V → Prop) : V → V → Prop where
   | refl (v : V) : Reach edge v v
@@ -685,6 +926,8 @@ theorem no_single_negative_cycle (G : Network V) (j i : V)
   positive_closure_minimal G j j i faceFixed noFixed noNegative (Reach.refl j) path
 
 #print axioms expanded_fixed_iff
+#print axioms unary_substitution_signed_walk
+#print axioms unary_substitution_fixed_iff
 #print axioms substitution_signed_walk
 #print axioms substitution_positive_local
 #print axioms substitution_negative_local

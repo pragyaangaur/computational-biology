@@ -216,6 +216,7 @@ def replayRootCase (n roots : Nat) (parts : List String) : IO (Option (RootCaseC
         | "singleton-root" => some .singletonFaces
         | "source-root" => some .source
         | "state-root" => some .stateRanks
+        | "activation-root" => some .activationRanks
         | _ => none
       pure (mode,maxCycle,fuel,faces,path,variant)
     | [mode,maxCycle,fuel,faces,refinementPath,path] => do

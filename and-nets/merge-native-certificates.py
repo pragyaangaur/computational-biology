@@ -18,8 +18,8 @@ def command(arguments):
         *case, mask = parameters
         flag = '--source' if mode == 'split-source-root' else '--state-ranks'
         return [str(executables / 'root_decision'), '--split', mask, flag, *case]
-    if mode in ('root', 'strong-root', 'ordered-root', 'degree-root', 'pair-root', 'lex-root', 'compact-root', 'counter-root', 'exact-root', 'face-root', 'singleton-root', 'source-root', 'state-root'):
-        return [str(executables / 'root_decision'), *(['--strong'] if mode == 'strong-root' else ['--ordered'] if mode == 'ordered-root' else ['--degree'] if mode == 'degree-root' else ['--pair'] if mode == 'pair-root' else ['--lex'] if mode == 'lex-root' else ['--compact'] if mode == 'compact-root' else ['--counter'] if mode == 'counter-root' else ['--exact'] if mode == 'exact-root' else ['--root-faces'] if mode == 'face-root' else ['--singleton-faces'] if mode == 'singleton-root' else ['--source'] if mode == 'source-root' else ['--state-ranks'] if mode == 'state-root' else []), *parameters]
+    if mode in ('root', 'strong-root', 'ordered-root', 'degree-root', 'pair-root', 'lex-root', 'compact-root', 'counter-root', 'exact-root', 'face-root', 'singleton-root', 'source-root', 'state-root', 'activation-root'):
+        return [str(executables / 'root_decision'), *(['--strong'] if mode == 'strong-root' else ['--ordered'] if mode == 'ordered-root' else ['--degree'] if mode == 'degree-root' else ['--pair'] if mode == 'pair-root' else ['--lex'] if mode == 'lex-root' else ['--compact'] if mode == 'compact-root' else ['--counter'] if mode == 'counter-root' else ['--exact'] if mode == 'exact-root' else ['--root-faces'] if mode == 'face-root' else ['--singleton-faces'] if mode == 'singleton-root' else ['--source'] if mode == 'source-root' else ['--state-ranks'] if mode == 'state-root' else ['--activation-ranks'] if mode == 'activation-root' else []), *parameters]
     if mode in ('internal', 'ranked-internal'):
         return [str(executables / 'internal_anchor_decision'), *(['--ranked'] if mode == 'ranked-internal' else []), *parameters]
     return [str(executables / 'shared_decision'), *arguments]

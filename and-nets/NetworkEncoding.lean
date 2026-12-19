@@ -19,6 +19,8 @@ inductive InputAtom (V : Type) where
   | faceRank (fixed : List (V × Bool)) (bound : Nat) (vertex : V) (threshold : Nat)
   | faceColor (fixed : List (V × Bool)) (bound : Nat) (vertex : V)
   | threshold (sources : List V) (target : V) (ancestors : Bool) (count : Nat)
+  | activationRank (data : V × Option V) (bound : Nat) (vertex : V) (threshold : Nat)
+  | activationColor (data : V × Option V) (bound : Nat) (vertex : V)
   deriving DecidableEq, Hashable
 
 def networkOfAssignment (assignment : InputAtom V → Bool) : Network V where
@@ -39,6 +41,16 @@ noncomputable def selectedRanking (G : Network V) (fixed : List (V × Bool)) (bo
     (positiveLocal G (selectedFace G fixed)) (negativeLocal G (selectedFace G fixed))
     bound labeling.1 labeling.2)
 
+/-- The positive inputs of one row, with an optional predecessor omitted. -/
+def activationState (G : Network V) (data : V × Option V) (i : V) : Prop :=
+  G.positive i data.1 ∧ data.2 ≠ some i
+
+noncomputable def selectedActivationRanking (G : Network V) (data : V × Option V) (bound : Nat) :
+    (V → Nat) × (V → Bool) :=
+  Classical.epsilon (fun labeling => RankColor
+    (positiveLocal G (activationState G data)) (negativeLocal G (activationState G data))
+    bound labeling.1 labeling.2)
+
 noncomputable def assignmentOfNetwork (G : Network V) : InputAtom V → Bool := by
   classical
   exact fun atom => match atom with
@@ -50,6 +62,8 @@ noncomputable def assignmentOfNetwork (G : Network V) : InputAtom V → Bool := 
     | .faceColor fixed bound i => (selectedRanking G fixed bound).2 i
     | .threshold sources i ancestors count =>
       decide (count ≤ (sources.filter (fun j => decide (if ancestors then Reach G.positive j i else G.negative j i))).length)
+    | .activationRank data bound i threshold => decide ((selectedActivationRanking G data bound).1 i ≤ threshold)
+    | .activationColor data bound i => (selectedActivationRanking G data bound).2 i
 
 theorem assignment_network_inverse (G : Network V) : networkOfAssignment (assignmentOfNetwork G) = G := by
   classical

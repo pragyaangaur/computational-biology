@@ -136,8 +136,10 @@ theorem grouped_root_relabel_exists (G : Network (Fin n)) (roots : Nat) (bound :
     have keyOrder : rootOutgoingKey H roots i ≤ rootOutgoingKey H roots j := by
       rw [relabel_root_outgoing_key G roots r preserves, relabel_root_outgoing_key G roots r preserves]
       exact ordered i j before increasing
-    exact packed_order (n+1) _ _ _ _ (by have := negativeIndegree_bound H i; omega)
-      (by have := negativeIndegree_bound H j; omega) keyOrder
+    have iBound : negativeIndegree H i < n+1 := Nat.lt_succ_of_le (negativeIndegree_bound H i)
+    have jBound : negativeIndegree H j < n+1 := Nat.lt_succ_of_le (negativeIndegree_bound H j)
+    exact packed_order (n+1) (bitWord (rootOutgoingWord H roots i)) (negativeIndegree H i)
+      (bitWord (rootOutgoingWord H roots j)) (negativeIndegree H j) iBound jBound keyOrder
   · intro i j after increasing
     have afterJ : roots ≤ j.val := by omega
     simpa [H,relabel_positive_ancestor_count,relabel_negative_indegree,preserves i after,preserves j afterJ]
@@ -183,7 +185,8 @@ theorem root_pattern_order_assertions_valid (G : Network (Fin n)) (roots : Nat) 
   intro e member
   obtain ⟨i,_,rest⟩ := List.mem_flatMap.mp member
   obtain ⟨j,jMember,rest⟩ := List.mem_flatMap.mp rest
-  have ordered := Bool.and_eq_true.mp (List.mem_filter.mp jMember).2
+  have ordered := (List.mem_filter.mp jMember).2
+  simp only [Bool.and_eq_true] at ordered
   have before := of_decide_eq_true ordered.1
   have root := of_decide_eq_true ordered.2
   have order := sorted i j root before

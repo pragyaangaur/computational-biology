@@ -22,7 +22,7 @@ BINS = ROOT / '.lake/build/bin'
 ROOT_FLAGS = {
     'root': [], 'strong-root': ['--strong'], 'ordered-root': ['--ordered'],
     'degree-root': ['--degree'], 'pair-root': ['--pair'], 'lex-root': ['--lex'],
-    'compact-root': ['--compact'], 'counter-root': ['--counter'], 'exact-root': ['--exact'], 'face-root': ['--root-faces'], 'singleton-root': ['--singleton-faces'], 'source-root': ['--source'], 'state-root': ['--state-ranks'], 'activation-root': ['--activation-ranks'], 'union-root': ['--union-ranks'], 'sink-root': ['--sink'], 'sink-union-root': ['--sink-union'], 'source-three-root': ['--source-three'], 'source-three-union-root': ['--source-three-union'], 'parity-root': ['--parity-closure'], 'missing-root': ['--missing-sources'], 'missing-parity-root': ['--missing-parity'], 'cooccurring-root': ['--cooccurring-sources'], 'blocker-root': ['--omitted-blockers'], 'flat-missing-root': ['--flat-missing-sources'], 'flat-blocker-root': ['--flat-omitted-blockers'], 'nary-missing-root': ['--nary-missing-sources'], 'nary-blocker-root': ['--nary-omitted-blockers'], 'nary-reachable-blocker-root': ['--nary-reachable-blockers'],
+    'compact-root': ['--compact'], 'counter-root': ['--counter'], 'exact-root': ['--exact'], 'face-root': ['--root-faces'], 'singleton-root': ['--singleton-faces'], 'source-root': ['--source'], 'state-root': ['--state-ranks'], 'activation-root': ['--activation-ranks'], 'union-root': ['--union-ranks'], 'sink-root': ['--sink'], 'sink-union-root': ['--sink-union'], 'source-three-root': ['--source-three'], 'source-three-union-root': ['--source-three-union'], 'parity-root': ['--parity-closure'], 'missing-root': ['--missing-sources'], 'missing-parity-root': ['--missing-parity'], 'cooccurring-root': ['--cooccurring-sources'], 'blocker-root': ['--omitted-blockers'], 'flat-missing-root': ['--flat-missing-sources'], 'flat-blocker-root': ['--flat-omitted-blockers'], 'nary-missing-root': ['--nary-missing-sources'], 'nary-blocker-root': ['--nary-omitted-blockers'], 'nary-reachable-blocker-root': ['--nary-reachable-blockers'], 'grouped-root': [],
     'refined-strong-root': ['--strong'], 'refined-ordered-root': ['--ordered'],
     'refined-compact-root': ['--compact'], 'refined-sink-root': ['--sink'], 'refined-source-three-root': ['--source-three'], 'refined-sink-union-root': ['--sink-union'], 'refined-parity-closure-root': ['--parity-closure'], 'refined-missing-sources-root': ['--missing-sources'], 'refined-missing-parity-root': ['--missing-parity'], 'refined-cooccurring-sources-root': ['--cooccurring-sources'], 'refined-nary-missing-sources-root': ['--nary-missing-sources'], 'refined-nary-omitted-blockers-root': ['--nary-omitted-blockers'],
 }
@@ -66,6 +66,7 @@ def make_plan(limit):
                          and (n in templates or not template_cuts(n)))
         if full or use_templates:
             items = []
+            used_grouped = False
             for count in range(2, n-2 if use_templates else n-1):
                 if count not in mixed:
                     batch = split_roots[count]
@@ -83,7 +84,11 @@ def make_plan(limit):
                 record = mixed[count]
                 mode, _, _, *parameters = record['arguments']
                 case_id = f'{n}-root-{count}'
-                add(case_id, 'root_decision', [*ROOT_FLAGS[mode], dimension, str(count), *parameters], record)
+                generator = 'root_decision'
+                if mode == 'grouped-root':
+                    used_grouped = True
+                    generator = 'grouped_root_decision'
+                add(case_id, generator, [*ROOT_FLAGS[mode], dimension, str(count), *parameters], record)
                 items.append({'case': case_id, 'count': count, 'mode': mode, 'parameters': parameters})
             if use_templates:
                 template_items = []
@@ -92,10 +97,11 @@ def make_plan(limit):
                     case_id = f'{n}-template-' + '-'.join(map(str, cuts))
                     add(case_id, 'target_template_decision', [dimension, *parameters], record)
                     template_items.append({'case': case_id, 'cuts': cuts, 'parameters': parameters[3:]})
-                groups.append({'mode': 'mixed-root-templates', 'dimension': n,
-                               'items': items, 'templates': template_items})
+                group_mode = 'mixed-root-hybrid-templates' if used_grouped else 'mixed-root-templates'
+                groups.append({'mode': group_mode, 'dimension': n, 'items': items, 'templates': template_items})
             else:
-                groups.append({'mode': 'mixed-root-strict', 'dimension': n, 'items': items})
+                group_mode = 'mixed-root-hybrid' if used_grouped else 'mixed-root-strict'
+                groups.append({'mode': group_mode, 'dimension': n, 'items': items})
             continue
         complete = [(key, batch) for key, batch in anchors.items()
                     if key[0] == n and (n, key[2]) in internal
@@ -152,7 +158,7 @@ def compose(plan, root):
             continue
         directory = root / f'dimension-{group["dimension"]}'
         directory.mkdir(exist_ok=True)
-        if mode in ('mixed-root', 'mixed-root-strict', 'mixed-root-templates'):
+        if mode in ('mixed-root', 'mixed-root-strict', 'mixed-root-templates', 'mixed-root-hybrid', 'mixed-root-hybrid-templates'):
             for item in group['items']:
                 if 'cases' in item:
                     (directory / f'root-{item["count"]}.txt').write_text('|'.join(

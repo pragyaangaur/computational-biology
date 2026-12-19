@@ -4,6 +4,7 @@ public import SharedDecision
 public import InternalAnchorDecision
 public import MixedRootEncoding
 public import TwoTargetTemplates
+public import HybridRootEncoding
 public import RuetWitness
 
 @[expose] public section
@@ -360,6 +361,49 @@ def mixedRootTemplateRangeStep (lower : FixedRange n)
     (fun template valid => templates.sound template ((target_template_mem _ _).mpr valid))
     (fun m less => lower.sound m (by omega)))
 
+structure HybridRootBatch (n : Nat) (cases : List Nat) : Type where
+  sound : ∀ roots ∈ cases, HybridRootEvidence n roots
+
+def replayHybridRootCase (n roots : Nat) (parts : List String) : IO (Option (HybridRootEvidence n roots)) := do
+  if let ["grouped-root",maxCycle,fuel,faces,path] := parts then
+    let k ← parseNat maxCycle
+    let depth ← parseNat fuel
+    let faceDepth ← parseNat faces
+    let .proved actions unsat ← StreamingLRAT.checkCertificate (groupedRootFormula n roots k depth faceDepth) path
+      | return none
+    IO.println s!"Positive roots {roots} (grouped-root): {actions} checked actions"
+    return some (.grouped ⟨k,depth,faceDepth,unsat⟩)
+  let some certificate ← replayRootCase n roots parts | return none
+  return some (.ordinary certificate)
+
+def replayHybridRootBatch (n : Nat) (directory : System.FilePath) :
+    (cases : List Nat) → IO (Option (HybridRootBatch n cases))
+  | [] => pure (some ⟨fun roots member => False.elim (List.not_mem_nil member)⟩)
+  | roots :: rest => do
+    let description ← IO.FS.readFile (directory / s!"root-{roots}.txt")
+    let some certificate ← replayHybridRootCase n roots (description.trimAscii.toString.splitOn "|") | return none
+    let some tail ← replayHybridRootBatch n directory rest | return none
+    return some ⟨fun q member =>
+      if eq : q = roots then eq.symm ▸ certificate
+      else tail.sound q ((List.mem_cons.mp member).resolve_left eq)⟩
+
+def hybridRootRangeStep (lower : FixedRange n)
+    (batch : HybridRootBatch (n+1) (strictRootParameters (n+1))) : FixedRange (n+1) :=
+  lower.extend (hybrid_root_partition_sound (n+1) (by omega)
+    (fun roots low high => batch.sound roots
+      (List.mem_filter.mpr ⟨List.mem_range.mpr (by omega), decide_eq_true low⟩))
+    (fun m less => lower.sound m (by omega)))
+
+def hybridRootTemplateRangeStep (lower : FixedRange n)
+    (ordinary : HybridRootBatch (n+1) (templateOrdinaryRootParameters (n+1)))
+    (templates : TargetTemplateBatch (n+1) (targetTemplates (n+1))) : FixedRange (n+1) :=
+  lower.extend (hybrid_root_partition_sound (n+1) (by omega)
+    (fun roots low high =>
+      if highest : roots+2 = n+1 then .templates highest (fun template valid =>
+        templates.sound template ((target_template_mem _ _).mpr valid))
+      else ordinary.sound roots (List.mem_filter.mpr ⟨List.mem_range.mpr (by omega), decide_eq_true low⟩))
+    (fun m less => lower.sound m (by omega)))
+
 /-- Replay and compose the actual certificate proofs in dimensional order.
 The successful result contains a proof of the full mathematical statement. -/
 def replayRange (cases : Array (List String)) : (n : Nat) → IO (Option (FixedRange n))
@@ -376,6 +420,13 @@ def replayRange (cases : Array (List String)) : (n : Nat) → IO (Option (FixedR
   | n+1 => do
     let some lower ← replayRange cases n | return none
     match cases[n+1]! with
+    | ["mixed-root-hybrid", path] =>
+      let some batch ← replayHybridRootBatch (n+1) path (strictRootParameters (n+1)) | return none
+      return some (hybridRootRangeStep lower batch)
+    | ["mixed-root-hybrid-templates", path] =>
+      let some ordinary ← replayHybridRootBatch (n+1) path (templateOrdinaryRootParameters (n+1)) | return none
+      let some templates ← replayTargetTemplateBatch (n+1) path (targetTemplates (n+1)) | return none
+      return some (hybridRootTemplateRangeStep lower ordinary templates)
     | ["mixed-root-templates", path] =>
       let some ordinary ← replayMixedRootBatch (n+1) path (templateOrdinaryRootParameters (n+1)) | return none
       let some templates ← replayTargetTemplateBatch (n+1) path (targetTemplates (n+1)) | return none

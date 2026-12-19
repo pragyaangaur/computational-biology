@@ -43,7 +43,7 @@ def native_cases(records):
             existing = single.get(n)
             if existing is None or record['clauses'] < existing['clauses']:
                 single[n] = record
-        elif mode in ('root', 'strong-root', 'ordered-root', 'degree-root', 'pair-root', 'lex-root', 'compact-root', 'counter-root', 'exact-root', 'face-root', 'singleton-root', 'source-root', 'state-root', 'activation-root', 'union-root', 'sink-root', 'sink-union-root', 'source-three-root', 'source-three-union-root', 'parity-root', 'missing-root', 'missing-parity-root', 'cooccurring-root', 'blocker-root', 'flat-missing-root', 'flat-blocker-root', 'nary-missing-root', 'nary-blocker-root', 'nary-reachable-blocker-root', 'refined-strong-root', 'refined-ordered-root', 'refined-compact-root', 'refined-sink-root', 'refined-source-three-root', 'refined-sink-union-root', 'refined-parity-closure-root', 'refined-missing-sources-root', 'refined-missing-parity-root', 'refined-cooccurring-sources-root', 'refined-nary-missing-sources-root', 'refined-nary-omitted-blockers-root'):
+        elif mode in ('root', 'strong-root', 'ordered-root', 'degree-root', 'pair-root', 'lex-root', 'compact-root', 'counter-root', 'exact-root', 'face-root', 'singleton-root', 'source-root', 'state-root', 'activation-root', 'union-root', 'sink-root', 'sink-union-root', 'source-three-root', 'source-three-union-root', 'parity-root', 'missing-root', 'missing-parity-root', 'cooccurring-root', 'blocker-root', 'flat-missing-root', 'flat-blocker-root', 'nary-missing-root', 'nary-blocker-root', 'nary-reachable-blocker-root', 'grouped-root', 'refined-strong-root', 'refined-ordered-root', 'refined-compact-root', 'refined-sink-root', 'refined-source-three-root', 'refined-sink-union-root', 'refined-parity-closure-root', 'refined-missing-sources-root', 'refined-missing-parity-root', 'refined-cooccurring-sources-root', 'refined-nary-missing-sources-root', 'refined-nary-omitted-blockers-root'):
             count, *args = parameters
             roots.setdefault((n, mode, tuple(args)), {})[int(count)] = record
         elif mode in ('ranked-anchor', 'ordered-anchor', 'compact-anchor'):
@@ -166,8 +166,9 @@ def replay(limit):
                 prefix.mkdir()
                 flags = {'root': [], 'strong-root': ['--strong'],
                          'ordered-root': ['--ordered'], 'degree-root': ['--degree'],
-                         'pair-root': ['--pair'], 'lex-root': ['--lex'], 'compact-root': ['--compact'], 'counter-root': ['--counter'], 'exact-root': ['--exact'], 'face-root': ['--root-faces'], 'singleton-root': ['--singleton-faces'], 'source-root': ['--source'], 'state-root': ['--state-ranks'], 'activation-root': ['--activation-ranks'], 'union-root': ['--union-ranks'], 'sink-root': ['--sink'], 'sink-union-root': ['--sink-union'], 'source-three-root': ['--source-three'], 'source-three-union-root': ['--source-three-union'], 'parity-root': ['--parity-closure'], 'missing-root': ['--missing-sources'], 'missing-parity-root': ['--missing-parity'], 'cooccurring-root': ['--cooccurring-sources'], 'blocker-root': ['--omitted-blockers'], 'flat-missing-root': ['--flat-missing-sources'], 'flat-blocker-root': ['--flat-omitted-blockers'], 'nary-missing-root': ['--nary-missing-sources'], 'nary-blocker-root': ['--nary-omitted-blockers'], 'nary-reachable-blocker-root': ['--nary-reachable-blockers'],
+                         'pair-root': ['--pair'], 'lex-root': ['--lex'], 'compact-root': ['--compact'], 'counter-root': ['--counter'], 'exact-root': ['--exact'], 'face-root': ['--root-faces'], 'singleton-root': ['--singleton-faces'], 'source-root': ['--source'], 'state-root': ['--state-ranks'], 'activation-root': ['--activation-ranks'], 'union-root': ['--union-ranks'], 'sink-root': ['--sink'], 'sink-union-root': ['--sink-union'], 'source-three-root': ['--source-three'], 'source-three-union-root': ['--source-three-union'], 'parity-root': ['--parity-closure'], 'missing-root': ['--missing-sources'], 'missing-parity-root': ['--missing-parity'], 'cooccurring-root': ['--cooccurring-sources'], 'blocker-root': ['--omitted-blockers'], 'flat-missing-root': ['--flat-missing-sources'], 'flat-blocker-root': ['--flat-omitted-blockers'], 'nary-missing-root': ['--nary-missing-sources'], 'nary-blocker-root': ['--nary-omitted-blockers'], 'nary-reachable-blocker-root': ['--nary-reachable-blockers'], 'grouped-root': [],
                          'refined-strong-root': ['--strong'], 'refined-ordered-root': ['--ordered'], 'refined-compact-root': ['--compact'], 'refined-sink-root': ['--sink'], 'refined-source-three-root': ['--source-three'], 'refined-sink-union-root': ['--sink-union'], 'refined-parity-closure-root': ['--parity-closure'], 'refined-missing-sources-root': ['--missing-sources'], 'refined-missing-parity-root': ['--missing-parity'], 'refined-cooccurring-sources-root': ['--cooccurring-sources'], 'refined-nary-missing-sources-root': ['--nary-missing-sources'], 'refined-nary-omitted-blockers-root': ['--nary-omitted-blockers']}
+                used_grouped = False
                 for count in range(2, dimension-2 if use_templates else dimension-1):
                     if count not in mixed_roots:
                         batch = split_roots[count]
@@ -191,7 +192,12 @@ def replay(limit):
                         write_refinement(trace, record['refinement'])
                         args = ['--refine', str(trace), *args]
                         extra.append(str(trace))
-                    proof = regenerate(binpath / 'root_decision', args, record, prefix / f'root-{count}')
+                    generator = 'root_decision'
+                    if mode == 'grouped-root':
+                        used_grouped = True
+                        generator = 'grouped_root_decision'
+                        subprocess.run(['lake', 'build', generator], cwd=ROOT, check=True)
+                    proof = regenerate(binpath / generator, args, record, prefix / f'root-{count}')
                     (prefix / f'root-{count}.txt').write_text('|'.join([mode, *parameters, *extra, str(proof)]))
                 if use_templates:
                     subprocess.run(['lake', 'build', 'target_template_decision'], cwd=ROOT, check=True)
@@ -200,9 +206,10 @@ def replay(limit):
                         label = 'template-' + '-'.join(map(str, cuts))
                         proof = regenerate(binpath / 'target_template_decision', [str(dimension), *parameters], record, prefix / label)
                         (prefix / f'{label}.txt').write_text('|'.join(['target-template', *parameters[3:], str(proof)]))
-                    cases.append(f'mixed-root-templates|{prefix}')
+                    group_mode = 'mixed-root-hybrid-templates' if used_grouped else 'mixed-root-templates'
                 else:
-                    cases.append(f'mixed-root-strict|{prefix}')
+                    group_mode = 'mixed-root-hybrid' if used_grouped else 'mixed-root-strict'
+                cases.append(f'{group_mode}|{prefix}')
                 continue
             complete_anchors = [(key, batch) for key, batch in anchors.items()
                                if key[0] == dimension and (key[0], key[2]) in internal

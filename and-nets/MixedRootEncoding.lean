@@ -16,6 +16,7 @@ inductive RootCaseVariant (n : Nat) where
   | compact
   | counter
   | exactReach
+  | rootFaces
   | refinedStrong (refinement : CycleRefinement n)
   | refinedOrdered (refinement : CycleRefinement n)
   | refinedCompact (refinement : CycleRefinement n)
@@ -37,6 +38,7 @@ def rootCaseAssertions (n roots : Nat) (config : RootCaseConfig n) : List (Expr 
   | .compact => compactRootAssertions n roots config.maxCycle config.fuel config.faces
   | .counter => counterRootAssertions n roots config.maxCycle config.fuel config.faces
   | .exactReach => exactRootAssertions n roots config.maxCycle config.fuel config.faces
+  | .rootFaces => faceRootAssertions n roots config.maxCycle config.fuel config.faces
   | .refinedStrong refinement => refinedRootAssertions false n roots config.maxCycle config.fuel config.faces refinement
   | .refinedOrdered refinement => refinedRootAssertions true n roots config.maxCycle config.fuel config.faces refinement
   | .refinedCompact refinement => refinedCompactRootAssertions n roots config.maxCycle config.fuel config.faces refinement
@@ -123,6 +125,15 @@ theorem root_case_assertions_valid (G : Network (Fin n)) (roots : Nat) (config :
     · exact positive_order_assertions_valid G roots order root expression topo
     · exact threshold_definitions_valid G expression definitions
     · exact counter_root_ordering_valid G sorted lex expression ordering
+  have exactValid : ∀ expression ∈ exactRootAssertions n roots config.maxCycle config.fuel config.faces,
+      expression.evaluate (assignmentOfNetwork G) = true := by
+    intro expression belongs
+    apply compactValid (counterRootBase n roots config.maxCycle config.fuel config.faces ++ exactAncestryAssertions n) _ expression
+      (by simpa [exactRootAssertions] using belongs)
+    intro assertion found
+    rcases List.mem_append.mp found with base | ancestry
+    · exact counterValid assertion base
+    · exact exact_ancestry_assertions_valid G order assertion ancestry
   intro e member
   unfold rootCaseAssertions at member
   cases h : config.variant with
@@ -141,13 +152,12 @@ theorem root_case_assertions_valid (G : Network (Fin n)) (roots : Nat) (config :
     exact compactValid _ lexValid e (by simpa [h,compactRootAssertions] using member)
   | counter =>
     exact compactValid _ counterValid e (by simpa [h,counterRootAssertions] using member)
-  | exactReach =>
-    apply compactValid (counterRootBase n roots config.maxCycle config.fuel config.faces ++ exactAncestryAssertions n) _ e
-      (by simpa [h,exactRootAssertions] using member)
-    intro expression belongs
-    rcases List.mem_append.mp belongs with base | ancestry
-    · exact counterValid expression base
-    · exact exact_ancestry_assertions_valid G order expression ancestry
+  | exactReach => exact exactValid e (by simpa [h] using member)
+  | rootFaces =>
+    simp only [h, faceRootAssertions] at member
+    rcases List.mem_append.mp member with base | extra
+    · exact exactValid e base
+    · exact root_face_assertions_valid G roots disjoint noCycle noFixed smaller e extra
   | refinedStrong refinement =>
     simp only [h, refinedRootAssertions, Bool.false_eq_true, ite_false] at member
     rcases List.mem_append.mp member with strong | extra

@@ -38,7 +38,7 @@ def native_cases(records):
             existing = single.get(n)
             if existing is None or record['clauses'] < existing['clauses']:
                 single[n] = record
-        elif mode in ('root', 'strong-root', 'ordered-root', 'degree-root', 'pair-root', 'lex-root', 'compact-root', 'counter-root', 'exact-root', 'refined-strong-root', 'refined-ordered-root', 'refined-compact-root'):
+        elif mode in ('root', 'strong-root', 'ordered-root', 'degree-root', 'pair-root', 'lex-root', 'compact-root', 'counter-root', 'exact-root', 'face-root', 'refined-strong-root', 'refined-ordered-root', 'refined-compact-root'):
             count, *args = parameters
             roots.setdefault((n, mode, tuple(args)), {})[int(count)] = record
         elif mode in ('ranked-anchor', 'ordered-anchor', 'compact-anchor'):
@@ -96,7 +96,7 @@ def replay(limit):
                 prefix.mkdir()
                 flags = {'root': [], 'strong-root': ['--strong'],
                          'ordered-root': ['--ordered'], 'degree-root': ['--degree'],
-                         'pair-root': ['--pair'], 'lex-root': ['--lex'], 'compact-root': ['--compact'], 'counter-root': ['--counter'], 'exact-root': ['--exact'],
+                         'pair-root': ['--pair'], 'lex-root': ['--lex'], 'compact-root': ['--compact'], 'counter-root': ['--counter'], 'exact-root': ['--exact'], 'face-root': ['--root-faces'],
                          'refined-strong-root': ['--strong'], 'refined-ordered-root': ['--ordered'], 'refined-compact-root': ['--compact']}
                 for count in range(2, dimension):
                     record = mixed_roots[count]

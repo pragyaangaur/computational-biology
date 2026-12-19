@@ -314,6 +314,34 @@ theorem exact_ancestry_assertions_valid (G : Network (Fin n))
 def exactRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
   compactAssertions n roots (counterRootBase n roots maxCycle fuel faces ++ exactAncestryAssertions n)
 
+/-- Every assignment of the positive roots specifies a proper face with
+a fixed point on the remaining coordinates and a valid local rank/coloring. -/
+def rootFaceAssertions (n roots : Nat) : List (Expr (InputAtom (Fin n))) :=
+  let coordinates := (List.finRange n).take roots
+  if coordinates = [] then [] else
+    (stateWords coordinates.length).flatMap fun bits =>
+      let values : Fin n → Bool := fun i => bits.getD i.val false
+      symbolicFace n coordinates values ++
+        faceRankingAssertions n (coordinates.map fun i => (i,values i))
+
+theorem root_face_assertions_valid (G : Network (Fin n)) (roots : Nat)
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G) (noFixed : ∀ x, ¬ fixed G x)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x) :
+    ∀ e ∈ rootFaceAssertions n roots, e.evaluate (assignmentOfNetwork G) = true := by
+  intro e member
+  unfold rootFaceAssertions at member
+  split at member
+  · exact False.elim (List.not_mem_nil member)
+  · rename_i nonempty
+    obtain ⟨bits,_,rest⟩ := List.mem_flatMap.mp member
+    rcases List.mem_append.mp rest with face | ranks
+    · exact symbolic_face_valid G _ _ nonempty noCycle noFixed smaller e face
+    · exact face_ranking_assertions_valid G _ disjoint noCycle e ranks
+
+def faceRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
+  exactRootAssertions n roots maxCycle fuel faces ++ rootFaceAssertions n roots
+
 /-- Refuting every possible positive root count proves the dimension theorem
 directly, without any internal anchor-existence premise. -/
 theorem root_partition_formula_sound_nonempty (n maxCycle fuel faces : Nat) (nonempty : 0 < n)
@@ -536,7 +564,8 @@ def rootMain (args : List String) : IO UInt32 := do
   let compact := rest.head? == some "--compact"
   let counter := rest.head? == some "--counter"
   let exactReach := rest.head? == some "--exact"
-  let rest := if strong || ordered || degree || pair || lex || compact || counter || exactReach then rest.drop 1 else rest
+  let rootFaces := rest.head? == some "--root-faces"
+  let rest := if strong || ordered || degree || pair || lex || compact || counter || exactReach || rootFaces then rest.drop 1 else rest
   match rest with
   | [dimension, rootCount, maxCycle, fuel, faces, path] =>
     let some n := dimension.toNat? | throw (IO.userError "Expected dimension")
@@ -550,7 +579,8 @@ def rootMain (args : List String) : IO UInt32 := do
       else if strong || ordered then
         pure (refinedRootAssertions ordered n roots k depth faceDepth (← readCycleRefinement n file))
       else throw (IO.userError "Refinement requires --strong, --ordered or --compact")
-    else pure (if exactReach then exactRootAssertions n roots k depth faceDepth
+    else pure (if rootFaces then faceRootAssertions n roots k depth faceDepth
+      else if exactReach then exactRootAssertions n roots k depth faceDepth
       else if counter then counterRootAssertions n roots k depth faceDepth
       else if compact then compactRootAssertions n roots k depth faceDepth
       else if lex then lexRootAssertions n roots k depth faceDepth
@@ -573,7 +603,7 @@ def rootMain (args : List String) : IO UInt32 := do
     IO.println s!"{formula.numLiterals} variables, {formula.clauses.size} clauses"
     return 0
   | _ =>
-    IO.eprintln "Usage: root_decision [--check|--map] [--refine FILE] [--strong|--ordered|--degree|--pair|--lex|--compact|--counter|--exact] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
+    IO.eprintln "Usage: root_decision [--check|--map] [--refine FILE] [--strong|--ordered|--degree|--pair|--lex|--compact|--counter|--exact|--root-faces] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
     return 2
 
 #print axioms degree_root_partition_formula_sound

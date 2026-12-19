@@ -46,5 +46,13 @@
     "cnf_sha256": "685c487b0ea0a2babb6a69789ed56d526790fcb8577481d465dd4f42a353e795",
     "lrat_sha256": "8c976f8e9920a25e0a6ad6da9690e0cbf9a2c0fd8a6fcbc5a6d76822ee85734c",
     "lean_checker": "Direct formal formula LRAT verified (20870 clauses, 107984 actions)"
+  },
+  {
+    "dimension": 6,
+    "variables": 12958,
+    "clauses": 117754,
+    "cnf_sha256": "9d644a418f4cd8df33837343153f617e659bdd0c46ccd173e0bc690bff097086",
+    "lrat_sha256": "cc5180620f15561c9e7aea585e2bd41a4b664ed9fe10015614c54b140fcc5b54",
+    "lean_checker": "Direct formal formula LRAT verified (117754 clauses, 5762487 actions)"
   }
 ]

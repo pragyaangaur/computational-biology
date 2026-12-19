@@ -116,6 +116,72 @@
         "20": 120
       },
       "max_refinement_rounds": 108
+    },
+    {
+      "merged": [
+        4,
+        5
+      ],
+      "subsets": 120,
+      "solver_status_counts": {
+        "20": 120
+      },
+      "max_refinement_rounds": 164
+    },
+    {
+      "merged": [
+        4,
+        6
+      ],
+      "subsets": 120,
+      "solver_status_counts": {
+        "20": 120
+      },
+      "max_refinement_rounds": 164
+    },
+    {
+      "merged": [
+        4,
+        7
+      ],
+      "subsets": 120,
+      "solver_status_counts": {
+        "20": 120
+      },
+      "max_refinement_rounds": 148
+    },
+    {
+      "merged": [
+        4,
+        8
+      ],
+      "subsets": 120,
+      "solver_status_counts": {
+        "20": 120
+      },
+      "max_refinement_rounds": 148
+    },
+    {
+      "merged": [
+        4,
+        9
+      ],
+      "subsets": 120,
+      "solver_status_counts": {
+        "20": 120
+      },
+      "max_refinement_rounds": 140
+    },
+    {
+      "merged": [
+        4,
+        11
+      ],
+      "subsets": 120,
+      "solver_status_counts": {
+        "20": 120
+      },
+      "max_refinement_rounds": 147
     }
   ]
 }

@@ -35,9 +35,8 @@ def minimumMain (args : List String) : IO UInt32 := do
     let some depth := fuel.toNat? | throw (IO.userError "Expected positive reachability depth")
     let some faces := faceDepth.toNat? | throw (IO.userError "Expected face depth")
     let formula := minimumNumberedFormula n k depth faces
-    let proof ← Std.Tactic.BVDecide.LRAT.loadLRATProof path
-    if Std.Tactic.BVDecide.LRAT.check proof formula then
-      IO.println s!"Minimum formal formula LRAT verified ({formula.clauses.size} clauses, {proof.size} actions)"
+    if let .proved count _ ← StreamingLRAT.checkCertificate formula path then
+      IO.println s!"Minimum formal formula LRAT verified ({formula.clauses.size} clauses, {count} actions)"
       return 0
     IO.eprintln "LRAT verification failed"
     return 1

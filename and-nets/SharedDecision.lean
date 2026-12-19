@@ -22,33 +22,48 @@ def sharedAnchoredFormula (p : AnchorParameters n) (maxCycle fuel faces : Nat) :
   numberFormula (compileSharedAssertions (anchoredExpressions p (finiteStates n) (boundedCycles n maxCycle) fuel ++
     finiteFaceAssertions n faces))
 
-theorem shared_finite_lrat_sound (n : Nat) (proof : Array Std.Tactic.BVDecide.LRAT.IntAction)
-    (checked : Std.Tactic.BVDecide.LRAT.check proof (sharedFiniteFormula n) = true) (G : Network (Fin n))
+theorem shared_finite_formula_sound (n : Nat) (unsat : (sharedFiniteFormula n).Unsat) (G : Network (Fin n))
     (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
     (noCycle : NoDerivativeNegativeCycle G) : ∃ x, fixed G x := by
-  have unsat := Std.Tactic.BVDecide.LRAT.check_sound proof (sharedFiniteFormula n) checked
   exact base_formula_refutes_counterexample (List.finRange n) (finiteStates n) (finiteCycles n)
     List.mem_finRange (finiteCycles_valid n) (shared_unsat_refutes _ ((numberFormula_unsat_iff _).mp unsat)) G disjoint noCycle
 
-theorem shared_minimum_lrat_sound (n maxCycle fuel faces : Nat) (proof : Array Std.Tactic.BVDecide.LRAT.IntAction)
-    (checked : Std.Tactic.BVDecide.LRAT.check proof (sharedMinimumFormula n maxCycle fuel faces) = true)
+theorem shared_minimum_formula_sound (n maxCycle fuel faces : Nat)
+    (unsat : (sharedMinimumFormula n maxCycle fuel faces).Unsat)
     (smaller : ∀ m, m < n → ∀ G : Network (Fin m), NoDerivativeNegativeCycle G → ∃ x, fixed G x)
     (G : Network (Fin n)) (noCycle : NoDerivativeNegativeCycle G) : ∃ x, fixed G x := by
-  have unsat := Std.Tactic.BVDecide.LRAT.check_sound proof (sharedMinimumFormula n maxCycle fuel faces) checked
   exact minimal_formula_sound_with_extra n (finiteStates n) (boundedCycles n maxCycle) fuel (boundedCycles_valid n maxCycle)
     smaller (finiteFaceAssertions n faces) (fun H noCycle => finite_face_assertions_valid H faces noCycle smaller)
     (shared_unsat_refutes _ ((numberFormula_unsat_iff _).mp unsat)) G noCycle
 
-theorem shared_anchored_lrat_sound (n maxCycle fuel faces : Nat)
-    (proofs : AnchorParameters n → Array Std.Tactic.BVDecide.LRAT.IntAction)
-    (checked : ∀ p, Std.Tactic.BVDecide.LRAT.check (proofs p) (sharedAnchoredFormula p maxCycle fuel faces) = true)
+theorem shared_anchored_formula_sound (n maxCycle fuel faces : Nat)
+    (unsat : ∀ p : AnchorParameters n, (sharedAnchoredFormula p maxCycle fuel faces).Unsat)
     (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x)
     (anchorPrinciple : InternalAnchorPrinciple n) (G : Network (Fin n)) (noCycle : NoDerivativeNegativeCycle G) : ∃ x, fixed G x := by
   apply anchored_formula_sound_with_extra n (finiteStates n) (boundedCycles n maxCycle) fuel (boundedCycles_valid n maxCycle)
     smaller anchorPrinciple (finiteFaceAssertions n faces) (fun H noCycle => finite_face_assertions_valid H faces noCycle smaller) _ G noCycle
   intro p
-  have unsat := Std.Tactic.BVDecide.LRAT.check_sound (proofs p) (sharedAnchoredFormula p maxCycle fuel faces) (checked p)
-  exact shared_unsat_refutes _ ((numberFormula_unsat_iff _).mp unsat)
+  exact shared_unsat_refutes _ ((numberFormula_unsat_iff _).mp (unsat p))
+
+theorem shared_finite_lrat_sound (n : Nat) (proof : Array Std.Tactic.BVDecide.LRAT.IntAction)
+    (checked : Std.Tactic.BVDecide.LRAT.check proof (sharedFiniteFormula n) = true) (G : Network (Fin n))
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G) : ∃ x, fixed G x :=
+  shared_finite_formula_sound n (Std.Tactic.BVDecide.LRAT.check_sound proof _ checked) G disjoint noCycle
+
+theorem shared_minimum_lrat_sound (n maxCycle fuel faces : Nat) (proof : Array Std.Tactic.BVDecide.LRAT.IntAction)
+    (checked : Std.Tactic.BVDecide.LRAT.check proof (sharedMinimumFormula n maxCycle fuel faces) = true)
+    (smaller : ∀ m, m < n → ∀ G : Network (Fin m), NoDerivativeNegativeCycle G → ∃ x, fixed G x)
+    (G : Network (Fin n)) (noCycle : NoDerivativeNegativeCycle G) : ∃ x, fixed G x :=
+  shared_minimum_formula_sound n maxCycle fuel faces (Std.Tactic.BVDecide.LRAT.check_sound proof _ checked) smaller G noCycle
+
+theorem shared_anchored_lrat_sound (n maxCycle fuel faces : Nat)
+    (proofs : AnchorParameters n → Array Std.Tactic.BVDecide.LRAT.IntAction)
+    (checked : ∀ p, Std.Tactic.BVDecide.LRAT.check (proofs p) (sharedAnchoredFormula p maxCycle fuel faces) = true)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x)
+    (anchorPrinciple : InternalAnchorPrinciple n) (G : Network (Fin n)) (noCycle : NoDerivativeNegativeCycle G) : ∃ x, fixed G x :=
+  shared_anchored_formula_sound n maxCycle fuel faces
+    (fun p => Std.Tactic.BVDecide.LRAT.check_sound (proofs p) _ (checked p)) smaller anchorPrinciple G noCycle
 
 def parseNat (s : String) : IO Nat :=
   match s.toNat? with
@@ -83,9 +98,8 @@ def sharedMain (args : List String) : IO UInt32 := do
   let checkOnly := args.head? == some "--check"
   let (formula,path) ← sharedFormulaArgs (if checkOnly then args.drop 1 else args)
   if checkOnly then
-    let proof ← Std.Tactic.BVDecide.LRAT.loadLRATProof path
-    if Std.Tactic.BVDecide.LRAT.check proof formula then
-      IO.println s!"Shared formal formula LRAT verified ({formula.clauses.size} clauses, {proof.size} actions)"
+    if let .proved count _ ← StreamingLRAT.checkCertificate formula path then
+      IO.println s!"Shared formal formula LRAT verified ({formula.clauses.size} clauses, {count} actions)"
       return 0
     IO.eprintln "LRAT verification failed"
     return 1
@@ -94,9 +108,9 @@ def sharedMain (args : List String) : IO UInt32 := do
     IO.println s!"{formula.numLiterals} variables, {formula.clauses.size} clauses"
     return 0
 
-#print axioms shared_finite_lrat_sound
-#print axioms shared_minimum_lrat_sound
-#print axioms shared_anchored_lrat_sound
+#print axioms shared_finite_formula_sound
+#print axioms shared_minimum_formula_sound
+#print axioms shared_anchored_formula_sound
 
 end AndNet
 

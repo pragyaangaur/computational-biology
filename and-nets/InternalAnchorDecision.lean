@@ -52,9 +52,8 @@ def internalAnchorFormula (n maxCycle fuel faces : Nat) : Std.Sat.CNF Nat :=
 
 /-- A checked finite contradiction of the internal-only formula establishes
     the anchor premise needed by the dimension's entire anchored proof. -/
-theorem internal_anchor_lrat_sound (n maxCycle fuel faces : Nat)
-    (proof : Array Std.Tactic.BVDecide.LRAT.IntAction)
-    (checked : Std.Tactic.BVDecide.LRAT.check proof (internalAnchorFormula n maxCycle fuel faces) = true)
+theorem internal_anchor_formula_sound (n maxCycle fuel faces : Nat)
+    (unsat : (internalAnchorFormula n maxCycle fuel faces).Unsat)
     (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x) :
     InternalAnchorPrinciple n := by
   classical
@@ -62,7 +61,6 @@ theorem internal_anchor_lrat_sound (n maxCycle fuel faces : Nat)
   by_cases existsInternal : ∃ u vertices, InternalLocalNegativeCycle G u vertices
   · exact existsInternal
   · exfalso
-    have unsat := Std.Tactic.BVDecide.LRAT.check_sound proof (internalAnchorFormula n maxCycle fuel faces) checked
     have conditions := finite_minimal_conditions G disjoint noCycle noFixed smaller
     have satisfied : ∀ e ∈ internalAnchorAssertions n maxCycle fuel faces,
         e.evaluate (assignmentOfNetwork G) = true := by
@@ -78,6 +76,14 @@ theorem internal_anchor_lrat_sound (n maxCycle fuel faces : Nat)
         exact internal_cycle_expression_valid G existsInternal c.1 c.2 distinct closed
     exact unsat_compilation_refutes _ (shared_unsat_refutes _ ((numberFormula_unsat_iff _).mp unsat)) ⟨_,satisfied⟩
 
+theorem internal_anchor_lrat_sound (n maxCycle fuel faces : Nat)
+    (proof : Array Std.Tactic.BVDecide.LRAT.IntAction)
+    (checked : Std.Tactic.BVDecide.LRAT.check proof (internalAnchorFormula n maxCycle fuel faces) = true)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x) :
+    InternalAnchorPrinciple n :=
+  internal_anchor_formula_sound n maxCycle fuel faces
+    (Std.Tactic.BVDecide.LRAT.check_sound proof _ checked) smaller
+
 def internalAnchorMain (args : List String) : IO UInt32 := do
   let checkOnly := args.head? == some "--check"
   let rest := if checkOnly then args.drop 1 else args
@@ -89,9 +95,8 @@ def internalAnchorMain (args : List String) : IO UInt32 := do
     let some faceDepth := faces.toNat? | throw (IO.userError "Expected face depth")
     let formula := internalAnchorFormula n k depth faceDepth
     if checkOnly then
-      let proof ← Std.Tactic.BVDecide.LRAT.loadLRATProof path
-      if Std.Tactic.BVDecide.LRAT.check proof formula then
-        IO.println s!"Internal-anchor formal formula LRAT verified ({formula.clauses.size} clauses, {proof.size} actions)"
+      if let .proved count _ ← StreamingLRAT.checkCertificate formula path then
+        IO.println s!"Internal-anchor formal formula LRAT verified ({formula.clauses.size} clauses, {count} actions)"
         return 0
       IO.eprintln "LRAT verification failed"
       return 1
@@ -103,7 +108,7 @@ def internalAnchorMain (args : List String) : IO UInt32 := do
     IO.eprintln "Usage: internal_anchor_decision [--check] DIMENSION MAX_CYCLE REACH_DEPTH FACES FILE"
     return 2
 
-#print axioms internal_anchor_lrat_sound
+#print axioms internal_anchor_formula_sound
 
 end AndNet
 

@@ -6,6 +6,8 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+from native_refinement import write_refinement
+
 ROOT = Path(__file__).resolve().parent
 
 
@@ -36,7 +38,7 @@ def native_cases(records):
             existing = single.get(n)
             if existing is None or record['clauses'] < existing['clauses']:
                 single[n] = record
-        elif mode in ('root', 'strong-root', 'ordered-root', 'degree-root', 'pair-root'):
+        elif mode in ('root', 'strong-root', 'ordered-root', 'degree-root', 'pair-root', 'refined-strong-root', 'refined-ordered-root'):
             count, *args = parameters
             roots.setdefault((n, mode, tuple(args)), {})[int(count)] = record
         elif mode in ('ranked-anchor', 'ordered-anchor'):
@@ -70,7 +72,7 @@ def replay(limit):
                 cases.append('|'.join([mode, *parameters, str(proof)]))
                 continue
             complete_roots = [(key, batch) for key, batch in roots.items()
-                              if key[0] == dimension and key[1] != 'pair-root'
+                              if key[0] == dimension and key[1] in ('root', 'strong-root', 'ordered-root', 'degree-root')
                               and set(range(2, dimension)) <= set(batch)]
             if complete_roots:
                 (_, mode, parameters), batch = min(complete_roots, key=lambda item: sum(r['clauses'] for r in item[1].values()))
@@ -94,13 +96,20 @@ def replay(limit):
                 prefix.mkdir()
                 flags = {'root': [], 'strong-root': ['--strong'],
                          'ordered-root': ['--ordered'], 'degree-root': ['--degree'],
-                         'pair-root': ['--pair']}
+                         'pair-root': ['--pair'],
+                         'refined-strong-root': ['--strong'], 'refined-ordered-root': ['--ordered']}
                 for count in range(2, dimension):
                     record = mixed_roots[count]
                     mode, n, roots_count, *parameters = record['arguments']
                     args = [*flags[mode], n, roots_count, *parameters]
+                    extra = []
+                    if mode.startswith('refined-'):
+                        trace = prefix / f'root-{count}.refine'
+                        write_refinement(trace, record['refinement'])
+                        args = ['--refine', str(trace), *args]
+                        extra.append(str(trace))
                     proof = regenerate(binpath / 'root_decision', args, record, prefix / f'root-{count}')
-                    (prefix / f'root-{count}.txt').write_text('|'.join([mode, *parameters, str(proof)]))
+                    (prefix / f'root-{count}.txt').write_text('|'.join([mode, *parameters, *extra, str(proof)]))
                 cases.append(f'mixed-root|{prefix}')
                 continue
             complete_anchors = [(key, batch) for key, batch in anchors.items()

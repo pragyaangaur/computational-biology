@@ -6,6 +6,8 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+from native_refinement import write_refinement
+
 ROOT = Path(__file__).resolve().parent
 
 
@@ -22,7 +24,15 @@ def command(arguments):
 def audit(record):
     with tempfile.TemporaryDirectory() as directory:
         formula = Path(directory) / 'problem.cnf'
-        subprocess.run([*command(record['arguments']), str(formula)], check=True)
+        mode, *parameters = record['arguments']
+        if mode.startswith('refined-'):
+            trace = Path(directory) / 'refinement.txt'
+            write_refinement(trace, record['refinement'])
+            generator = ROOT / '.lake/build/bin/root_decision'
+            args = [str(generator), '--refine', str(trace), '--' + mode.split('-')[1], *parameters]
+        else:
+            args = command(record['arguments'])
+        subprocess.run([*args, str(formula)], check=True)
         with formula.open('rb') as stream:
             checksum = hashlib.file_digest(stream, 'sha256').hexdigest()
         with formula.open() as stream:

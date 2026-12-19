@@ -154,16 +154,29 @@ def replayMixedRootBatch (n : Nat) (directory : System.FilePath) :
   | [] => pure (some ⟨fun roots member => False.elim (List.not_mem_nil member)⟩)
   | roots :: rest => do
     let description ← IO.FS.readFile (directory / s!"root-{roots}.txt")
-    let [mode,maxCycle,fuel,faces,path] := description.trimAscii.toString.splitOn "|" | return none
-    let variantOption : Option (RootCaseVariant n) :=
-      match mode with
-      | "root" => some .basic
-      | "strong-root" => some .strong
-      | "ordered-root" => some .ordered
-      | "degree-root" => some .degree
-      | "pair-root" => some .pair
-      | _ => none
-    let some variant := variantOption | return none
+    let parts := description.trimAscii.toString.splitOn "|"
+    let (mode,maxCycle,fuel,faces,path,variant) ←
+      match parts with
+      | [mode,maxCycle,fuel,faces,path] =>
+        let variant : Option (RootCaseVariant n) :=
+          match mode with
+          | "root" => some .basic
+          | "strong-root" => some .strong
+          | "ordered-root" => some .ordered
+          | "degree-root" => some .degree
+          | "pair-root" => some .pair
+          | _ => none
+        pure (mode,maxCycle,fuel,faces,path,variant)
+      | [mode,maxCycle,fuel,faces,refinementPath,path] => do
+        let variant : Option (RootCaseVariant n) ←
+          if mode == "refined-strong-root" then
+            pure (some (.refinedStrong (← readCycleRefinement n refinementPath)))
+          else if mode == "refined-ordered-root" then
+            pure (some (.refinedOrdered (← readCycleRefinement n refinementPath)))
+          else pure none
+        pure (mode,maxCycle,fuel,faces,path,variant)
+      | _ => pure ("","","","","",none)
+    let some variant := variant | return none
     let config : RootCaseConfig n := ⟨variant, ← parseNat maxCycle, ← parseNat fuel, ← parseNat faces⟩
     if let .proved actions unsat ← StreamingLRAT.checkCertificate (rootCaseFormula n roots config) path then
       IO.println s!"Positive roots {roots} ({mode}): {actions} checked actions"

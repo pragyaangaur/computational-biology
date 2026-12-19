@@ -916,11 +916,21 @@ theorem omitted_positive_source_expression_iff (G : Network (Fin n)) (v j : Fin 
   simp [omittedPositiveSourceExpression, Expr.evaluate, Bool.and_eq_true,
     Bool.eq_false_iff, positive_atom_iff, positive_outgoing_expression_iff G _ List.mem_finRange]
 
+/-- Whether two vertices have signed edges to a common row. This expression
+is independent of the row from which the positive sources are omitted. -/
+def sourceCooccurrenceExpression (n : Nat) (j k : Fin n) : Expr (InputAtom (Fin n)) :=
+  Expr.any ((List.finRange n).map fun i => .and (edgeExpression (j,i)) (edgeExpression (k,i)))
+
+theorem source_cooccurrence_expression_iff (G : Network (Fin n)) (j k : Fin n) :
+    (sourceCooccurrenceExpression n j k).evaluate (assignmentOfNetwork G) = true ↔
+      ∃ i, (G.positive j i ∨ G.negative j i) ∧ (G.positive k i ∨ G.negative k i) := by
+  simp [sourceCooccurrenceExpression, Expr.any_evaluate, List.any_eq_true, Expr.evaluate, edge_expr_network]
+
 def cooccurringOmittedSourceAssertions (n : Nat) : List (Expr (InputAtom (Fin n))) :=
-  (List.finRange n).map fun v => Expr.any ((List.finRange n).flatMap fun i =>
-    (List.finRange n).flatMap fun j => (List.finRange n).map fun k =>
-      .and (.constant (decide (j ≠ k))) (.and (omittedPositiveSourceExpression n v j)
-        (.and (omittedPositiveSourceExpression n v k) (.and (edgeExpression (j,i)) (edgeExpression (k,i))))))
+  (List.finRange n).map fun v => Expr.any ((List.finRange n).flatMap fun j =>
+    (List.finRange n).map fun k => .and (.constant (decide (j ≠ k)))
+      (.and (omittedPositiveSourceExpression n v j) (.and (omittedPositiveSourceExpression n v k)
+        (sourceCooccurrenceExpression n j k))))
 
 theorem cooccurring_omitted_source_assertions_valid (G : Network (Fin n))
     (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
@@ -947,8 +957,12 @@ theorem cooccurring_omitted_source_assertions_valid (G : Network (Fin n))
       exact absent ⟨i,j,k,different,oj,ok,ej,ek⟩
     obtain ⟨x,h⟩ := isolated_optional_sources_fixed G v optional cover unique disjoint noCycle smaller
     exact noFixed x h
-  simpa [Expr.any_evaluate, List.any_eq_true, Expr.evaluate, edge_expr_network,
-    omitted_positive_source_expression_iff, optional] using pair
+  obtain ⟨i,j,k,different,oj,ok,ej,ek⟩ := pair
+  have ordered : ∃ j k, j ≠ k ∧ optional j ∧ optional k ∧
+      ∃ i, (G.positive j i ∨ G.negative j i) ∧ (G.positive k i ∨ G.negative k i) :=
+    ⟨j,k,different,oj,ok,i,ej,ek⟩
+  simpa [Expr.any_evaluate, List.any_eq_true, Expr.evaluate,
+    omitted_positive_source_expression_iff, source_cooccurrence_expression_iff, optional] using ordered
 
 def cooccurringRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
   missingRootAssertions n roots maxCycle fuel faces ++ cooccurringOmittedSourceAssertions n

@@ -1,0 +1,162 @@
+"""Plan independent native certificate replays, then compose their Lean proofs."""
+import argparse
+import json
+from pathlib import Path
+import runpy
+import shutil
+import subprocess
+import tempfile
+
+from native_refinement import write_refinement
+
+ROOT = Path(__file__).resolve().parent
+replay_module = runpy.run_path(str(ROOT / 'replay-native.py'))
+native_cases = replay_module['native_cases']
+regenerate = replay_module['regenerate']
+BINS = ROOT / '.lake/build/bin'
+
+ROOT_FLAGS = {
+    'root': [], 'strong-root': ['--strong'], 'ordered-root': ['--ordered'],
+    'degree-root': ['--degree'], 'pair-root': ['--pair'], 'lex-root': ['--lex'],
+    'compact-root': ['--compact'], 'counter-root': ['--counter'], 'exact-root': ['--exact'],
+    'refined-strong-root': ['--strong'], 'refined-ordered-root': ['--ordered'],
+    'refined-compact-root': ['--compact'],
+}
+
+
+def make_plan(limit):
+    direct = {r['dimension']: r for r in json.loads((ROOT / 'direct-formal-certificates.json').read_text())}
+    single, roots, anchors, internal = native_cases(
+        json.loads((ROOT / 'native-formal-certificates.json').read_text()))
+    cases, groups = {}, []
+
+    def add(case_id, generator, arguments, record):
+        assert case_id not in cases
+        cases[case_id] = {'generator': generator, 'arguments': arguments, 'record': record}
+
+    for n in range(limit + 1):
+        dimension = str(n)
+        if n in direct:
+            add(dimension, 'finite_decision', [dimension], direct[n])
+            groups.append({'mode': 'direct', 'case': dimension, 'parameters': []})
+            continue
+        if n in single:
+            record = single[n]
+            mode, _, *parameters = record['arguments']
+            add(dimension, 'shared_decision', record['arguments'], record)
+            groups.append({'mode': mode, 'case': dimension, 'parameters': parameters})
+            continue
+        mixed = {}
+        for (d, mode, _), batch in roots.items():
+            if d != n:
+                continue
+            for count, record in batch.items():
+                if count not in mixed or record['clauses'] < mixed[count]['clauses']:
+                    mixed[count] = record
+        if set(range(2, n)) <= set(mixed):
+            items = []
+            for count in range(2, n):
+                record = mixed[count]
+                mode, _, _, *parameters = record['arguments']
+                case_id = f'{n}-root-{count}'
+                add(case_id, 'root_decision', [*ROOT_FLAGS[mode], dimension, str(count), *parameters], record)
+                items.append({'case': case_id, 'count': count, 'mode': mode, 'parameters': parameters})
+            groups.append({'mode': 'mixed-root', 'dimension': n, 'items': items})
+            continue
+        complete = [(key, batch) for key, batch in anchors.items()
+                    if key[0] == n and (n, key[2]) in internal
+                    and set(batch) == {(k, d) for k in range(2, n) for d in range(1, k)}]
+        if complete:
+            (_, mode, parameters), batch = min(complete, key=lambda pair: sum(r['clauses'] for r in pair[1].values()))
+            internal_id = f'{n}-internal'
+            add(internal_id, 'internal_anchor_decision', ['--ranked', dimension, *parameters],
+                internal[n, parameters])
+            items = []
+            for (k, d), record in sorted(batch.items()):
+                case_id = f'{n}-anchor-{k}-{d}'
+                add(case_id, 'shared_decision', record['arguments'], record)
+                items.append({'case': case_id, 'length': k, 'distance': d})
+            groups.append({'mode': mode, 'dimension': n, 'parameters': parameters,
+                           'internal': internal_id, 'items': items})
+            continue
+        raise RuntimeError(f'No complete native family for dimension {n}')
+    return {'limit': limit, 'cases': cases, 'groups': groups}
+
+
+def solve_case(plan, case_id, output):
+    case = plan['cases'][case_id]
+    record = case['record']
+    output.mkdir(parents=True, exist_ok=True)
+    subprocess.run(['lake', 'build', case['generator']], cwd=ROOT, check=True)
+    with tempfile.TemporaryDirectory() as directory:
+        prefix = Path(directory) / 'problem'
+        args = case['arguments']
+        if 'refinement' in record:
+            refinement = Path(directory) / 'refinement.txt'
+            write_refinement(refinement, record['refinement'])
+            args = ['--refine', str(refinement), *args]
+        proof = regenerate(BINS / case['generator'], args, record, prefix)
+        subprocess.run([str(BINS / case['generator']), '--check', *args, str(proof)], check=True)
+        shutil.move(proof, output / 'proof.lrat')
+    print(f'Checked {case_id}', flush=True)
+
+
+def compose(plan, root):
+    root = root.resolve()
+
+    def proof(case_id):
+        path = root / f'proof-{case_id}' / 'proof.lrat'
+        if not path.is_file():
+            raise FileNotFoundError(path)
+        return path
+
+    descriptions = []
+    for group in plan['groups']:
+        mode = group['mode']
+        if 'case' in group:
+            descriptions.append('|'.join([mode, *group['parameters'], str(proof(group['case']))]))
+            continue
+        directory = root / f'dimension-{group["dimension"]}'
+        directory.mkdir(exist_ok=True)
+        if mode == 'mixed-root':
+            for item in group['items']:
+                record = plan['cases'][item['case']]['record']
+                extra = []
+                if 'refinement' in record:
+                    trace = directory / f'root-{item["count"]}.refine'
+                    write_refinement(trace, record['refinement'])
+                    extra.append(str(trace))
+                (directory / f'root-{item["count"]}.txt').write_text(
+                    '|'.join([item['mode'], *item['parameters'], *extra, str(proof(item['case']))]))
+            descriptions.append(f'mixed-root|{directory}')
+        else:
+            (directory / 'internal.lrat').hardlink_to(proof(group['internal']))
+            for item in group['items']:
+                (directory / f'anchor-{item["length"]}-{item["distance"]}.lrat').hardlink_to(proof(item['case']))
+            descriptions.append('|'.join([mode, *group['parameters'], str(directory)]))
+    subprocess.run(['lake', 'build', 'certified_range'], cwd=ROOT, check=True)
+    subprocess.run([str(BINS / 'certified_range'), *descriptions], check=True)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    sub = parser.add_subparsers(dest='operation', required=True)
+    plan_parser = sub.add_parser('plan')
+    plan_parser.add_argument('limit', type=int)
+    plan_parser.add_argument('output', type=Path)
+    case_parser = sub.add_parser('case')
+    case_parser.add_argument('plan', type=Path)
+    case_parser.add_argument('case_id')
+    case_parser.add_argument('output', type=Path)
+    compose_parser = sub.add_parser('compose')
+    compose_parser.add_argument('plan', type=Path)
+    compose_parser.add_argument('root', type=Path)
+    args = parser.parse_args()
+    if args.operation == 'plan':
+        args.output.write_text(json.dumps(make_plan(args.limit), indent=2) + '\n')
+    else:
+        plan = json.loads(args.plan.read_text())
+        if args.operation == 'case':
+            solve_case(plan, args.case_id, args.output)
+        else:
+            compose(plan, args.root)

@@ -1,0 +1,102 @@
+name: Distributed Lean fixed-point range replay
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: Largest dimension with complete native certificate coverage
+        type: number
+        required: true
+        default: 8
+permissions:
+  contents: read
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      cases: ${{ steps.plan.outputs.cases }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Plan full range
+        id: plan
+        env:
+          LIMIT: ${{ inputs.limit }}
+        run: |
+          python3 and-nets/distributed-replay.py plan "$LIMIT" "$RUNNER_TEMP/plan.json"
+          python3 - <<'PYCODE'
+          import json, os
+          from pathlib import Path
+          plan = json.loads((Path(os.environ['RUNNER_TEMP']) / 'plan.json').read_text())
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              f.write('cases=' + json.dumps(list(plan['cases'])) + '\n')
+          PYCODE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: range-plan
+          path: ${{ runner.temp }}/plan.json
+          retention-days: 7
+  prove:
+    needs: plan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        case: ${{ fromJSON(needs.plan.outputs.cases) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/download-artifact@v4
+        with:
+          name: range-plan
+          path: ${{ runner.temp }}/plan
+      - name: Install Lean
+        run: |
+          curl --fail --silent --show-error --location https://raw.githubusercontent.com/leanprover/elan/v4.2.4/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Build proof solver
+        run: |
+          git clone --depth 1 --branch rel-3.0.1 https://github.com/arminbiere/cadical.git "$RUNNER_TEMP/cadical"
+          cd "$RUNNER_TEMP/cadical"
+          test "$(git rev-parse HEAD)" = c60730422e758ef1cebe7aeddf2dda31c996bf04
+          ./configure
+          make -j2
+          echo "$RUNNER_TEMP/cadical/build" >> "$GITHUB_PATH"
+      - name: Regenerate and check proof
+        env:
+          CASE: ${{ matrix.case }}
+        run: python3 and-nets/distributed-replay.py case "$RUNNER_TEMP/plan/plan.json" "$CASE" "$RUNNER_TEMP/checked"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: proof-${{ matrix.case }}
+          path: ${{ runner.temp }}/checked/proof.lrat
+          retention-days: 7
+          compression-level: 1
+  compose:
+    needs: [plan, prove]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/download-artifact@v4
+        with:
+          name: range-plan
+          path: ${{ runner.temp }}/plan
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: proof-*
+          path: ${{ runner.temp }}/proofs
+      - name: Install Lean
+        run: |
+          curl --fail --silent --show-error --location https://raw.githubusercontent.com/leanprover/elan/v4.2.4/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Compose checked mathematical statements
+        run: |
+          set -o pipefail
+          python3 and-nets/distributed-replay.py compose "$RUNNER_TEMP/plan/plan.json" "$RUNNER_TEMP/proofs" 2>&1 | tee "$RUNNER_TEMP/range.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: composed-range-transcript
+          path: ${{ runner.temp }}/range.txt
+          retention-days: 30

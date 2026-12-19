@@ -77,6 +77,56 @@ theorem relabel_normalized_unary (G : Network (Fin n)) (r : VertexRelabel (Fin n
         rw [eq,r.leftInverse]
     simpa [relabelNetwork, r.rightInverse, mappedEq] using eq
 
+/-- In an ordered positive graph, every vertex has a positive path from
+some root, counting a zero-length path for a root itself. -/
+theorem ordered_root_reaches (G : Network (Fin n)) (roots : Nat)
+    (order : ∀ i j, G.positive i j → i.val < j.val)
+    (root : ∀ i, (∀ u, ¬ G.positive u i) ↔ i.val < roots) (v : Fin n) :
+    ∃ u, u.val < roots ∧ Reach G.positive u v := by
+  classical
+  suffices aux : ∀ value : Nat, ∀ v : Fin n, v.val = value →
+      ∃ u, u.val < roots ∧ Reach G.positive u v from aux v.val v rfl
+  intro value
+  induction value using Nat.strongRecOn with
+  | ind k ih =>
+    intro v equal
+    by_cases isRoot : v.val < roots
+    · exact ⟨v,isRoot,Reach.refl v⟩
+    · have existsInput : ∃ u, G.positive u v := by
+        by_cases hasInput : ∃ u, G.positive u v
+        · exact hasInput
+        · exact False.elim (isRoot ((root v).mp (fun u edge => hasInput ⟨u,edge⟩)))
+      obtain ⟨j,edge⟩ := existsInput
+      have earlier := order j v edge
+      obtain ⟨u,ur,reach⟩ := ih j.val (by omega) j rfl
+      exact ⟨u,ur,Reach.trans reach (Reach.cons edge (Reach.refl v))⟩
+
+/-- A nonempty minimal counterexample cannot have fewer than two positive
+roots. With a unique root, its required negative outgoing arc would enter
+one of its positive descendants. -/
+theorem minimum_two_positive_roots (G : Network (Fin n)) (nonempty : 0 < n)
+    (roots : Nat) (order : ∀ i j, G.positive i j → i.val < j.val)
+    (root : ∀ i, (∀ u, ¬ G.positive u i) ↔ i.val < roots)
+    (conditions : FiniteMinimalConditions G)
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G) (noFixed : ∀ x, ¬ fixed G x) : 2 ≤ roots := by
+  classical
+  let first : Fin n := ⟨0, nonempty⟩
+  obtain ⟨u, rootU, _⟩ := ordered_root_reaches G roots order root first
+  by_cases enough : 2 ≤ roots
+  · exact enough
+  · exfalso
+    have one : roots = 1 := by omega
+    obtain ⟨j,negative⟩ := conditions.negativeOutgoing first
+    obtain ⟨ancestor, rootA, path⟩ := ordered_root_reaches G roots order root j
+    have eq : ancestor = first := Fin.ext (by simp [first]; omega)
+    rw [eq] at path
+    have localNoCycle : NoNegativeCycle G := by
+      intro x start vertices distinct cycle
+      exact no_local_negative_walk_of_derivative G noCycle disjoint x start cycle.unmarked
+    exact positive_closure_of_no_negative_cycle G j first j conditions.zeroFaces noFixed localNoCycle
+      path (Reach.refl j) negative
+
 def rootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
   minimalAssertions (List.finRange n) (finiteStates n) (boundedCycles n maxCycle) fuel ++
     finiteFaceAssertions n faces ++ positiveOrderAssertions n roots
@@ -86,8 +136,8 @@ def rootFormula (n roots maxCycle fuel faces : Nat) : Std.Sat.CNF Nat :=
 
 /-- Refuting every possible positive root count proves the dimension theorem
 directly, without any internal anchor-existence premise. -/
-theorem root_partition_formula_sound (n maxCycle fuel faces : Nat)
-    (unsat : ∀ roots ≤ n, (rootFormula n roots maxCycle fuel faces).Unsat)
+theorem root_partition_formula_sound_nonempty (n maxCycle fuel faces : Nat) (nonempty : 0 < n)
+    (unsat : ∀ roots, 2 ≤ roots → roots ≤ n → (rootFormula n roots maxCycle fuel faces).Unsat)
     (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x)
     (G : Network (Fin n)) (noCycle : NoDerivativeNegativeCycle G) : ∃ x, fixed G x := by
   classical
@@ -107,6 +157,7 @@ theorem root_partition_formula_sound (n maxCycle fuel faces : Nat)
     have hNoFixed : ∀ x, ¬ fixed H x := fun x fixed => normalNoFixed _ (relabel_fixed normal r x fixed)
     have hConditions := finite_minimal_conditions H hDisjoint hNoCycle hNoFixed smaller
     have hNormalized := relabel_normalized_unary normal r normalized
+    have rootLower := minimum_two_positive_roots H nonempty roots order root hConditions hDisjoint hNoCycle hNoFixed
     have satisfied : ∀ e ∈ rootAssertions n roots maxCycle fuel faces,
         e.evaluate (assignmentOfNetwork H) = true := by
       intro e member
@@ -117,7 +168,18 @@ theorem root_partition_formula_sound (n maxCycle fuel faces : Nat)
       · exact finite_face_assertions_valid H faces hNoCycle smaller e face
       · exact positive_order_assertions_valid H roots order root e ordered
     exact False.elim (unsat_compilation_refutes _ (shared_unsat_refutes _
-      ((numberFormula_unsat_iff _).mp (unsat roots bound))) ⟨_,satisfied⟩)
+      ((numberFormula_unsat_iff _).mp (unsat roots rootLower bound))) ⟨_,satisfied⟩)
+
+theorem root_partition_formula_sound (n maxCycle fuel faces : Nat)
+    (unsat : ∀ roots ≤ n, (rootFormula n roots maxCycle fuel faces).Unsat)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x)
+    (G : Network (Fin n)) (noCycle : NoDerivativeNegativeCycle G) : ∃ x, fixed G x := by
+  by_cases nonempty : 0 < n
+  · exact root_partition_formula_sound_nonempty n maxCycle fuel faces nonempty
+      (fun roots _ upper => unsat roots upper) smaller G noCycle
+  · have zero : n = 0 := by omega
+    subst n
+    exact ⟨fun _ => False, fun i => Fin.elim0 i⟩
 
 def rootMain (args : List String) : IO UInt32 := do
   let checkOnly := args.head? == some "--check"
@@ -143,7 +205,9 @@ def rootMain (args : List String) : IO UInt32 := do
     IO.eprintln "Usage: root_decision [--check] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
     return 2
 
+#print axioms root_partition_formula_sound_nonempty
 #print axioms root_partition_formula_sound
+#print axioms minimum_two_positive_roots
 
 end AndNet
 

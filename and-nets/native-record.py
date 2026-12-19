@@ -1,0 +1,35 @@
+"""Record a checked native Lean formula after a successful LRAT replay."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+
+
+def digest(path):
+    with path.open('rb') as stream:
+        return hashlib.file_digest(stream, 'sha256').hexdigest()
+
+
+def record(root, arguments):
+    formula = root / 'problem.cnf'
+    with formula.open() as stream:
+        _, _, variables, clauses = stream.readline().split()
+    result = {
+        'arguments': arguments.split(),
+        'variables': int(variables),
+        'clauses': int(clauses),
+        'cnf_sha256': digest(formula),
+        'lrat_sha256': digest(root / 'proof.lrat'),
+        'lean_checker': (root / 'result/lean.txt').read_text().strip(),
+    }
+    if 'LRAT verified (' not in result['lean_checker']:
+        raise ValueError('Missing successful Lean checker output')
+    (root / 'result/result.json').write_text(json.dumps(result, indent=2) + '\n')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('root', type=Path)
+    parser.add_argument('arguments')
+    args = parser.parse_args()
+    record(args.root, args.arguments)

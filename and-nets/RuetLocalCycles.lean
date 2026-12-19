@@ -118,59 +118,166 @@ theorem LocalWalk.source_mem {arcs : List Arc} {x : Nat → Bool}
   | nil => omega
   | cons member _ _ _ => exact sources _ member
 
-/-- The positive and negative input lists of Ruet's twelve-variable witness. -/
-def ruetRows : List (List Nat × List Nat) :=
-  [([], [2,9,10]), ([], [4,3,11]), ([], [0,5,6]), ([], [1,7,8]),
-    ([0,5], []), ([0], []), ([1,7], []), ([1], []),
-    ([2,9], []), ([2], []), ([3,11], []), ([3], [])]
+/-- A finite network is given by its positive and negative input lists. -/
+abbrev Rows := List (List Nat × List Nat)
 
 /-- Generate the global edges and their off-predecessor local requirements. -/
-def ruetArcs : List Arc := (List.range 12).flatMap fun i =>
-  let row := ruetRows[i]!
+def rowArcs (rows : Rows) : List Arc := (List.range rows.length).flatMap fun i =>
+  let row := rows[i]!
   let mk (j : Nat) (negative : Bool) : Arc :=
     ⟨j, i, negative, row.1.filter (· != j), row.2.filter (· != j)⟩
   row.1.map (fun j => mk j false) ++ row.2.map (fun j => mk j true)
 
-def ruetBadWalk : Bool := (List.range 12).any fun u =>
-  (List.range 12).any fun k => findWalk ruetArcs (k+1) [] u u true [] []
+def allSourcesInRange (rows : Rows) : Bool :=
+  (rowArcs rows).all (fun e => (List.range rows.length).contains e.source)
 
-set_option maxRecDepth 10000 in
-set_option maxHeartbeats 0 in
-theorem ruet_search_false : ruetBadWalk = false := by decide
+def badWalk (rows : Rows) : Bool := (List.range rows.length).any fun u =>
+  (List.range rows.length).any fun k => findWalk (rowArcs rows) (k+1) [] u u true [] []
 
-/-- No simple local signed closed walk of odd parity and length at most twelve occurs
-    in the witness. In particular no negative simple cycle can occur. -/
-theorem ruet_no_negative_local_walk (x : Nat → Bool) (u len : Nat)
-    (hu : u < 12) (hpos : 0 < len) (hbound : len ≤ 12) :
-    ¬ LocalWalk ruetArcs x [] len u u true := by
+/-- A finite search excluding every simple negative local cycle is sound for any
+    concrete and-net whose input variables are within its vertex set. -/
+theorem no_negative_cycle_of_search (rows : Rows) (sources : allSourcesInRange rows = true)
+    (search : badWalk rows = false) (x : Nat → Bool) (u len : Nat) (hpos : 0 < len) :
+    ¬ LocalWalk (rowArcs rows) x [] len u u true := by
   intro walk
+  have inRange : ∀ e ∈ rowArcs rows, e.source ∈ List.range rows.length := by
+    intro e member
+    exact List.contains_iff_mem.mp (List.all_eq_true.mp sources e member)
+  have hu := List.mem_range.mp (walk.source_mem (List.range rows.length) inRange hpos)
+  have bound := walk.length_le_vertices (List.range rows.length) inRange (by simp) (by simp)
+  have hbound : len ≤ rows.length := by simpa using bound
   have empty : Satisfies x [] [] := by simp [Satisfies]
   have found := findWalk_complete walk [] [] empty
-  have bad : ruetBadWalk = true := by
-    unfold ruetBadWalk
+  have bad : badWalk rows = true := by
+    unfold badWalk
     apply List.any_eq_true.mpr
     refine ⟨u, List.mem_range.mpr hu, ?_⟩
     apply List.any_eq_true.mpr
     refine ⟨len-1, List.mem_range.mpr (by omega), ?_⟩
     have eq : len - 1 + 1 = len := by omega
     simpa only [eq] using found
-  rw [ruet_search_false] at bad
+  rw [search] at bad
   contradiction
 
-/-- All sources in the generated witness belong to its twelve vertices. -/
-theorem ruet_sources : ∀ e ∈ ruetArcs, e.source ∈ List.range 12 := by
-  have checked : ruetArcs.all (fun e => (List.range 12).contains e.source) = true := by decide
-  intro e member
-  exact List.contains_iff_mem.mp (List.all_eq_true.mp checked e member)
+/-- All Boolean words of a specified length. -/
+def booleanWords : Nat → List (List Bool)
+  | 0 => [[]]
+  | n+1 => (booleanWords n).map (false :: ·) ++ (booleanWords n).map (true :: ·)
 
-/-- Every nonempty simple negative local closed walk is excluded, with its
-    finite length bound derived from the distinct-source invariant. -/
+theorem booleanWords_complete (n : Nat) (x : Fin n → Bool) : List.ofFn x ∈ booleanWords n := by
+  induction n with
+  | zero => simp [booleanWords]
+  | succ n ih =>
+    rw [List.ofFn_succ]
+    have tail := ih (fun i => x i.succ)
+    cases bit : x 0 with
+    | false =>
+      apply List.mem_append_left
+      exact List.mem_map.mpr ⟨_, tail, rfl⟩
+    | true =>
+      apply List.mem_append_right
+      exact List.mem_map.mpr ⟨_, tail, rfl⟩
+
+def wordState (word : List Bool) (i : Nat) : Bool := word.getD i false
+
+theorem wordState_complete (n : Nat) (x : Nat → Bool) (i : Nat) (h : i < n) :
+    wordState (List.ofFn (fun j : Fin n => x j)) i = x i := by
+  simp [wordState, List.getD_eq_getElem?_getD, h]
+
+def rowValue (row : List Nat × List Nat) (x : Nat → Bool) : Bool :=
+  row.1.all x && row.2.all (fun j => !x j)
+
+def rowInputsInRange (rows : Rows) : Bool :=
+  rows.all (fun row => (row.1 ++ row.2).all (fun j => j < rows.length))
+
+def hasFixedPoint (rows : Rows) : Bool :=
+  (booleanWords rows.length).any fun word =>
+    (List.range rows.length).all fun i => rowValue rows[i]! (wordState word) == wordState word i
+
+theorem rowValue_congr (row : List Nat × List Nat) (x y : Nat → Bool)
+    (agree : ∀ j ∈ row.1 ++ row.2, x j = y j) : rowValue row x = rowValue row y := by
+  apply Bool.eq_iff_iff.mpr
+  simp only [rowValue, Bool.and_eq_true, List.all_eq_true]
+  constructor <;> intro h <;> constructor
+  · intro j hj
+    rw [← agree j (List.mem_append_left _ hj)]
+    exact h.1 j hj
+  · intro j hj
+    rw [← agree j (List.mem_append_right _ hj)]
+    exact h.2 j hj
+  · intro j hj
+    rw [agree j (List.mem_append_left _ hj)]
+    exact h.1 j hj
+  · intro j hj
+    rw [agree j (List.mem_append_right _ hj)]
+    exact h.2 j hj
+
+/-- If exhaustive Boolean-word evaluation finds no fixed point, the concrete
+    network has no fixed point among arbitrary assignments to its coordinates. -/
+theorem no_fixed_point_of_search (rows : Rows) (inputs : rowInputsInRange rows = true)
+    (search : hasFixedPoint rows = false) (x : Nat → Bool) :
+    ¬ ∀ i, i < rows.length → rowValue rows[i]! x = x i := by
+  intro fixed
+  let word := List.ofFn (fun j : Fin rows.length => x j)
+  have agree : ∀ i, i < rows.length → wordState word i = x i :=
+    fun i hi => wordState_complete rows.length x i hi
+  have wordMem : word ∈ booleanWords rows.length := booleanWords_complete _ _
+  have found : hasFixedPoint rows = true := by
+    unfold hasFixedPoint
+    apply List.any_eq_true.mpr
+    refine ⟨word, wordMem, List.all_eq_true.mpr ?_⟩
+    intro i hi
+    have bound := List.mem_range.mp hi
+    apply beq_iff_eq.mpr
+    have rowMem : rows[i]! ∈ rows := by
+      rw [getElem!_pos rows i bound]
+      exact List.getElem_mem bound
+    have valid := List.all_eq_true.mp inputs rows[i]! rowMem
+    rw [rowValue_congr _ _ x (fun j hj => agree j (of_decide_eq_true (List.all_eq_true.mp valid j hj)))]
+    rw [fixed i bound, agree i bound]
+  rw [search] at found
+  contradiction
+
+/-- The positive and negative input lists of Ruet's twelve-variable witness. -/
+def ruetRows : Rows :=
+  [([], [2,9,10]), ([], [4,3,11]), ([], [0,5,6]), ([], [1,7,8]),
+    ([0,5], []), ([0], []), ([1,7], []), ([1], []),
+    ([2,9], []), ([2], []), ([3,11], []), ([3], [])]
+
+theorem ruet_inputs : rowInputsInRange ruetRows = true := by decide
+
+set_option maxRecDepth 10000 in
+set_option maxHeartbeats 0 in
+theorem ruet_fixed_search_false : hasFixedPoint ruetRows = false := by decide
+
+theorem ruet_no_fixed_point_rows (x : Nat → Bool) :
+    ¬ ∀ i, i < ruetRows.length → rowValue ruetRows[i]! x = x i :=
+  no_fixed_point_of_search ruetRows ruet_inputs ruet_fixed_search_false x
+
+def ruetArcs : List Arc := rowArcs ruetRows
+
+def ruetBadWalk : Bool := badWalk ruetRows
+
+set_option maxRecDepth 10000 in
+set_option maxHeartbeats 0 in
+theorem ruet_search_false : ruetBadWalk = false := by decide
+
+theorem ruet_sources : allSourcesInRange ruetRows = true := by decide
+
+/-- Every nonempty simple negative local closed walk is excluded. -/
 theorem ruet_no_negative_cycle (x : Nat → Bool) (u len : Nat) (hpos : 0 < len) :
-    ¬ LocalWalk ruetArcs x [] len u u true := by
-  intro walk
-  have hu := walk.source_mem (List.range 12) ruet_sources hpos
-  have bound := walk.length_le_vertices (List.range 12) ruet_sources (by simp) (by simp)
-  exact ruet_no_negative_local_walk x u len (List.mem_range.mp hu) hpos (by simpa using bound) walk
+    ¬ LocalWalk ruetArcs x [] len u u true :=
+  no_negative_cycle_of_search ruetRows ruet_sources ruet_search_false x u len hpos
+
+/-- A version with the explicit finite length bound. -/
+theorem ruet_no_negative_local_walk (x : Nat → Bool) (u len : Nat)
+    (_hu : u < 12) (hpos : 0 < len) (_hbound : len ≤ 12) :
+    ¬ LocalWalk ruetArcs x [] len u u true :=
+  ruet_no_negative_cycle x u len hpos
+
+#print axioms no_fixed_point_of_search
+#print axioms ruet_no_fixed_point_rows
+#print axioms no_negative_cycle_of_search
 
 #print axioms ruet_search_false
 #print axioms ruet_no_negative_local_walk

@@ -126,3 +126,5 @@ The optional `--anchor-external-order` chooses, among external delocalizers that
 The optional `--anchor-external-degree` partitions an anchor case according to whether the distinguished external delocalizer has one input or at least two inputs. Every minimal counterexample has nonconstant rows, so these two alternatives exhaust the case. A refutation with either setting excludes only that subcase unless both alternatives have checked certificates.
 
 The stronger remote campaign further verified $(5,1)$ and $(5,3)$, with their CNF hashes reproduced locally. The five remaining dimension-ten cases are $(3,1)$, $(3,2)$, $(4,3)$, $(5,4)$ and $(6,5)$.
+
+The `--anchor-faces` option imposes symbolic fixed-point witnesses for every face whose fixed coordinates belong to the selected anchor cycle or its distinguished external delocalizer. These are proper restrictions because the fixed-coordinate set is nonempty, and minimality supplies the required face fixed points. The targeted option extends the ordinary one- and two-coordinate witnesses without enumerating mixed-value faces on every larger subset of the graph.

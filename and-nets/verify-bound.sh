@@ -14,5 +14,6 @@ trap 'rm -rf "$lean_build"' EXIT
 lean -o "$lean_build/PositiveClosure.olean" PositiveClosure.lean
 LEAN_PATH="$lean_build" lean FiniteReduction.lean
 LEAN_PATH="$lean_build" lean KernelReduction.lean
+LEAN_PATH="$lean_build" lean ContextReduction.lean
 lean SatEncoding.lean
 printf '{"interval": ["10", "12"]}\n'

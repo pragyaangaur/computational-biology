@@ -23,7 +23,7 @@ The consolidated case certificates can be independently regenerated with `python
 
 The local end-to-end check `./verify-bound.sh` regenerates and rechecks the lower-bound certificates and evaluates the upper-bound witness. It prints the certified enclosure as its last line. This local workflow uses CaDiCaL and Lean, and the individual cases can be replayed separately.
 
-Twenty-three of the 36 dimension-ten shortest-anchor cases have been independently excluded, including the length-two case, case $(6,2)$, and all cases of lengths seven, eight and nine. The checked certificate hashes are recorded in [certificates-10-partial.json](certificates-10-partial.json). It can be replayed with `python3 and-nets/replay-list.py and-nets/certificates-10-partial.json`. The positive-edge closure and negative-input expansion documented in [encoding.md](encoding.md) are additional exact search restrictions.
+Twenty-five of the 36 dimension-ten shortest-anchor cases have been independently excluded, including the length-two case, cases $(4,2)$, $(6,1)$ and $(6,2)$, and all cases of lengths seven, eight and nine. The checked certificate hashes are recorded in [certificates-10-partial.json](certificates-10-partial.json). It can be replayed with `python3 and-nets/replay-list.py and-nets/certificates-10-partial.json`. The positive-edge closure and negative-input expansion documented in [encoding.md](encoding.md) are additional exact search restrictions.
 
 The [positive-closure formalization](PositiveClosure.lean) can be checked directly with `lean and-nets/PositiveClosure.lean` from the repository root. The three reduction theorems report only standard Lean axioms.
 
@@ -34,3 +34,5 @@ The first resumed search refuted the length-seven case with external-anchor dist
 The longer search now selects uncertified cases directly from the manifest and can enable the stronger zero-face constraints.
 
 The first length-six exclusion, $(6,2)$, has also passed the independent LRAT checker. Thirteen dimension-ten cases remain.
+
+The first remote runner result refuted $(4,2)$ with an independently checked LRAT certificate. Case $(6,1)$ also passed the local Lean checker. Eleven dimension-ten cases remain.

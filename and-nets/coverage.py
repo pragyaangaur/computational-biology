@@ -28,18 +28,22 @@ def covered_cases():
         assert all(record.get('anchor_sign') == 7 and record.get('positive_closure') for record in cases)
         unary = any(record.get('anchor_external_degree') == 'unary' and
                     record.get('anchor_external_inputs') is None for record in cases)
-        multiple = [record for record in cases if record.get('anchor_external_degree') == 'multiple']
-        full_multiple = any(record.get('anchor_external_inputs') is None for record in multiple)
-        # A pair of input-kind refutations must share the same anchor selection
-        # and relabeling constraints to cover the same set of representatives.
-        kinds_by_selection = {}
-        for record in multiple:
+        nonunary = [record for record in cases
+                    if record.get('anchor_external_degree') in ('multiple', 'two', 'three-plus')]
+        # Each partition must use a common canonical choice of anchor.
+        partitions = {}
+        for record in nonunary:
             selection = tuple(record.get(key, False) for key in (
                 'anchor_external_order', 'triangle_min_degree', 'external_lex_leader'))
-            kinds_by_selection.setdefault(selection, set()).add(record.get('anchor_external_inputs'))
-        split_multiple = any({'negative-only', 'has-positive'} <= kinds
-                             for kinds in kinds_by_selection.values())
-        if unary and (full_multiple or split_multiple):
+            partitions.setdefault(selection, set()).add((record['anchor_external_degree'],
+                                                          record.get('anchor_external_inputs')))
+        def covers_nonunary(parts):
+            def covers_kind(kind):
+                return (('multiple', kind) in parts or ('multiple', None) in parts or
+                        all((degree, kind) in parts or (degree, None) in parts
+                            for degree in ('two', 'three-plus')))
+            return covers_kind('negative-only') and covers_kind('has-positive')
+        if unary and any(covers_nonunary(parts) for parts in partitions.values()):
             complete.add((3, d))
     return complete
 

@@ -418,9 +418,16 @@ def build(n, minimal=True, faces=0, enhanced=False, max_cycle=None, copies=None,
             for first,other in zip(counts[0],counts[a]):
                 cnf.add(-eligible,-first,other)
     if anchor_external_degree is not None:
-        assert anchor is not None and minimal and anchor_external_degree in ("unary", "multiple")
-        multiple = cnf.unary_count(edge[anchor[0]])[1]
-        cnf.add(multiple if anchor_external_degree == "multiple" else -multiple)
+        assert anchor is not None and minimal and anchor_external_degree in ("unary", "multiple", "two", "three-plus")
+        counts = cnf.unary_count(edge[anchor[0]])
+        if anchor_external_degree == "unary":
+            cnf.add(-counts[1])
+        else:
+            cnf.add(counts[1])
+            if anchor_external_degree == "two":
+                cnf.add(-counts[2])
+            elif anchor_external_degree == "three-plus":
+                cnf.add(counts[2])
     if anchor_external_inputs is not None:
         assert anchor is not None and anchor_external_inputs in ("negative-only", "has-positive")
         has_positive = cnf.either(p[anchor[0]])
@@ -588,7 +595,7 @@ if __name__ == '__main__':
     parser.add_argument('--zero-face-order',action='store_true')
     parser.add_argument('--collapsed-zero-faces',action='store_true')
     parser.add_argument('--anchor-external-order',action='store_true')
-    parser.add_argument('--anchor-external-degree',choices=['unary','multiple'])
+    parser.add_argument('--anchor-external-degree',choices=['unary','multiple','two','three-plus'])
     parser.add_argument('--anchor-faces',action='store_true')
     parser.add_argument('--anchor-complement-faces',action='store_true')
     parser.add_argument('--triangle-min-degree',action='store_true')

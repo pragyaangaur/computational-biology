@@ -1,0 +1,93 @@
+module
+
+public import NetworkEncoding
+public import CNFNumbering
+public import Std.Sat.CNF.RelabelFin
+public import Std.Tactic.BVDecide.LRAT.Checker
+public import Std.Tactic.BVDecide.LRAT.Parser
+
+@[expose] public section
+
+namespace AndNet
+
+open Std.Sat
+
+/-- All Boolean words used to build the finite state's assignments. -/
+def stateWords : Nat → List (List Bool)
+  | 0 => [[]]
+  | n+1 => (stateWords n).map (false :: ·) ++ (stateWords n).map (true :: ·)
+
+def finiteStates (n : Nat) : List (Fin n → Bool) :=
+  (stateWords n).map fun word i => word.getD i.val false
+
+/-- Enumerate distinct paths by removing each chosen vertex from the remaining
+    pool. A cycle starts at its least vertex, so cyclic rotations are omitted. -/
+def simpleWords [DecidableEq V] (vertices : List V) : Nat → List (List V)
+  | 0 => [[]]
+  | k+1 => vertices.flatMap fun j => (simpleWords (vertices.erase j) k).map (j :: ·)
+
+def finiteCycles (n : Nat) : List (Fin n × List (Fin n)) :=
+  ((List.finRange n).flatMap fun start =>
+    (List.range n).flatMap fun k =>
+      (simpleWords ((List.finRange n).filter (fun j => start < j)) k).map (fun tail => (start, start :: tail))).filter
+    (fun cycle => decide (cycle.2.Nodup ∧ cycle.2.headD cycle.1 = cycle.1))
+
+theorem finiteCycles_valid (n : Nat) : ∀ c ∈ finiteCycles n, c.2.Nodup ∧ c.2.headD c.1 = c.1 := by
+  intro c member
+  exact of_decide_eq_true (List.mem_filter.mp member).2
+
+/-- The direct, fully formalized CNF for a finite dimension. -/
+def finiteFormula (n : Nat) : CNF Nat :=
+  numberFormula (baseFormula (List.finRange n) (finiteStates n) (finiteCycles n))
+
+/-- An unsatisfiability proof of the concrete formula establishes the entire
+    fixed-point property in this dimension, with no additional reductions. -/
+theorem finite_formula_sound (n : Nat) (unsat : (finiteFormula n).Unsat) (G : Network (Fin n))
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G) : ∃ x, fixed G x :=
+  base_formula_refutes_counterexample (List.finRange n) (finiteStates n) (finiteCycles n)
+    List.mem_finRange (finiteCycles_valid n) ((numberFormula_unsat_iff _).mp unsat) G disjoint noCycle
+
+/-- The soundness of Lean's independent LRAT checker supplies the exact
+    unsatisfiability hypothesis of the direct finite theorem. -/
+theorem finite_lrat_sound (n : Nat) (proof : Array Std.Tactic.BVDecide.LRAT.IntAction)
+    (checked : Std.Tactic.BVDecide.LRAT.check proof (finiteFormula n) = true) (G : Network (Fin n))
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G) : ∃ x, fixed G x := by
+  exact finite_formula_sound n (Std.Tactic.BVDecide.LRAT.check_sound proof (finiteFormula n) checked) G disjoint noCycle
+
+/-- Export the exact formula occurring in `finite_formula_sound` to DIMACS. -/
+def exportDIMACS (formula : CNF Nat) (path : System.FilePath) : IO Unit := do
+  IO.FS.withFile path .write fun stream => do
+    stream.putStrLn s!"p cnf {formula.numLiterals} {formula.clauses.size}"
+    for clause in formula.clauses do
+      let literals := clause.literals.map fun (index, positive) =>
+        (if positive then "" else "-") ++ toString (index + 1)
+      stream.putStrLn (String.intercalate " " (literals ++ ["0"]))
+
+def main (args : List String) : IO UInt32 := do
+  match args with
+  | ["--check", dimension, path] =>
+    let some n := dimension.toNat? | throw (IO.userError "Expected a natural dimension")
+    let formula := finiteFormula n
+    let proof ← Std.Tactic.BVDecide.LRAT.loadLRATProof path
+    if Std.Tactic.BVDecide.LRAT.check proof formula then
+      IO.println s!"Direct formal formula LRAT verified ({formula.clauses.size} clauses, {proof.size} actions)"
+      return 0
+    IO.eprintln "LRAT verification failed"
+    return 1
+  | [dimension, path] =>
+    let some n := dimension.toNat? | throw (IO.userError "Expected a natural dimension")
+    let formula := finiteFormula n
+    exportDIMACS formula path
+    IO.println s!"{n}: {formula.numLiterals} variables, {formula.clauses.size} clauses"
+    return 0
+  | _ =>
+    IO.eprintln "Usage: finite_decision DIMENSION OUTPUT.cnf or finite_decision --check DIMENSION PROOF.lrat"
+    return 2
+
+#print axioms finite_lrat_sound
+
+end AndNet
+
+def main (args : List String) : IO UInt32 := AndNet.main args

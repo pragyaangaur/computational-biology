@@ -2,6 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 workers=${1:-2}
+python3 replay-direct.py
 ./replay.sh 6
 ./replay.sh 7
 python3 replay-list.py certificates-8.json --workers "$workers"

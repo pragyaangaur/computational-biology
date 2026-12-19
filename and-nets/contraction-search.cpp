@@ -17,7 +17,7 @@ Network contract_seed(const Network& original, int retained, int removed) {
     return result;
 }
 
-void initialize(Solver& solver, const Network& seed, int merged, int extraRow) {
+void initialize(Solver& solver, const Network& seed, int merged, Mask extraRows) {
     const int n = seed.n;
     solver.variables = 1 + 2 * n * n;
     solver.add({1});
@@ -25,7 +25,7 @@ void initialize(Solver& solver, const Network& seed, int merged, int extraRow) {
         std::vector<int> incoming;
         for (int j = 0; j < n; ++j) {
             const int positive = solver.p(i, j), negative = solver.m(i, j);
-            const bool free = i == merged || j == merged || i == extraRow;
+            const bool free = i == merged || j == merged || (extraRows & (1u << i));
             if (i == j) {
                 solver.add({-positive});
                 solver.add({-negative});
@@ -48,7 +48,7 @@ void initialize(Solver& solver, const Network& seed, int merged, int extraRow) {
     for (Mask x = 0; x < (1u << n); ++x) {
         std::vector<int> mismatch;
         for (int i = 0; i < n; ++i) {
-            const bool freeRow = i == merged || i == extraRow;
+            const bool freeRow = i == merged || (extraRows & (1u << i));
             int output;
             if (freeRow) {
                 std::vector<int> factors;
@@ -67,8 +67,31 @@ void initialize(Solver& solver, const Network& seed, int merged, int extraRow) {
     }
 }
 
+// Necessary for any minimum counterexample: the positive graph is acyclic
+// and two vertices with a common positive descendant cannot have a negative arc.
+void add_minimum_closure(Solver& solver) {
+    const int n = solver.n;
+    std::vector<std::vector<int>> reachable(n, std::vector<int>(n));
+    for (int i = 0; i < n; ++i)
+        for (int j = 0; j < n; ++j)
+            reachable[i][j] = ++solver.variables;
+    for (int i = 0; i < n; ++i) {
+        solver.add({reachable[i][i]});
+        for (int j = 0; j < n; ++j) {
+            if (i != j) {
+                solver.add({-solver.p(j, i), reachable[i][j]});
+                solver.add({-reachable[i][j], -reachable[j][i]});
+            }
+            for (int k = 0; k < n; ++k) {
+                solver.add({-reachable[i][j], -reachable[j][k], reachable[i][k]});
+                solver.add({-reachable[i][j], -reachable[k][j], -solver.m(k, i)});
+            }
+        }
+    }
+}
+
 int main(int argc, char** argv) {
-    if (argc != 5 && argc != 6) return 2;
+    if (argc < 5 || argc > 7) return 2;
     Network original{};
     std::ifstream in(argv[1]);
     if (!(in >> original.n) || original.n < 2 || original.n > 12) return 2;
@@ -76,7 +99,12 @@ int main(int argc, char** argv) {
     if (!in) return 2;
     const int seconds = std::stoi(argv[2]), randomSeed = std::stoi(argv[3]);
     const std::string output = argv[4];
-    const bool extra = argc == 6 && std::string(argv[5]) == "extra-row";
+    const std::string mode = argc >= 6 ? argv[5] : "merged";
+    const bool structural = argc == 7 && std::string(argv[6]) == "minimum-closure";
+    if (argc == 7 && !structural) return 2;
+    const int width = mode == "merged" ? 0 : mode == "extra-row" ? 1 : mode == "two-rows" ? 2 : -1;
+    if (width < 0) return 2;
+    int best = 1 << 30;
     std::vector<std::pair<int, int>> pairs;
     for (int a = 0; a < original.n; ++a)
         for (int b = a + 1; b < original.n; ++b)
@@ -85,11 +113,15 @@ int main(int argc, char** argv) {
     std::shuffle(pairs.begin(), pairs.end(), rng);
     for (auto [a, b] : pairs) {
         Network seed = contract_seed(original, a, b);
-        for (int row = -1; row < (extra ? seed.n : 0); ++row) {
-            if (row == a || (extra && row < 0)) continue;
+        std::vector<Mask> choices;
+        for (Mask rows = 0; rows < (1u << seed.n); ++rows)
+            if (!(rows & (1u << a)) && std::popcount(rows) == width) choices.push_back(rows);
+        if (width == 2) std::shuffle(choices.begin(), choices.end(), rng);
+        for (Mask rows : choices) {
             Solver solver(seed.n);
             solver.sat.set("seed", randomSeed);
-            initialize(solver, seed, a, row);
+            initialize(solver, seed, a, rows);
+            if (structural) add_minimum_closure(solver);
             Timeout timer;
             timer.end = std::chrono::steady_clock::now() + std::chrono::seconds(seconds);
             solver.sat.connect_terminator(&timer);
@@ -98,10 +130,15 @@ int main(int argc, char** argv) {
                 Network candidate = solver.model();
                 Scorer scorer(candidate);
                 if (!scorer.fixed_states().empty()) return 2;
-                if (!scorer.bad_cycles()) {
+                const int bad = scorer.bad_cycles();
+                if (bad < best) {
+                    best = bad;
+                    write(candidate, output + ".best");
+                }
+                if (!bad) {
                     write(candidate, output);
                     std::cout << "Witness found: merged " << a << ',' << b
-                              << " additional row " << row << std::endl;
+                              << " additional row mask " << rows << std::endl;
                     return 0;
                 }
                 bool changed = false;
@@ -109,8 +146,10 @@ int main(int argc, char** argv) {
                 if (!changed) return 2;
                 ++rounds;
             }
-            std::cout << "Merged=" << a << ',' << b << " extra=" << row
-                      << " status=" << status << " rounds=" << rounds
+            std::cout << "Merged=" << a << ',' << b;
+            if (width <= 1) std::cout << " extra=" << (rows ? int(std::countr_zero(rows)) : -1);
+            else std::cout << " extra_mask=" << rows;
+            std::cout << " status=" << status << " rounds=" << rounds
                       << " cycles=" << solver.cycles.size() << std::endl;
         }
     }

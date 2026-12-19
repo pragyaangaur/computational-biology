@@ -33,7 +33,7 @@ def audit(record):
             trace = Path(directory) / 'refinement.txt'
             write_refinement(trace, record['refinement'])
             generator = ROOT / '.lake/build/bin/root_decision'
-            args = [str(generator), '--refine', str(trace), '--' + mode.split('-')[1], *parameters]
+            args = [str(generator), '--refine', str(trace), '--' + mode.removeprefix('refined-').removesuffix('-root'), *parameters]
         else:
             args = command(record['arguments'])
         subprocess.run([*args, str(formula)], check=True)

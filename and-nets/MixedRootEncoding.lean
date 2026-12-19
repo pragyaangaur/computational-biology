@@ -32,6 +32,10 @@ inductive RootCaseVariant (n : Nat) where
   | refinedStrong (refinement : CycleRefinement n)
   | refinedOrdered (refinement : CycleRefinement n)
   | refinedCompact (refinement : CycleRefinement n)
+  | refinedSink (refinement : CycleRefinement n)
+  | refinedSourceThree (refinement : CycleRefinement n)
+  | refinedSinkUnion (refinement : CycleRefinement n)
+  | refinedParity (refinement : CycleRefinement n)
 
 structure RootCaseConfig (n : Nat) where
   variant : RootCaseVariant n
@@ -68,6 +72,10 @@ def rootCaseAssertions (n roots : Nat) (config : RootCaseConfig n) : List (Expr 
   | .refinedStrong refinement => refinedRootAssertions false n roots config.maxCycle config.fuel config.faces refinement
   | .refinedOrdered refinement => refinedRootAssertions true n roots config.maxCycle config.fuel config.faces refinement
   | .refinedCompact refinement => refinedCompactRootAssertions n roots config.maxCycle config.fuel config.faces refinement
+  | .refinedSink refinement => sinkRootAssertions n roots config.maxCycle config.fuel config.faces ++ refinementAssertions refinement
+  | .refinedSourceThree refinement => sourceThreeRootAssertions n roots config.maxCycle config.fuel config.faces ++ refinementAssertions refinement
+  | .refinedSinkUnion refinement => sinkUnionRootAssertions n roots config.maxCycle config.fuel config.faces ++ refinementAssertions refinement
+  | .refinedParity refinement => parityRootAssertions n roots config.maxCycle config.fuel config.faces ++ refinementAssertions refinement
 
 def rootCaseFormula (n roots : Nat) (config : RootCaseConfig n) : Std.Sat.CNF Nat :=
   numberFormula (compileSharedAssertions (rootCaseAssertions n roots config))
@@ -262,6 +270,12 @@ theorem root_case_assertions_valid (G : Network (Fin n)) (roots : Nat) (config :
     · exact sinkValid expression base
     · exact three_positive_source_assertions_valid G conditions disjoint noCycle noFixed smaller expression three
     · exact no_universal_positive_row_assertions_valid G disjoint noCycle noFixed smaller expression universal
+  have parityValid : ∀ expression ∈ parityRootAssertions n roots config.maxCycle config.fuel config.faces,
+      expression.evaluate (assignmentOfNetwork G) = true := by
+    intro expression belongs
+    rcases List.mem_append.mp belongs with base | extra
+    · exact threeValid expression base
+    · exact compactValid _ (root_parity_assertions_valid G roots disjoint noCycle) expression extra
   intro e member
   unfold rootCaseAssertions at member
   cases h : config.variant with
@@ -302,11 +316,7 @@ theorem root_case_assertions_valid (G : Network (Fin n)) (roots : Nat) (config :
   | sink => exact sinkValid e (by simpa [h] using member)
   | sinkUnion => exact sinkUnionValid e (by simpa [h] using member)
   | sourceThree => exact threeValid e (by simpa [h] using member)
-  | parityClosure =>
-    simp only [h,parityRootAssertions] at member
-    rcases List.mem_append.mp member with base | extra
-    · exact threeValid e base
-    · exact compactValid _ (root_parity_assertions_valid G roots disjoint noCycle) e extra
+  | parityClosure => exact parityValid e (by simpa [h] using member)
   | sourceThreeUnion =>
     simp only [h,sourceThreeUnionRootAssertions,List.mem_append] at member
     rcases member with (base | three) | universal
@@ -349,6 +359,27 @@ theorem root_case_assertions_valid (G : Network (Fin n)) (roots : Nat) (config :
     simp only [h, refinedCompactRootAssertions] at member
     rcases List.mem_append.mp member with compact | extra
     · exact compactValid _ lexValid e (by simpa [compactRootAssertions] using compact)
+    · exact refinement_assertions_valid G refinement disjoint noCycle e extra
+
+  | refinedSink refinement =>
+    simp only [h] at member
+    rcases List.mem_append.mp member with base | extra
+    · exact sinkValid e base
+    · exact refinement_assertions_valid G refinement disjoint noCycle e extra
+  | refinedSourceThree refinement =>
+    simp only [h] at member
+    rcases List.mem_append.mp member with base | extra
+    · exact threeValid e base
+    · exact refinement_assertions_valid G refinement disjoint noCycle e extra
+  | refinedSinkUnion refinement =>
+    simp only [h] at member
+    rcases List.mem_append.mp member with base | extra
+    · exact sinkUnionValid e base
+    · exact refinement_assertions_valid G refinement disjoint noCycle e extra
+  | refinedParity refinement =>
+    simp only [h] at member
+    rcases List.mem_append.mp member with base | extra
+    · exact parityValid e base
     · exact refinement_assertions_valid G refinement disjoint noCycle e extra
 
 /-- Different root counts may be refuted by independently chosen native

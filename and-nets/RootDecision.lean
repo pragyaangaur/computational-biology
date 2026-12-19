@@ -1130,13 +1130,7 @@ def rootMain (args : List String) : IO UInt32 := do
     let some k := maxCycle.toNat? | throw (IO.userError "Expected maximum cycle length")
     let some depth := fuel.toNat? | throw (IO.userError "Expected positive reachability depth")
     let some faceDepth := faces.toNat? | throw (IO.userError "Expected face depth")
-    let assertions ← if let some file := refinementPath then
-      if compact then
-        pure (refinedCompactRootAssertions n roots k depth faceDepth (← readCycleRefinement n file))
-      else if strong || ordered then
-        pure (refinedRootAssertions ordered n roots k depth faceDepth (← readCycleRefinement n file))
-      else throw (IO.userError "Refinement requires --strong, --ordered or --compact")
-    else pure (if parity then parityRootAssertions n roots k depth faceDepth
+    let assertions := if parity then parityRootAssertions n roots k depth faceDepth
       else if sourceThreeUnion then sourceThreeUnionRootAssertions n roots k depth faceDepth
       else if sourceThree then sourceThreeRootAssertions n roots k depth faceDepth
       else if sinkUnion then sinkUnionRootAssertions n roots k depth faceDepth
@@ -1154,7 +1148,12 @@ def rootMain (args : List String) : IO UInt32 := do
       else if pair then pairRootAssertions n roots k depth faceDepth
       else if degree then degreeRootAssertions n roots k depth faceDepth
       else if ordered then orderedRootAssertions n roots k depth faceDepth
-      else if strong then strongRootAssertions n roots k depth faceDepth else rootAssertions n roots k depth faceDepth)
+      else if strong then strongRootAssertions n roots k depth faceDepth else rootAssertions n roots k depth faceDepth
+    let assertions ← if let some file := refinementPath then
+      if strong || ordered || compact || sink || sourceThree || sinkUnion || parity then
+        pure (assertions ++ refinementAssertions (← readCycleRefinement n file))
+      else throw (IO.userError "Refinement is unavailable for this formula variant")
+    else pure assertions
     let assertions := match split with
       | some mask => assertions ++ rootSplitAssertions n roots mask
       | none => assertions

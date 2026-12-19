@@ -7,6 +7,11 @@ on:
         type: string
         required: true
         default: '[[11,4,5,0,2],[11,5,5,0,2]]'
+      variant:
+        description: Lean-generated root encoding to refine
+        type: choice
+        options: [compact, sink, source-three, sink-union, parity-closure]
+        default: compact
       search_seconds:
         type: number
         default: 3600
@@ -64,17 +69,30 @@ jobs:
           cd "$GITHUB_WORKSPACE"
           c++ -std=c++20 -O3 -I"$RUNNER_TEMP/cadical/src" and-nets/incremental.cpp "$RUNNER_TEMP/cadical/build/libcadical.a" -o "$RUNNER_TEMP/incremental"
       - name: Refine exact cycle and state constraints
+        id: refined
         working-directory: and-nets
         env:
           CASE_ARGS: ${{ matrix.args }}
+          VARIANT: ${{ inputs.variant }}
           SEARCH_SECONDS: ${{ inputs.search_seconds }}
           PROOF_SECONDS: ${{ inputs.proof_seconds }}
         run: |
           mkdir -p "$RUNNER_TEMP/result"
           read -r -a args <<< "$CASE_ARGS"
           generator=.lake/build/bin/root_decision
-          "$generator" --compact "${args[@]}" "$RUNNER_TEMP/problem.cnf"
-          "$generator" --map --compact "${args[@]}" "$RUNNER_TEMP/input.map"
+          initial="experiments/native-refinements/${args[0]}-${args[1]}.json"
+          refine_flags=()
+          if [ -f "$initial" ]; then
+            python3 - "$initial" "$RUNNER_TEMP/initial.refine" <<'PYCODE'
+          import json,sys
+          from pathlib import Path
+          from native_refinement import write_refinement
+          write_refinement(Path(sys.argv[2]), json.loads(Path(sys.argv[1]).read_text()))
+          PYCODE
+            refine_flags=(--refine "$RUNNER_TEMP/initial.refine")
+          fi
+          "$generator" "${refine_flags[@]}" "--$VARIANT" "${args[@]}" "$RUNNER_TEMP/problem.cnf"
+          "$generator" --map "${refine_flags[@]}" "--$VARIANT" "${args[@]}" "$RUNNER_TEMP/input.map"
           set +e
           "$RUNNER_TEMP/incremental" "${args[0]}" "$RUNNER_TEMP/problem.cnf" "$SEARCH_SECONDS" 197 "$RUNNER_TEMP/result/witness.json" state-batch "$RUNNER_TEMP/input.map" | tee "$RUNNER_TEMP/result/search.log"
           status=${PIPESTATUS[0]}
@@ -84,17 +102,38 @@ jobs:
           if [ "$status" = 0 ]; then
             python3 verify.py "$RUNNER_TEMP/result/witness.json" | tee "$RUNNER_TEMP/result/verification.json"
           elif [ "$status" = 20 ] || [ "$status" = 1 ]; then
-            python3 native_refinement.py "${args[@]}" "$RUNNER_TEMP/result/witness.json.refinement.json" "$RUNNER_TEMP/result" --mode compact --seconds "$PROOF_SECONDS"
+            trace="$RUNNER_TEMP/result/witness.json.refinement.json"
+            if [ -f "$initial" ]; then
+              python3 - "$initial" "$trace" <<'PYCODE'
+          import json,sys
+          from pathlib import Path
+          initial, result = map(Path,sys.argv[1:])
+          old, new = json.loads(initial.read_text()), json.loads(result.read_text())
+          combined = {'cycles': sorted({tuple(c) for r in (old,new) for c in r.get('cycles',[])}),
+                      'states': sorted({x for r in (old,new) for x in r.get('states',[])})}
+          result.write_text(json.dumps(combined,indent=2)+'\n')
+          PYCODE
+            fi
+            python3 native_refinement.py "${args[@]}" "$trace" "$RUNNER_TEMP/result" --mode "$VARIANT" --seconds "$PROOF_SECONDS"
+            if [ -f "$RUNNER_TEMP/result/result.json" ]; then echo "verified=true" >> "$GITHUB_OUTPUT"; fi
           else
             exit "$status"
           fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: native-refinement-${{ matrix.label }}
+          name: native-refinement-${{ inputs.variant }}-${{ matrix.label }}
           path: |
             ${{ runner.temp }}/result/*.json
             ${{ runner.temp }}/result/*.log
             ${{ runner.temp }}/result/status.txt
             ${{ runner.temp }}/result/*.best
           if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: steps.refined.outputs.verified == 'true'
+        continue-on-error: true
+        with:
+          name: checked-lrat-refined-${{ inputs.variant }}-root-${{ matrix.label }}
+          path: ${{ runner.temp }}/result/proof.lrat
+          retention-days: 7
+          compression-level: 1

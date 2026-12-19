@@ -260,6 +260,14 @@ def replayRootCase (n roots : Nat) (parts : List String) : IO (Option (RootCaseC
           pure (some (.refinedOrdered (← readCycleRefinement n refinementPath)))
         else if mode == "refined-compact-root" then
           pure (some (.refinedCompact (← readCycleRefinement n refinementPath)))
+        else if mode == "refined-sink-root" then
+          pure (some (.refinedSink (← readCycleRefinement n refinementPath)))
+        else if mode == "refined-source-three-root" then
+          pure (some (.refinedSourceThree (← readCycleRefinement n refinementPath)))
+        else if mode == "refined-sink-union-root" then
+          pure (some (.refinedSinkUnion (← readCycleRefinement n refinementPath)))
+        else if mode == "refined-parity-closure-root" then
+          pure (some (.refinedParity (← readCycleRefinement n refinementPath)))
         else pure none
       pure (mode,maxCycle,fuel,faces,path,variant)
     | _ => pure ("","","","","",none)

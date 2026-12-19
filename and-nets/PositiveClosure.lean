@@ -244,6 +244,152 @@ theorem faceState_flip (S values : V → Prop) (x : {v : V // ¬ S v} → Prop)
         fun h => eq (congrArg Subtype.val h)
       simp [faceState, flip, fixed, eq, ne]
 
+/-- A row is blocked when at least one of its fixed input literals is false. -/
+def faceBlocked (G : Network V) (S values : V → Prop) (i : V) : Prop :=
+  ¬ ((∀ j, S j → G.positive j i → values j) ∧
+     (∀ j, S j → G.negative j i → ¬ values j))
+
+/-- Represent the restricted network using only free coordinates. A blocked
+    row is constant false, represented by two contradictory self literals. -/
+def restrictNetwork (G : Network V) (S values : V → Prop) : Network {j : V // ¬ S j} where
+  positive j i := G.positive j.val i.val ∨ (j = i ∧ faceBlocked G S values i.val)
+  negative j i := G.negative j.val i.val ∨ (j = i ∧ faceBlocked G S values i.val)
+
+/-- The restricted network computes the original outputs on the fixed face. -/
+theorem restrictNetwork_output (G : Network V) (S values : V → Prop)
+    (x : {j : V // ¬ S j} → Prop) (i : {j : V // ¬ S j}) :
+    output (restrictNetwork G S values) x i ↔ output G (faceState S values x) i.val := by
+  classical
+  rw [face_output_iff]
+  constructor
+  · intro out
+    have unblocked : ¬ faceBlocked G S values i.val := by
+      intro blocked
+      exact (out.2 i (Or.inr ⟨rfl, blocked⟩)) (out.1 i (Or.inr ⟨rfl, blocked⟩))
+    exact ⟨Classical.not_not.mp unblocked, ⟨fun j p => out.1 j (Or.inl p), fun j n => out.2 j (Or.inl n)⟩⟩
+  · rintro ⟨fixed, free⟩
+    constructor
+    · intro j edge
+      rcases edge with p | ⟨_, blocked⟩
+      · exact free.1 j p
+      · exact False.elim (blocked fixed)
+    · intro j edge
+      rcases edge with n | ⟨_, blocked⟩
+      · exact free.2 j n
+      · exact False.elim (blocked fixed)
+
+/-- Positive and negative discrete derivatives defined from the actual
+    Boolean outputs. These definitions also cover constant rows. -/
+def DerivativePositive (G : Network V) (x : V → Prop) (j i : V) : Prop :=
+  (output G x i ↔ x j) ∧ (output G (flip x j) i ↔ ¬ x j)
+
+def DerivativeNegative (G : Network V) (x : V → Prop) (j i : V) : Prop :=
+  (output G x i ↔ ¬ x j) ∧ (output G (flip x j) i ↔ x j)
+
+/-- Nonzero actual derivatives have exactly one signed input and its other
+    required literals are satisfied, even in a network that permits constant
+    false rows represented by contradictory literals. -/
+theorem derivative_positive_local (G : Network V) (x : V → Prop) (j i : V)
+    (derivative : DerivativePositive G x j i) :
+    positiveLocal G x j i ∧ ¬ G.negative j i := by
+  classical
+  obtain ⟨same, opposite⟩ := derivative
+  have changed : ¬ (output G x i ↔ output G (flip x j) i) := by
+    intro eq
+    have impossible := same.symm.trans (eq.trans opposite)
+    exact (fun h : x j => (impossible.mp h) h) (impossible.mpr (fun h => (impossible.mp h) h))
+  have noNegative : ¬ G.negative j i := by
+    intro arc
+    by_cases state : x j
+    · exact ((same.mpr state).2 j arc) state
+    · have out := opposite.mpr state
+      have h := out.2 j arc
+      simp [flip, state] at h
+  exact ⟨(changed_output_local G x j i changed).resolve_right (fun h => noNegative h.1), noNegative⟩
+
+theorem derivative_negative_local (G : Network V) (x : V → Prop) (j i : V)
+    (derivative : DerivativeNegative G x j i) :
+    negativeLocal G x j i ∧ ¬ G.positive j i := by
+  classical
+  obtain ⟨opposite, same⟩ := derivative
+  have changed : ¬ (output G x i ↔ output G (flip x j) i) := by
+    intro eq
+    have impossible := same.symm.trans (eq.symm.trans opposite)
+    exact (fun h : x j => (impossible.mp h) h) (impossible.mpr (fun h => (impossible.mp h) h))
+  have noPositive : ¬ G.positive j i := by
+    intro arc
+    by_cases state : x j
+    · have out := same.mpr state
+      have h := out.1 j arc
+      simp [flip, state] at h
+    · exact state ((opposite.mpr state).1 j arc)
+  exact ⟨(changed_output_local G x j i changed).resolve_left (fun h => noPositive h.1), noPositive⟩
+
+/-- Conversely, a local conjunction literal with no opposing input has its
+    specified discrete derivative. -/
+theorem local_positive_derivative (G : Network V) (x : V → Prop) (j i : V)
+    (active : positiveLocal G x j i) (noNegative : ¬ G.negative j i) : DerivativePositive G x j i := by
+  classical
+  have outputIff (state : V → Prop) (localEdge : positiveLocal G state j i) : output G state i ↔ state j := by
+    constructor
+    · intro out
+      exact out.1 j localEdge.1
+    · intro stateJ
+      constructor
+      · intro k edge
+        by_cases eq : k = j
+        · subst k; exact stateJ
+        · exact localEdge.2.1 k eq edge
+      · intro k edge
+        by_cases eq : k = j
+        · subst k; exact False.elim (noNegative edge)
+        · exact localEdge.2.2 k eq edge
+  have atFlip : positiveLocal G (flip x j) j i :=
+    ⟨active.1, fun k ne edge => by simpa [flip, ne] using active.2.1 k ne edge,
+      fun k ne edge => by simpa [flip, ne] using active.2.2 k ne edge⟩
+  exact ⟨outputIff x active, by simpa [flip] using outputIff (flip x j) atFlip⟩
+
+theorem local_negative_derivative (G : Network V) (x : V → Prop) (j i : V)
+    (active : negativeLocal G x j i) (noPositive : ¬ G.positive j i) : DerivativeNegative G x j i := by
+  classical
+  have outputIff (state : V → Prop) (localEdge : negativeLocal G state j i) : output G state i ↔ ¬ state j := by
+    constructor
+    · intro out
+      exact out.2 j localEdge.1
+    · intro stateJ
+      constructor
+      · intro k edge
+        by_cases eq : k = j
+        · subst k; exact False.elim (noPositive edge)
+        · exact localEdge.2.1 k eq edge
+      · intro k edge
+        by_cases eq : k = j
+        · subst k; exact stateJ
+        · exact localEdge.2.2 k eq edge
+  have atFlip : negativeLocal G (flip x j) j i :=
+    ⟨active.1, fun k ne edge => by simpa [flip, ne] using active.2.1 k ne edge,
+      fun k ne edge => by simpa [flip, ne] using active.2.2 k ne edge⟩
+  exact ⟨outputIff x active, by simpa [flip] using outputIff (flip x j) atFlip⟩
+
+/-- Discrete derivatives on a restricted face lift with exactly their signs. -/
+theorem restrict_positive_derivative (G : Network V) (S values : V → Prop)
+    (x : {j : V // ¬ S j} → Prop) (j i : {j : V // ¬ S j}) :
+    DerivativePositive (restrictNetwork G S values) x j i ↔
+      DerivativePositive G (faceState S values x) j.val i.val := by
+  classical
+  simp only [DerivativePositive, restrictNetwork_output, faceState_flip]
+  have eq : faceState S values x j.val = x j := by simp [faceState, j.property]
+  rw [eq]
+
+theorem restrict_negative_derivative (G : Network V) (S values : V → Prop)
+    (x : {j : V // ¬ S j} → Prop) (j i : {j : V // ¬ S j}) :
+    DerivativeNegative (restrictNetwork G S values) x j i ↔
+      DerivativeNegative G (faceState S values x) j.val i.val := by
+  classical
+  simp only [DerivativeNegative, restrictNetwork_output, faceState_flip]
+  have eq : faceState S values x j.val = x j := by simp [faceState, j.property]
+  rw [eq]
+
 /-- Conjunction of inputs to a row from vertices other than a single deleted vertex. -/
 def partialOutput (G : Network V) (v : V) (x : {j : V // j ≠ v} → Prop) (i : V) : Prop :=
   (∀ j : {j : V // j ≠ v}, G.positive j.val i → x j) ∧
@@ -654,6 +800,16 @@ inductive SignedWalk (positive negative : V → V → Prop) : V → V → Bool �
   | neg {u v w : V} {parity : Bool} : negative u v →
       SignedWalk positive negative v w parity → SignedWalk positive negative u w (!parity)
 
+/-- Reinterpret a signed walk using edge-wise inclusion, preserving parity. -/
+theorem SignedWalk.map_edges {positive negative positive' negative' : V → V → Prop}
+    {u v : V} {parity : Bool} (walk : SignedWalk positive negative u v parity)
+    (positiveMap : ∀ a b, positive a b → positive' a b)
+    (negativeMap : ∀ a b, negative a b → negative' a b) : SignedWalk positive' negative' u v parity := by
+  induction walk with
+  | nil u => exact SignedWalk.nil u
+  | pos edge tail ih => exact SignedWalk.pos (positiveMap _ _ edge) ih
+  | neg edge tail ih => exact SignedWalk.neg (negativeMap _ _ edge) ih
+
 /-- A signed walk with its successive source vertices retained. -/
 inductive MarkedWalk (positive negative : V → V → Prop) : V → V → List V → Bool → Prop where
   | nil (u : V) : MarkedWalk positive negative u u [] false
@@ -673,6 +829,14 @@ theorem SignedWalk.marked {positive negative : V → V → Prop} {u v : V} {pari
   | neg edge tail ih =>
     obtain ⟨vertices, marked⟩ := ih
     exact ⟨_, MarkedWalk.neg edge marked⟩
+
+theorem MarkedWalk.unmarked {positive negative : V → V → Prop} {u v : V}
+    {vertices : List V} {parity : Bool} (walk : MarkedWalk positive negative u v vertices parity) :
+    SignedWalk positive negative u v parity := by
+  induction walk with
+  | nil u => exact SignedWalk.nil u
+  | pos edge tail ih => exact SignedWalk.pos edge ih
+  | neg edge tail ih => exact SignedWalk.neg edge ih
 
 /-- Split a walk at an occurrence of a source vertex. -/
 theorem MarkedWalk.split_at_source {positive negative : V → V → Prop} {u v : V}
@@ -786,6 +950,47 @@ theorem no_negative_closed_walk (G : Network V) (noCycle : NoNegativeCycle G)
   obtain ⟨u, vertices, distinct, cycle⟩ := negative_walk_has_simple_cycle walk
   exact noCycle x u vertices distinct cycle
 
+/-- Absence of simple negative cycles in the actual discrete derivative graph. -/
+def NoDerivativeNegativeCycle (G : Network V) : Prop :=
+  ∀ (x : V → Prop) (start : V) (vertices : List V), vertices.Nodup →
+    ¬ MarkedWalk (DerivativePositive G x) (DerivativeNegative G x) start start vertices true
+
+/-- Every signed derivative walk in a restricted face lifts to the original
+    network at the same state and with the same sign. -/
+theorem restrict_derivative_walk (G : Network V) (S values : V → Prop)
+    (x : {j : V // ¬ S j} → Prop) (j i : {j : V // ¬ S j}) (parity : Bool)
+    (walk : SignedWalk (DerivativePositive (restrictNetwork G S values) x)
+      (DerivativeNegative (restrictNetwork G S values) x) j i parity) :
+    SignedWalk (DerivativePositive G (faceState S values x))
+      (DerivativeNegative G (faceState S values x)) j.val i.val parity := by
+  induction walk with
+  | nil u => exact SignedWalk.nil u.val
+  | pos edge tail ih => exact SignedWalk.pos ((restrict_positive_derivative G S values x _ _).mp edge) ih
+  | neg edge tail ih => exact SignedWalk.neg ((restrict_negative_derivative G S values x _ _).mp edge) ih
+
+/-- Restricting coordinates cannot create a negative local cycle. -/
+theorem restrict_no_negative_cycle (G : Network V) (S values : V → Prop)
+    (noCycle : NoDerivativeNegativeCycle G) : NoDerivativeNegativeCycle (restrictNetwork G S values) := by
+  intro x start vertices distinct cycle
+  have lifted := restrict_derivative_walk G S values x start start true cycle.unmarked
+  obtain ⟨u, sources, unique, negative⟩ := negative_walk_has_simple_cycle lifted
+  exact noCycle (faceState S values x) u sources unique negative
+
+/-- A fixed point in the restricted network yields a state on the original
+    face that satisfies every free fixed-point equation. -/
+theorem restrict_fixed_face (G : Network V) (S values : V → Prop)
+    (x : {j : V // ¬ S j} → Prop) (h : fixed (restrictNetwork G S values) x) :
+    (∀ i, S i → (faceState S values x i ↔ values i)) ∧
+    (∀ i, ¬ S i → (output G (faceState S values x) i ↔ faceState S values x i)) := by
+  classical
+  constructor
+  · intro i fixed
+    simp [faceState, fixed]
+  · intro i free
+    have eq := h ⟨i, free⟩
+    rw [restrictNetwork_output G S values x ⟨i, free⟩] at eq
+    simpa [faceState, free] using eq
+
 /-- The local lift preserves the sign and endpoints of every signed walk through
     nonconflicting reduced input literals. Contradictory rows have no actual
     local derivative, so they cannot contribute an opposing literal pair. -/
@@ -832,6 +1037,47 @@ theorem unary_substitution_signed_walk (G : Network V) (v : V) (u : {j : V // j 
     rcases unary_substitution_negative_local G v u negative x a b noPositive positiveInput negativeInput edge.1 edge.2 with direct | ⟨first, second⟩
     · exact SignedWalk.neg direct ih
     · exact SignedWalk.pos first (SignedWalk.neg second ih)
+
+/-- In a network with disjoint input signs, the actual derivative condition
+    excludes every negative closed walk of local conjunction edges. -/
+theorem no_local_negative_walk_of_derivative (G : Network V) (noCycle : NoDerivativeNegativeCycle G)
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b) (x : V → Prop) (start : V) :
+    ¬ SignedWalk (positiveLocal G x) (negativeLocal G x) start start true := by
+  intro walk
+  have mapped := walk.map_edges
+    (fun a b edge => local_positive_derivative G x a b edge (disjoint a b edge.1))
+    (fun a b edge => local_negative_derivative G x a b edge (fun p => disjoint a b p edge.1))
+  obtain ⟨u, vertices, distinct, cycle⟩ := negative_walk_has_simple_cycle mapped
+  exact noCycle x u vertices distinct cycle
+
+/-- After positive substitution, every actual local negative cycle would
+    lift to a negative closed walk in the original network. -/
+theorem substitutePositive_no_negative_cycle (G : Network V) (v : V)
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G)
+    (noNegative : ∀ a, ¬ G.negative v a) (noLoop : ¬ G.positive v v) :
+    NoDerivativeNegativeCycle (substitutePositive G v) := by
+  intro x start vertices distinct cycle
+  have mapped := cycle.unmarked.map_edges
+    (fun a b edge => derivative_positive_local (substitutePositive G v) x a b edge)
+    (fun a b edge => derivative_negative_local (substitutePositive G v) x a b edge)
+  have lifted := substitution_signed_walk G v x start start true noNegative noLoop mapped
+  exact no_local_negative_walk_of_derivative G noCycle disjoint (positiveLocalLift v x) start.val lifted
+
+/-- The same exclusion applies to the negative-outgoing unary substitution. -/
+theorem substituteNegativeUnary_no_negative_cycle (G : Network V) (v : V)
+    (u : {j : V // j ≠ v}) (negative : Bool)
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G) (noPositive : ∀ a, ¬ G.positive v a)
+    (positiveInput : ∀ a, G.positive a v ↔ a = u.val ∧ negative = false)
+    (negativeInput : ∀ a, G.negative a v ↔ a = u.val ∧ negative = true) :
+    NoDerivativeNegativeCycle (substituteNegativeUnary G v u negative) := by
+  intro x start vertices distinct cycle
+  have mapped := cycle.unmarked.map_edges
+    (fun a b edge => derivative_positive_local (substituteNegativeUnary G v u negative) x a b edge)
+    (fun a b edge => derivative_negative_local (substituteNegativeUnary G v u negative) x a b edge)
+  have lifted := unary_substitution_signed_walk G v u negative x start start true noPositive positiveInput negativeInput mapped
+  exact no_local_negative_walk_of_derivative G noCycle disjoint (negativeLocalLift v x) start.val lifted
 
 inductive Reach (edge : V → V → Prop) : V → V → Prop where
   | refl (v : V) : Reach edge v v
@@ -938,6 +1184,51 @@ theorem fixed_of_zero_face (G : Network V) (S : V → Prop) (x : V → Prop)
 def ZeroFacesFixed (G : Network V) : Prop :=
   ∀ S : V → Prop, (∃ i, S i) → ∃ x : V → Prop,
     (∀ i, S i → ¬ x i) ∧ (∀ i, ¬ S i → (output G x i ↔ x i))
+
+/-- Fixed points of all lower-dimensional and-nets without negative local
+    cycles imply fixed points on every proper zero face of the original network.
+    The hypothesis is expressed on the subtype of remaining vertices. -/
+theorem zero_faces_of_smaller_fixed (G : Network V) (noCycle : NoDerivativeNegativeCycle G)
+    (smaller : ∀ S : V → Prop, (∃ i, S i) → ∀ H : Network {j : V // ¬ S j},
+      NoDerivativeNegativeCycle H → ∃ x, fixed H x) : ZeroFacesFixed G := by
+  intro S nonempty
+  let values : V → Prop := fun _ => False
+  have noRestricted := restrict_no_negative_cycle G S values noCycle
+  obtain ⟨x, fixedRestricted⟩ := smaller S nonempty (restrictNetwork G S values) noRestricted
+  obtain ⟨fixedFace, freeFace⟩ := restrict_fixed_face G S values x fixedRestricted
+  exact ⟨faceState S values x, fun i fixed h => (fixedFace i fixed).mp h, freeFace⟩
+
+/-- In a minimal counterexample with disjoint input signs, deleting a vertex
+    with only positive outgoing edges would contradict fixed-point freeness. -/
+theorem minimal_has_negative_outgoing (G : Network V) (v : V)
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G) (noFixed : ∀ x, ¬ fixed G x)
+    (noLoop : ¬ G.positive v v)
+    (smaller : ∀ S : V → Prop, (∃ i, S i) → ∀ H : Network {j : V // ¬ S j},
+      NoDerivativeNegativeCycle H → ∃ x, fixed H x) : ∃ i, G.negative v i := by
+  classical
+  by_cases someNegative : ∃ i, G.negative v i
+  · exact someNegative
+  · have noNegative : ∀ i, ¬ G.negative v i := fun i edge => someNegative ⟨i, edge⟩
+    have noCycle' := substitutePositive_no_negative_cycle G v disjoint noCycle noNegative noLoop
+    obtain ⟨x, fixed'⟩ := smaller (fun i => i = v) ⟨v, rfl⟩ (substitutePositive G v) noCycle'
+    exact False.elim (noFixed _ ((substitution_fixed_iff G v x noNegative noLoop).mp fixed'))
+
+/-- A unary vertex of a minimal network must have a positive outgoing edge. -/
+theorem minimal_unary_positive_outgoing (G : Network V) (v : V) (u : {j : V // j ≠ v})
+    (negative : Bool) (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G) (noFixed : ∀ x, ¬ fixed G x)
+    (positiveInput : ∀ a, G.positive a v ↔ a = u.val ∧ negative = false)
+    (negativeInput : ∀ a, G.negative a v ↔ a = u.val ∧ negative = true)
+    (smaller : ∀ S : V → Prop, (∃ i, S i) → ∀ H : Network {j : V // ¬ S j},
+      NoDerivativeNegativeCycle H → ∃ x, fixed H x) : ∃ i, G.positive v i := by
+  classical
+  by_cases somePositive : ∃ i, G.positive v i
+  · exact somePositive
+  · have noPositive : ∀ i, ¬ G.positive v i := fun i edge => somePositive ⟨i, edge⟩
+    have noCycle' := substituteNegativeUnary_no_negative_cycle G v u negative disjoint noCycle noPositive positiveInput negativeInput
+    obtain ⟨x, fixed'⟩ := smaller (fun i => i = v) ⟨v, rfl⟩ (substituteNegativeUnary G v u negative) noCycle'
+    exact False.elim (noFixed _ ((unary_substitution_fixed_iff G v u negative x noPositive positiveInput negativeInput).mp fixed'))
 
 /-- The positive dependency relation of a fixed-point-free network with fixed
     points on every proper zero face is acyclic. -/
@@ -1090,6 +1381,16 @@ theorem positive_closure_of_no_negative_cycle (G : Network V) (v j i : V)
 #print axioms substitution_positive_local
 #print axioms substitution_negative_local
 #print axioms substitution_fixed_iff
+#print axioms minimal_has_negative_outgoing
+#print axioms minimal_unary_positive_outgoing
+#print axioms zero_faces_of_smaller_fixed
+#print axioms restrict_no_negative_cycle
+#print axioms derivative_positive_local
+#print axioms derivative_negative_local
+#print axioms local_positive_derivative
+#print axioms local_negative_derivative
+#print axioms restrict_positive_derivative
+#print axioms restrict_negative_derivative
 #print axioms face_output_iff
 #print axioms faceState_flip
 #print axioms local_iff_changed_output

@@ -1,4 +1,4 @@
-"""Report completed anchor cases, including dimension-ten triangle splits."""
+"""Report completed anchor cases, including certified triangle splits."""
 import json
 from pathlib import Path
 
@@ -13,16 +13,9 @@ def checked(path, dimension):
             record.get('lean_checker', '').startswith('LRAT certificate verified (')]
 
 
-def covered_cases():
-    whole = checked(ROOT / 'certificates-10-partial.json', 10)
-    split = checked(ROOT / 'certificates-10-triangle-subcases.json', 10)
-    complete = set()
-    for record in whole:
-        k, d = record['length'], record['distance']
-        assert record.get('anchor_external_degree') is None
-        assert record.get('anchor_external_inputs') is None
-        assert record.get('anchor_sign') is None or (k == 3 and record['anchor_sign'] == 7)
-        complete.add((k, d))
+def covered_cases(dimension=10):
+    split = checked(ROOT / f'certificates-{dimension}-triangle-subcases.json', dimension)
+    complete = whole_case_coverage(dimension)
     for d in (1, 2):
         cases = [record for record in split if (record['length'], record['distance']) == (3, d)]
         assert all(record.get('anchor_sign') == 7 and record.get('positive_closure') for record in cases)
@@ -69,4 +62,4 @@ def report(dimension, complete):
 
 if __name__ == '__main__':
     print(json.dumps(report(10, covered_cases())))
-    print(json.dumps(report(11, whole_case_coverage(11))))
+    print(json.dumps(report(11, covered_cases(11))))

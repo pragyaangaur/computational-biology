@@ -16,9 +16,9 @@ def manifest_name(record):
     assert 2 <= record['length'] < dimension
     assert 1 <= record['distance'] < record['length']
     if record.get('anchor_external_degree') is not None:
-        assert dimension == 10 and record['length'] == 3
+        assert record['length'] == 3
         assert record['anchor_sign'] == 7 and record['positive_closure']
-        return 'certificates-10-triangle-subcases.json'
+        return f'certificates-{dimension}-triangle-subcases.json'
     assert record.get('anchor_sign') is None or (record['length'] == 3 and record['anchor_sign'] == 7 and record.get('positive_closure'))
     assert record.get('anchor_external_inputs') is None
     return f'certificates-{dimension}-partial.json'

@@ -74,11 +74,62 @@ std::string network_key(const Network& g) {
     return key;
 }
 
+// Duplicating a source preserves its equality with the original at fixed
+// points. If it has opposite-signed dependencies into a cycle, duplication
+// can destroy the simultaneous literal requirements for that cycle.
+bool expand_one_source(const Network& g, const Scorer& scorer, const std::string& output) {
+    if (g.n != 10 || scorer.cycles != 1) return false;
+    const auto& cycle = scorer.paths[0];
+    for (unsigned k = 0; k < cycle.size(); ++k) {
+        const int source = cycle[k], successor = cycle[(k+1) % cycle.size()];
+        const Mask bit = 1u << source;
+        const bool negative = bool(g.m[successor] & bit);
+        bool oppositeChord = false;
+        for (int target : cycle) {
+            if (target == source || target == successor) continue;
+            if (negative ? (g.p[target] & bit) : (g.m[target] & bit)) oppositeChord = true;
+        }
+        if (!oppositeChord) continue;
+        Network candidate = g;
+        const int copy = candidate.n++;
+        candidate.p[copy] = bit;
+        for (int i = 0; i < g.n; ++i) {
+            if (g.p[i] & bit) candidate.p[i] |= 1u << copy;
+            if (g.m[i] & bit) candidate.m[i] |= 1u << copy;
+        }
+        Scorer check(candidate);
+        if (check.fixed_states().empty() && check.bad_cycles() == 0) {
+            write(candidate, output);
+            return true;
+        }
+    }
+    return false;
+}
+
+int unrepairable_cycles(const Network& g, const Scorer& scorer) {
+    int count = 0;
+    for (const auto& cycle : scorer.paths) {
+        bool opposite = false;
+        for (unsigned k = 0; k < cycle.size(); ++k) {
+            const int source = cycle[k], successor = cycle[(k+1) % cycle.size()];
+            const Mask bit = 1u << source;
+            const bool negative = bool(g.m[successor] & bit);
+            for (int target : cycle) {
+                if (target == source || target == successor) continue;
+                if (negative ? (g.p[target] & bit) : (g.m[target] & bit)) opposite = true;
+            }
+        }
+        if (!opposite) ++count;
+    }
+    return count;
+}
+
 int main(int argc, char** argv) {
     if (argc != 5 && argc != 6) return 2;
     const std::string mode = argc == 6 ? argv[5] : "fixed-free";
     const bool dual = mode == "dual";
-    const bool sparse = mode == "sparse";
+    const bool expansion = mode == "expansion";
+    const bool sparse = mode == "sparse" || expansion;
     if (!dual && !sparse && mode != "fixed-free") return 2;
     Network g{};
     std::ifstream in(argv[1]);
@@ -98,7 +149,7 @@ int main(int argc, char** argv) {
         int edges = 0;
         if (sparse) for (int i = 0; i < candidate.n; ++i)
             edges += std::popcount(candidate.p[i] | candidate.m[i]);
-        return dual ? 100 * cycles + fixed : sparse ? 200 * cycles + edges : cycles;
+        return dual ? 100 * cycles + fixed : sparse ? 200 * cycles + edges + (expansion ? 80 * unrepairable_cycles(candidate, score) : 0) : cycles;
     };
     int globalBest = measure(g);
     Network best = g;
@@ -130,6 +181,10 @@ int main(int argc, char** argv) {
             ++examined;
             Scorer scorer(candidate);
             const int bad = scorer.bad_cycles();
+            if (expansion && bad == 1 && expand_one_source(candidate, scorer, output)) {
+                std::cout << "Expanded to a witness after " << examined << " rows" << std::endl;
+                return 0;
+            }
             if (bad == 0 && fixedPoints == 0) {
                 write(candidate, output);
                 std::cout << "Witness found after " << examined << " rows" << std::endl;
@@ -138,7 +193,7 @@ int main(int argc, char** argv) {
             int edgeCount = 0;
             if (sparse) for (int i = 0; i < candidate.n; ++i)
                 edgeCount += std::popcount(candidate.p[i] | candidate.m[i]);
-            const int objective = dual ? 100 * bad + fixedPoints : sparse ? 200 * bad + edgeCount : bad;
+            const int objective = dual ? 100 * bad + fixedPoints : sparse ? 200 * bad + edgeCount + (expansion ? 80 * unrepairable_cycles(candidate, scorer) : 0) : bad;
             if (objective > selectedBad || visited.contains(network_key(candidate))) continue;
             if (objective < selectedBad) {
                 selectedBad = objective;

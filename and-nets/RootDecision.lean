@@ -376,7 +376,8 @@ theorem singleton_root_face_true (G : Network (Fin n)) (roots : Nat) (v : Fin n)
     cases eq
     exact absent belongs
   apply (face_atom_iff G data v).mpr
-  by_contra absentV
+  apply Classical.byContradiction
+  intro absentV
   have allZero : ∀ i, ¬ state i := by
     intro i
     obtain ⟨u,uRoot,reach⟩ := ordered_root_reaches G roots order root i

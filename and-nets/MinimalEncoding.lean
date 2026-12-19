@@ -368,11 +368,15 @@ def minimalFormula (n : Nat) (states : List (Fin n → Bool)) (cycles : List (Fi
     (fuel : Nat) : Std.Sat.CNF (Expr (InputAtom (Fin n))) :=
   compileAssertions (minimalAssertions (List.finRange n) states cycles fuel)
 
-theorem minimal_formula_sound (n : Nat) (states : List (Fin n → Bool))
+theorem minimal_formula_sound_with_extra (n : Nat) (states : List (Fin n → Bool))
     (cycles : List (Fin n × List (Fin n))) (fuel : Nat)
     (validCycles : ∀ c ∈ cycles, c.2.Nodup ∧ c.2.headD c.1 = c.1)
     (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x)
-    (unsat : (minimalFormula n states cycles fuel).Unsat) (G : Network (Fin n))
+    (extra : List (Expr (InputAtom (Fin n))))
+    (validExtra : ∀ H : Network (Fin n), NoDerivativeNegativeCycle H →
+      ∀ e ∈ extra, e.evaluate (assignmentOfNetwork H) = true)
+    (unsat : (compileAssertions (minimalAssertions (List.finRange n) states cycles fuel ++ extra)).Unsat)
+    (G : Network (Fin n))
     (noCycle : NoDerivativeNegativeCycle G) : ∃ x, fixed G x := by
   classical
   apply finite_fixed_of_disjoint n smaller _ G noCycle
@@ -384,7 +388,24 @@ theorem minimal_formula_sound (n : Nat) (states : List (Fin n → Bool))
     obtain ⟨H, hDisjoint, hNoCycle, hNoFixed, normalized⟩ := normalized_minimum_counterexample G' conditions disjoint noCycle' noFixed'
     have hConditions := finite_minimal_conditions H hDisjoint hNoCycle hNoFixed smaller
     have satisfied := minimal_assertions_valid H states cycles fuel validCycles hConditions normalized hDisjoint hNoCycle hNoFixed smaller
-    exact False.elim (unsat_compilation_refutes _ unsat ⟨_,satisfied⟩)
+    have allSatisfied : ∀ e ∈ minimalAssertions (List.finRange n) states cycles fuel ++ extra,
+        e.evaluate (assignmentOfNetwork H) = true := by
+      intro e member
+      rcases List.mem_append.mp member with basic | additional
+      · exact satisfied e basic
+      · exact validExtra H hNoCycle e additional
+    exact False.elim (unsat_compilation_refutes _ unsat ⟨_,allSatisfied⟩)
+
+
+theorem minimal_formula_sound (n : Nat) (states : List (Fin n → Bool))
+    (cycles : List (Fin n × List (Fin n))) (fuel : Nat)
+    (validCycles : ∀ c ∈ cycles, c.2.Nodup ∧ c.2.headD c.1 = c.1)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x)
+    (unsat : (minimalFormula n states cycles fuel).Unsat) (G : Network (Fin n))
+    (noCycle : NoDerivativeNegativeCycle G) : ∃ x, fixed G x := by
+  apply minimal_formula_sound_with_extra n states cycles fuel validCycles smaller []
+    (fun _ _ _ member => False.elim (List.not_mem_nil member)) _ G noCycle
+  simpa [minimalFormula] using unsat
 
 #print axioms minimal_formula_sound
 #print axioms positive_closure_expression_valid

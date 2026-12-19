@@ -10,6 +10,7 @@ public import RankedEncoding
 public import CycleRefinement
 public import NegativeOnly
 public import SinglePositiveTarget
+public import SinglePositiveSource
 public import RootLexOrdering
 public import ExprSimplification
 public import RootCounters
@@ -447,6 +448,43 @@ theorem singleton_root_assertions_valid (G : Network (Fin n)) (roots : Nat)
 def singletonFaceRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
   exactRootAssertions n roots maxCycle fuel faces ++ singletonRootAssertions n roots
 
+/-- Each vertex can be excluded as the sole positive-edge source. -/
+def twoPositiveSourceAssertions (n : Nat) : List (Expr (InputAtom (Fin n))) :=
+  (List.finRange n).map fun i =>
+    Expr.any (((List.finRange n).filter fun j => j != i).flatMap fun j =>
+      (List.finRange n).map fun k => positiveAtom j k)
+
+theorem two_positive_source_assertions_valid (G : Network (Fin n))
+    (conditions : FiniteMinimalConditions G)
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G) (noFixed : ∀ x, ¬ fixed G x)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x) :
+    ∀ e ∈ twoPositiveSourceAssertions n, e.evaluate (assignmentOfNetwork G) = true := by
+  classical
+  intro e member
+  obtain ⟨i,_,rfl⟩ := List.mem_map.mp member
+  have other : ∃ j k, j ≠ i ∧ G.positive j k := by
+    apply Classical.byContradiction
+    intro absent
+    have single : ∀ j k, G.positive j k → j = i := by
+      intro j k positive
+      by_cases eq : j = i
+      · exact eq
+      · exact False.elim (absent ⟨j,k,eq,positive⟩)
+    obtain ⟨x,h⟩ := single_positive_source_fixed G i single
+      (conditions.noPositiveLoop i) disjoint noCycle smaller
+    exact noFixed x h
+  obtain ⟨j,k,different,positive⟩ := other
+  rw [Expr.any_evaluate]
+  apply List.any_eq_true.mpr
+  refine ⟨positiveAtom j k, List.mem_flatMap.mpr
+    ⟨j,List.mem_filter.mpr ⟨List.mem_finRange j,by simpa using different⟩,
+      List.mem_map.mpr ⟨k,List.mem_finRange k,rfl⟩⟩,
+    (positive_atom_iff G j k).mpr positive⟩
+
+def sourceRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
+  singletonFaceRootAssertions n roots maxCycle fuel faces ++ twoPositiveSourceAssertions n
+
 /-- Refuting every possible positive root count proves the dimension theorem
 directly, without any internal anchor-existence premise. -/
 theorem root_partition_formula_sound_nonempty (n maxCycle fuel faces : Nat) (nonempty : 0 < n)
@@ -671,7 +709,8 @@ def rootMain (args : List String) : IO UInt32 := do
   let exactReach := rest.head? == some "--exact"
   let rootFaces := rest.head? == some "--root-faces"
   let singletonFaces := rest.head? == some "--singleton-faces"
-  let rest := if strong || ordered || degree || pair || lex || compact || counter || exactReach || rootFaces || singletonFaces then rest.drop 1 else rest
+  let source := rest.head? == some "--source"
+  let rest := if strong || ordered || degree || pair || lex || compact || counter || exactReach || rootFaces || singletonFaces || source then rest.drop 1 else rest
   match rest with
   | [dimension, rootCount, maxCycle, fuel, faces, path] =>
     let some n := dimension.toNat? | throw (IO.userError "Expected dimension")
@@ -685,7 +724,8 @@ def rootMain (args : List String) : IO UInt32 := do
       else if strong || ordered then
         pure (refinedRootAssertions ordered n roots k depth faceDepth (← readCycleRefinement n file))
       else throw (IO.userError "Refinement requires --strong, --ordered or --compact")
-    else pure (if singletonFaces then singletonFaceRootAssertions n roots k depth faceDepth
+    else pure (if source then sourceRootAssertions n roots k depth faceDepth
+      else if singletonFaces then singletonFaceRootAssertions n roots k depth faceDepth
       else if rootFaces then faceRootAssertions n roots k depth faceDepth
       else if exactReach then exactRootAssertions n roots k depth faceDepth
       else if counter then counterRootAssertions n roots k depth faceDepth
@@ -710,7 +750,7 @@ def rootMain (args : List String) : IO UInt32 := do
     IO.println s!"{formula.numLiterals} variables, {formula.clauses.size} clauses"
     return 0
   | _ =>
-    IO.eprintln "Usage: root_decision [--check|--map] [--refine FILE] [--strong|--ordered|--degree|--pair|--lex|--compact|--counter|--exact|--root-faces|--singleton-faces] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
+    IO.eprintln "Usage: root_decision [--check|--map] [--refine FILE] [--strong|--ordered|--degree|--pair|--lex|--compact|--counter|--exact|--root-faces|--singleton-faces|--source] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
     return 2
 
 #print axioms degree_root_partition_formula_sound

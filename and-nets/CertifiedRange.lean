@@ -177,6 +177,7 @@ def replayMixedRootBatch (n : Nat) (directory : System.FilePath) :
           | "exact-root" => some .exactReach
           | "face-root" => some .rootFaces
           | "singleton-root" => some .singletonFaces
+          | "source-root" => some .source
           | _ => none
         pure (mode,maxCycle,fuel,faces,path,variant)
       | [mode,maxCycle,fuel,faces,refinementPath,path] => do

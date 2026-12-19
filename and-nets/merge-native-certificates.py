@@ -14,8 +14,8 @@ ROOT = Path(__file__).resolve().parent
 def command(arguments):
     mode, *parameters = arguments
     executables = ROOT / '.lake/build/bin'
-    if mode in ('root', 'strong-root', 'ordered-root', 'degree-root', 'pair-root', 'lex-root', 'compact-root', 'counter-root'):
-        return [str(executables / 'root_decision'), *(['--strong'] if mode == 'strong-root' else ['--ordered'] if mode == 'ordered-root' else ['--degree'] if mode == 'degree-root' else ['--pair'] if mode == 'pair-root' else ['--lex'] if mode == 'lex-root' else ['--compact'] if mode == 'compact-root' else ['--counter'] if mode == 'counter-root' else []), *parameters]
+    if mode in ('root', 'strong-root', 'ordered-root', 'degree-root', 'pair-root', 'lex-root', 'compact-root', 'counter-root', 'exact-root'):
+        return [str(executables / 'root_decision'), *(['--strong'] if mode == 'strong-root' else ['--ordered'] if mode == 'ordered-root' else ['--degree'] if mode == 'degree-root' else ['--pair'] if mode == 'pair-root' else ['--lex'] if mode == 'lex-root' else ['--compact'] if mode == 'compact-root' else ['--counter'] if mode == 'counter-root' else ['--exact'] if mode == 'exact-root' else []), *parameters]
     if mode in ('internal', 'ranked-internal'):
         return [str(executables / 'internal_anchor_decision'), *(['--ranked'] if mode == 'ranked-internal' else []), *parameters]
     return [str(executables / 'shared_decision'), *arguments]

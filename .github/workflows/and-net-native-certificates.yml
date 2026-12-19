@@ -27,7 +27,7 @@ jobs:
           python3 - <<'PYCODE'
           import json, os
           cases = json.loads(os.environ['INPUT_CASES'])
-          assert all(c[0] in ('base','minimum','anchor','internal','root','strong','strong-root','ordered-root','degree-root','pair-root','lex-root','compact-root','counter-root','expanded','ranked','ranked-anchor','ordered-anchor','compact-anchor','ranked-internal') and all(type(v) is int and v >= 0 for v in c[1:]) for c in cases)
+          assert all(c[0] in ('base','minimum','anchor','internal','root','strong','strong-root','ordered-root','degree-root','pair-root','lex-root','compact-root','counter-root','exact-root','expanded','ranked','ranked-anchor','ordered-anchor','compact-anchor','ranked-internal') and all(type(v) is int and v >= 0 for v in c[1:]) for c in cases)
           cases = [{'label':'-'.join(map(str,c)), 'args':' '.join(map(str,c))} for c in cases]
           with open(os.environ['GITHUB_OUTPUT'],'a') as f:
               f.write('cases=' + json.dumps(cases) + '\n')
@@ -49,7 +49,7 @@ jobs:
           curl --fail --silent --show-error --location https://raw.githubusercontent.com/leanprover/elan/v4.2.4/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
           sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
           export PATH="$HOME/.elan/bin:$PATH"
-          lake build shared_decision internal_anchor_decision root_decision
+          lake build shared_decision internal_anchor_decision root_decision certified_range
       - name: Build proof-producing solver
         run: |
           git clone --depth 1 --branch rel-3.0.1 https://github.com/arminbiere/cadical.git "$RUNNER_TEMP/cadical"
@@ -75,6 +75,9 @@ jobs:
           elif [ "${args[0]}" = root ]; then
             generator=.lake/build/bin/root_decision
             args=("${args[@]:1}")
+          elif [ "${args[0]}" = exact-root ]; then
+            generator=.lake/build/bin/root_decision
+            args=(--exact "${args[@]:1}")
           elif [ "${args[0]}" = counter-root ]; then
             generator=.lake/build/bin/root_decision
             args=(--counter "${args[@]:1}")

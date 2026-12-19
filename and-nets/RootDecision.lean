@@ -277,6 +277,43 @@ def counterRootBase (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom 
 def counterRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
   compactAssertions n roots (counterRootBase n roots maxCycle fuel faces)
 
+/-- Every strict ancestor has a final positive edge from an earlier vertex. -/
+def exactAncestryAssertions (n : Nat) : List (Expr (InputAtom (Fin n))) :=
+  (List.finRange n).flatMap fun i =>
+    ((List.finRange n).filter fun j => j != i).map fun j =>
+      .or (.not (ancestorAtom j i))
+        (Expr.any (((List.finRange n).filter fun k => k.val < i.val).map fun k =>
+          .and (ancestorAtom j k) (positiveAtom k i)))
+
+theorem exact_ancestry_assertions_valid (G : Network (Fin n))
+    (order : ∀ i j, G.positive i j → i.val < j.val) :
+    ∀ e ∈ exactAncestryAssertions n, e.evaluate (assignmentOfNetwork G) = true := by
+  classical
+  intro e member
+  obtain ⟨i,_,rest⟩ := List.mem_flatMap.mp member
+  obtain ⟨j,jMember,rfl⟩ := List.mem_map.mp rest
+  have different : j ≠ i := by
+    simpa using (List.mem_filter.mp jMember).2
+  simp only [Expr.evaluate,Bool.or_eq_true]
+  by_cases reach : Reach G.positive j i
+  · apply Or.inr
+    rcases Reach.last_or_same reach with eq | ⟨k,pre,last⟩
+    · exact False.elim (different eq)
+    · rw [Expr.any_evaluate]
+      apply List.any_eq_true.mpr
+      refine ⟨.and (ancestorAtom j k) (positiveAtom k i), List.mem_map.mpr
+        ⟨k,List.mem_filter.mpr ⟨List.mem_finRange k,decide_eq_true (order k i last)⟩,rfl⟩,?_⟩
+      simp only [Expr.evaluate,Bool.and_eq_true]
+      exact ⟨(ancestor_atom_iff G j k).mpr pre,(positive_atom_iff G k i).mpr last⟩
+  · apply Or.inl
+    have absent : (ancestorAtom j i).evaluate (assignmentOfNetwork G) = false :=
+      Bool.eq_false_iff.mpr (fun present => reach ((ancestor_atom_iff G j i).mp present))
+    rw [absent]
+    rfl
+
+def exactRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
+  compactAssertions n roots (counterRootBase n roots maxCycle fuel faces ++ exactAncestryAssertions n)
+
 /-- Refuting every possible positive root count proves the dimension theorem
 directly, without any internal anchor-existence premise. -/
 theorem root_partition_formula_sound_nonempty (n maxCycle fuel faces : Nat) (nonempty : 0 < n)
@@ -498,7 +535,8 @@ def rootMain (args : List String) : IO UInt32 := do
   let lex := rest.head? == some "--lex"
   let compact := rest.head? == some "--compact"
   let counter := rest.head? == some "--counter"
-  let rest := if strong || ordered || degree || pair || lex || compact || counter then rest.drop 1 else rest
+  let exactReach := rest.head? == some "--exact"
+  let rest := if strong || ordered || degree || pair || lex || compact || counter || exactReach then rest.drop 1 else rest
   match rest with
   | [dimension, rootCount, maxCycle, fuel, faces, path] =>
     let some n := dimension.toNat? | throw (IO.userError "Expected dimension")
@@ -512,7 +550,8 @@ def rootMain (args : List String) : IO UInt32 := do
       else if strong || ordered then
         pure (refinedRootAssertions ordered n roots k depth faceDepth (← readCycleRefinement n file))
       else throw (IO.userError "Refinement requires --strong, --ordered or --compact")
-    else pure (if counter then counterRootAssertions n roots k depth faceDepth
+    else pure (if exactReach then exactRootAssertions n roots k depth faceDepth
+      else if counter then counterRootAssertions n roots k depth faceDepth
       else if compact then compactRootAssertions n roots k depth faceDepth
       else if lex then lexRootAssertions n roots k depth faceDepth
       else if pair then pairRootAssertions n roots k depth faceDepth
@@ -534,7 +573,7 @@ def rootMain (args : List String) : IO UInt32 := do
     IO.println s!"{formula.numLiterals} variables, {formula.clauses.size} clauses"
     return 0
   | _ =>
-    IO.eprintln "Usage: root_decision [--check|--map] [--refine FILE] [--strong|--ordered|--degree|--pair|--lex|--compact|--counter] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
+    IO.eprintln "Usage: root_decision [--check|--map] [--refine FILE] [--strong|--ordered|--degree|--pair|--lex|--compact|--counter|--exact] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
     return 2
 
 #print axioms degree_root_partition_formula_sound

@@ -171,6 +171,7 @@ def replayMixedRootBatch (n : Nat) (directory : System.FilePath) :
           | "lex-root" => some .lex
           | "compact-root" => some .compact
           | "counter-root" => some .counter
+          | "exact-root" => some .exactReach
           | _ => none
         pure (mode,maxCycle,fuel,faces,path,variant)
       | [mode,maxCycle,fuel,faces,refinementPath,path] => do

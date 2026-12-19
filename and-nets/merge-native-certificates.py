@@ -14,9 +14,10 @@ ROOT = Path(__file__).resolve().parent
 def command(arguments):
     mode, *parameters = arguments
     executables = ROOT / '.lake/build/bin'
-    if mode in ('split-source-root', 'split-state-root'):
+    if mode in ('split-source-root', 'split-state-root', 'split-source-three-root', 'split-missing-root'):
         *case, mask = parameters
-        flag = '--source' if mode == 'split-source-root' else '--state-ranks'
+        flag = {'split-source-root': '--source', 'split-state-root': '--state-ranks',
+                'split-source-three-root': '--source-three', 'split-missing-root': '--missing-sources'}[mode]
         return [str(executables / 'root_decision'), '--split', mask, flag, *case]
     if mode in ('root', 'strong-root', 'ordered-root', 'degree-root', 'pair-root', 'lex-root', 'compact-root', 'counter-root', 'exact-root', 'face-root', 'singleton-root', 'source-root', 'state-root', 'activation-root', 'union-root', 'sink-root', 'sink-union-root', 'source-three-root', 'source-three-union-root', 'parity-root', 'missing-root', 'missing-parity-root'):
         return [str(executables / 'root_decision'), *(['--strong'] if mode == 'strong-root' else ['--ordered'] if mode == 'ordered-root' else ['--degree'] if mode == 'degree-root' else ['--pair'] if mode == 'pair-root' else ['--lex'] if mode == 'lex-root' else ['--compact'] if mode == 'compact-root' else ['--counter'] if mode == 'counter-root' else ['--exact'] if mode == 'exact-root' else ['--root-faces'] if mode == 'face-root' else ['--singleton-faces'] if mode == 'singleton-root' else ['--source'] if mode == 'source-root' else ['--state-ranks'] if mode == 'state-root' else ['--activation-ranks'] if mode == 'activation-root' else ['--union-ranks'] if mode == 'union-root' else ['--sink'] if mode == 'sink-root' else ['--sink-union'] if mode == 'sink-union-root' else ['--source-three'] if mode == 'source-three-root' else ['--source-three-union'] if mode == 'source-three-union-root' else ['--parity-closure'] if mode == 'parity-root' else ['--missing-sources'] if mode == 'missing-root' else ['--missing-parity'] if mode == 'missing-parity-root' else []), *parameters]

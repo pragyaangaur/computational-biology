@@ -204,7 +204,9 @@ def replayRootCase (n roots : Nat) (parts : List String) : IO (Option (RootCaseC
   if let [mode,maxCycle,fuel,faces,p0,p1,p2,p3] := parts then
     let variant : Option (RootCaseVariant n) :=
       if mode == "split-source-root" then some .source
-      else if mode == "split-state-root" then some .stateRanks else none
+      else if mode == "split-state-root" then some .stateRanks
+      else if mode == "split-source-three-root" then some .sourceThree
+      else if mode == "split-missing-root" then some .missing else none
     let some variant := variant | return none
     let config : RootCaseConfig n := ⟨variant, ← parseNat maxCycle, ← parseNat fuel, ← parseNat faces⟩
     let .proved a0 h0 ← StreamingLRAT.checkCertificate (splitRootCaseFormula n roots config 0) p0 | return none

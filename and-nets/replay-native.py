@@ -59,7 +59,7 @@ def complete_split_cases(records):
     groups = {}
     for record in records:
         mode, *args = record['arguments']
-        if mode not in ('split-source-root', 'split-state-root'):
+        if mode not in ('split-source-root', 'split-state-root', 'split-source-three-root', 'split-missing-root'):
             continue
         dimension, roots, max_cycle, fuel, faces, mask = map(int, args)
         key = (dimension, roots, mode, max_cycle, fuel, faces)
@@ -81,7 +81,8 @@ def complete_split_cases(records):
 
 def split_generator_args(record):
     mode, *case, mask = record['arguments']
-    flag = '--source' if mode == 'split-source-root' else '--state-ranks'
+    flag = {'split-source-root': '--source', 'split-state-root': '--state-ranks',
+            'split-source-three-root': '--source-three', 'split-missing-root': '--missing-sources'}[mode]
     return ['--split', mask, flag, *case]
 
 

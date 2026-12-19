@@ -19,7 +19,7 @@ def replay(limit):
     native = {}
     for record in json.loads((ROOT / 'native-formal-certificates.json').read_text()):
         mode, dim, *_ = record['arguments']
-        if mode in ('minimum', 'strong', 'expanded'):
+        if mode in ('minimum', 'strong', 'expanded', 'ranked'):
             existing = native.get(int(dim))
             if existing is None or record['clauses'] < existing['clauses']:
                 native[int(dim)] = record

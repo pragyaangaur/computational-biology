@@ -55,29 +55,6 @@ theorem positive_order_assertions_valid (G : Network (Fin n)) (roots : Nat)
       · exact existsInput
       · exact False.elim (before ((root i).mp (fun u edge => existsInput ⟨u,edge⟩)))
 
-theorem relabel_normalized_unary (G : Network (Fin n)) (r : VertexRelabel (Fin n) (Fin n))
-    (normalized : ∀ i j s, UnaryRow G i j s → s = false) :
-    ∀ i j s, UnaryRow (relabelNetwork G r) i j s → s = false := by
-  intro i j s row
-  apply normalized (r.forward i) (r.forward j) s
-  constructor <;> intro a
-  · have eq := row.1 (r.backward a)
-    have mappedEq : r.backward a = j ↔ a = r.forward j := by
-      constructor
-      · intro eq
-        exact (r.rightInverse a).symm.trans (congrArg r.forward eq)
-      · intro eq
-        rw [eq,r.leftInverse]
-    simpa [relabelNetwork, r.rightInverse, mappedEq] using eq
-  · have eq := row.2 (r.backward a)
-    have mappedEq : r.backward a = j ↔ a = r.forward j := by
-      constructor
-      · intro eq
-        exact (r.rightInverse a).symm.trans (congrArg r.forward eq)
-      · intro eq
-        rw [eq,r.leftInverse]
-    simpa [relabelNetwork, r.rightInverse, mappedEq] using eq
-
 /-- In an ordered positive graph, every vertex has a positive path from
 some root, counting a zero-length path for a root itself. -/
 theorem ordered_root_reaches (G : Network (Fin n)) (roots : Nat)

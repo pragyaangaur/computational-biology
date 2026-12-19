@@ -6,6 +6,8 @@ public import AnchoredEncoding
 public import SharedCircuit
 public import StrongEncoding
 public import ExpandedEncoding
+public import RankedEncoding
+public import RankedAnchoredEncoding
 
 @[expose] public section
 
@@ -95,7 +97,13 @@ def sharedFormulaArgs (args : List String) : IO (CNF Nat × String) := do
     let depth ← parseNat fuel
     let faceDepth ← parseNat faces
     return (expandedFormula n k depth faceDepth,path)
-  | ["anchor", dimension, length, distance, maxCycle, fuel, faces, path] =>
+  | ["ranked", dimension, maxCycle, fuel, faces, path] =>
+    let n ← parseNat dimension
+    let k ← parseNat maxCycle
+    let depth ← parseNat fuel
+    let faceDepth ← parseNat faces
+    return (rankedFormula n k depth faceDepth,path)
+  | [mode, dimension, length, distance, maxCycle, fuel, faces, path] =>
     let n ← parseNat dimension
     let k ← parseNat length
     let d ← parseNat distance
@@ -104,9 +112,13 @@ def sharedFormulaArgs (args : List String) : IO (CNF Nat × String) := do
     let faceDepth ← parseNat faces
     if h : 2 ≤ k ∧ k < n ∧ 0 < d ∧ d < k then
       let p : AnchorParameters n := ⟨k,d,h.1,h.2.1,h.2.2.1,h.2.2.2⟩
-      return (sharedAnchoredFormula p limit depth faceDepth,path)
+      if mode == "ranked-anchor" then
+        return (rankedAnchoredFormula p limit depth faceDepth,path)
+      else if mode == "anchor" then
+        return (sharedAnchoredFormula p limit depth faceDepth,path)
+      else throw (IO.userError "Unknown anchor mode")
     else throw (IO.userError "Invalid anchor dimensions")
-  | _ => throw (IO.userError "Usage: shared_decision [--check] {base N|minimum N MAX_CYCLE REACH_DEPTH FACES|strong N MAX_CYCLE REACH_DEPTH FACES|expanded N MAX_CYCLE REACH_DEPTH FACES|anchor N K D MAX_CYCLE REACH_DEPTH FACES} FILE")
+  | _ => throw (IO.userError "Usage: shared_decision [--check] {base N|minimum N MAX_CYCLE REACH_DEPTH FACES|strong N MAX_CYCLE REACH_DEPTH FACES|expanded N MAX_CYCLE REACH_DEPTH FACES|ranked N MAX_CYCLE REACH_DEPTH FACES|anchor N K D MAX_CYCLE REACH_DEPTH FACES} FILE")
 
 def sharedMain (args : List String) : IO UInt32 := do
   let checkOnly := args.head? == some "--check"

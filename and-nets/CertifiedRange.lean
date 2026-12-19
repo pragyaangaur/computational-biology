@@ -40,6 +40,11 @@ def expandedRangeStep (lower : FixedRange n) (maxCycle fuel faces : Nat)
   lower.extend (expanded_formula_sound (n+1) maxCycle fuel faces unsat
     (fun m less => lower.sound m (by omega)))
 
+def rankedRangeStep (lower : FixedRange n) (maxCycle fuel faces : Nat)
+    (unsat : (rankedFormula (n+1) maxCycle fuel faces).Unsat) : FixedRange (n+1) :=
+  lower.extend (ranked_formula_sound (n+1) maxCycle fuel faces unsat
+    (fun m less => lower.sound m (by omega)))
+
 /-- Replay and compose the actual certificate proofs in dimensional order.
 The successful result contains a proof of the full mathematical statement. -/
 def replayRange (cases : Array (List String)) : (n : Nat) → IO (Option (FixedRange n))
@@ -80,6 +85,11 @@ def replayRange (cases : Array (List String)) : (n : Nat) → IO (Option (FixedR
             (expandedFormula (n+1) k depth faceDepth) path then
           IO.println s!"Dimension {n+1}: {actions} checked actions"
           return some (expandedRangeStep lower k depth faceDepth unsat)
+      else if mode == "ranked" then
+        if let .proved actions unsat ← StreamingLRAT.checkCertificate
+            (rankedFormula (n+1) k depth faceDepth) path then
+          IO.println s!"Dimension {n+1}: {actions} checked actions"
+          return some (rankedRangeStep lower k depth faceDepth unsat)
       return none
     | _ => return none
 

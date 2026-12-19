@@ -4,6 +4,7 @@ public import AnchoredEncoding
 public import FaceEncoding
 public import SharedCircuit
 public import CNFNumbering
+public import RankedEncoding
 
 @[expose] public section
 
@@ -84,16 +85,46 @@ theorem internal_anchor_lrat_sound (n maxCycle fuel faces : Nat)
   internal_anchor_formula_sound n maxCycle fuel faces
     (Std.Tactic.BVDecide.LRAT.check_sound proof _ checked) smaller
 
+def rankedInternalAnchorAssertions (n maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
+  rankedAssertions n maxCycle fuel faces ++ internalOnlyAssertions (boundedCycles n maxCycle)
+
+def rankedInternalAnchorFormula (n maxCycle fuel faces : Nat) : Std.Sat.CNF Nat :=
+  numberFormula (compileSharedAssertions (rankedInternalAnchorAssertions n maxCycle fuel faces))
+
+theorem ranked_internal_anchor_formula_sound (n maxCycle fuel faces : Nat)
+    (unsat : (rankedInternalAnchorFormula n maxCycle fuel faces).Unsat)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x) :
+    InternalAnchorPrinciple n := by
+  classical
+  intro G disjoint noCycle noFixed normalized
+  by_cases existsInternal : ∃ u vertices, InternalLocalNegativeCycle G u vertices
+  · exact existsInternal
+  · exfalso
+    have conditions := finite_minimal_conditions G disjoint noCycle noFixed smaller
+    have satisfied : ∀ e ∈ rankedInternalAnchorAssertions n maxCycle fuel faces,
+        e.evaluate (assignmentOfNetwork G) = true := by
+      intro e member
+      simp only [rankedInternalAnchorAssertions, List.mem_append] at member
+      rcases member with ranked | internal
+      · exact ranked_assertions_valid G maxCycle fuel faces conditions normalized disjoint noCycle noFixed smaller e ranked
+      · obtain ⟨c, belongs, eq⟩ := List.mem_map.mp internal
+        subst e
+        obtain ⟨distinct,closed⟩ := boundedCycles_valid n maxCycle c belongs
+        exact internal_cycle_expression_valid G existsInternal c.1 c.2 distinct closed
+    exact unsat_compilation_refutes _ (shared_unsat_refutes _ ((numberFormula_unsat_iff _).mp unsat)) ⟨_,satisfied⟩
+
 def internalAnchorMain (args : List String) : IO UInt32 := do
   let checkOnly := args.head? == some "--check"
   let rest := if checkOnly then args.drop 1 else args
+  let ranked := rest.head? == some "--ranked"
+  let rest := if ranked then rest.drop 1 else rest
   match rest with
   | [dimension, maxCycle, fuel, faces, path] =>
     let some n := dimension.toNat? | throw (IO.userError "Expected dimension")
     let some k := maxCycle.toNat? | throw (IO.userError "Expected maximum cycle length")
     let some depth := fuel.toNat? | throw (IO.userError "Expected positive reachability depth")
     let some faceDepth := faces.toNat? | throw (IO.userError "Expected face depth")
-    let formula := internalAnchorFormula n k depth faceDepth
+    let formula := if ranked then rankedInternalAnchorFormula n k depth faceDepth else internalAnchorFormula n k depth faceDepth
     if checkOnly then
       if let .proved count _ ← StreamingLRAT.checkCertificate formula path then
         IO.println s!"Internal-anchor formal formula LRAT verified ({formula.clauses.size} clauses, {count} actions)"
@@ -105,10 +136,11 @@ def internalAnchorMain (args : List String) : IO UInt32 := do
       IO.println s!"{formula.numLiterals} variables, {formula.clauses.size} clauses"
       return 0
   | _ =>
-    IO.eprintln "Usage: internal_anchor_decision [--check] DIMENSION MAX_CYCLE REACH_DEPTH FACES FILE"
+    IO.eprintln "Usage: internal_anchor_decision [--check] [--ranked] DIMENSION MAX_CYCLE REACH_DEPTH FACES FILE"
     return 2
 
 #print axioms internal_anchor_formula_sound
+#print axioms ranked_internal_anchor_formula_sound
 
 end AndNet
 

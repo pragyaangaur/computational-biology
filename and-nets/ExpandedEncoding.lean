@@ -101,20 +101,10 @@ def expandedFormula (n maxCycle fuel faces : Nat) : Std.Sat.CNF Nat :=
 theorem expanded_formula_sound (n maxCycle fuel faces : Nat)
     (unsat : (expandedFormula n maxCycle fuel faces).Unsat)
     (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x)
-    (G : Network (Fin n)) (noCycle : NoDerivativeNegativeCycle G) : ∃ x, fixed G x := by
-  classical
-  apply finite_fixed_of_disjoint n smaller _ G noCycle
-  intro original disjoint origNoCycle
-  by_cases found : ∃ x, fixed original x
-  · exact found
-  · have origNoFixed : ∀ x, ¬ fixed original x := fun x h => found ⟨x,h⟩
-    have conditions := finite_minimal_conditions original disjoint origNoCycle origNoFixed smaller
-    obtain ⟨H,hDisjoint,hNoCycle,hNoFixed,normalized⟩ :=
-      normalized_minimum_counterexample original conditions disjoint origNoCycle origNoFixed
-    have hConditions := finite_minimal_conditions H hDisjoint hNoCycle hNoFixed smaller
-    have satisfied := expanded_assertions_valid H maxCycle fuel faces hConditions normalized hDisjoint hNoCycle hNoFixed smaller
-    exact False.elim (unsat_compilation_refutes _ (shared_unsat_refutes _
-      ((numberFormula_unsat_iff _).mp unsat)) ⟨_,satisfied⟩)
+    (G : Network (Fin n)) (noCycle : NoDerivativeNegativeCycle G) : ∃ x, fixed G x :=
+  minimum_assertions_sound n (expandedAssertions n maxCycle fuel faces) unsat smaller
+    (fun H conditions normalized disjoint noCycleH noFixed =>
+      expanded_assertions_valid H maxCycle fuel faces conditions normalized disjoint noCycleH noFixed smaller) G noCycle
 
 #print axioms expanded_formula_sound
 

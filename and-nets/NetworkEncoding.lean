@@ -2,6 +2,7 @@ module
 
 public import PositiveClosure
 public import CycleEncoding
+public import LocalRanking
 public import CircuitEncoding
 public import Std.Sat.CNF.Relabel
 
@@ -15,6 +16,8 @@ inductive InputAtom (V : Type) where
   | neg (source target : V)
   | ancestor (source target : V)
   | face (fixed : List (V × Bool)) (vertex : V)
+  | faceRank (fixed : List (V × Bool)) (bound : Nat) (vertex : V) (threshold : Nat)
+  | faceColor (fixed : List (V × Bool)) (bound : Nat) (vertex : V)
   deriving DecidableEq, Hashable
 
 def networkOfAssignment (assignment : InputAtom V → Bool) : Network V where
@@ -29,6 +32,12 @@ def FaceChoice (G : Network V) (fixed : List (V × Bool)) (x : V → Prop) : Pro
 noncomputable def selectedFace (G : Network V) (fixed : List (V × Bool)) : V → Prop :=
   Classical.epsilon (FaceChoice G fixed)
 
+noncomputable def selectedRanking (G : Network V) (fixed : List (V × Bool)) (bound : Nat) :
+    (V → Nat) × (V → Bool) :=
+  Classical.epsilon (fun labeling => RankColor
+    (positiveLocal G (selectedFace G fixed)) (negativeLocal G (selectedFace G fixed))
+    bound labeling.1 labeling.2)
+
 noncomputable def assignmentOfNetwork (G : Network V) : InputAtom V → Bool := by
   classical
   exact fun atom => match atom with
@@ -36,6 +45,8 @@ noncomputable def assignmentOfNetwork (G : Network V) : InputAtom V → Bool := 
     | .neg j i => decide (G.negative j i)
     | .ancestor j i => decide (Reach G.positive j i)
     | .face fixed i => decide (selectedFace G fixed i)
+    | .faceRank fixed bound i threshold => decide ((selectedRanking G fixed bound).1 i ≤ threshold)
+    | .faceColor fixed bound i => (selectedRanking G fixed bound).2 i
 
 theorem assignment_network_inverse (G : Network V) : networkOfAssignment (assignmentOfNetwork G) = G := by
   classical

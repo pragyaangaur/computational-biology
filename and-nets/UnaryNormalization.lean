@@ -240,6 +240,29 @@ theorem normalized_minimum_counterexample (G : Network (Fin n)) (conditions : Fi
     have positiveRow := normalized i j _ original
     exact (unary_row_unique _ i j j s false row positiveRow).2
 
+theorem relabel_normalized_unary (G : Network (Fin n)) (r : VertexRelabel (Fin n) (Fin n))
+    (normalized : ∀ i j s, UnaryRow G i j s → s = false) :
+    ∀ i j s, UnaryRow (relabelNetwork G r) i j s → s = false := by
+  intro i j s row
+  apply normalized (r.forward i) (r.forward j) s
+  constructor <;> intro a
+  · have eq := row.1 (r.backward a)
+    have mappedEq : r.backward a = j ↔ a = r.forward j := by
+      constructor
+      · intro eq
+        exact (r.rightInverse a).symm.trans (congrArg r.forward eq)
+      · intro eq
+        rw [eq,r.leftInverse]
+    simpa [relabelNetwork, r.rightInverse, mappedEq] using eq
+  · have eq := row.2 (r.backward a)
+    have mappedEq : r.backward a = j ↔ a = r.forward j := by
+      constructor
+      · intro eq
+        exact (r.rightInverse a).symm.trans (congrArg r.forward eq)
+      · intro eq
+        rw [eq,r.leftInverse]
+    simpa [relabelNetwork, r.rightInverse, mappedEq] using eq
+
 #print axioms normalized_minimum_counterexample
 #print axioms normalize_minimal_unary_rows
 #print axioms unary_acyclic_minimum

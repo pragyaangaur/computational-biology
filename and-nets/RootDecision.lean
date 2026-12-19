@@ -432,6 +432,10 @@ def refinedRootAssertions (ordered : Bool) (n roots maxCycle fuel faces : Nat) (
   (if ordered then orderedRootAssertions n roots maxCycle fuel faces else strongRootAssertions n roots maxCycle fuel faces) ++
     refinementAssertions refinement
 
+def refinedCompactRootAssertions (n roots maxCycle fuel faces : Nat) (refinement : CycleRefinement n) :
+    List (Expr (InputAtom (Fin n))) :=
+  compactRootAssertions n roots maxCycle fuel faces ++ refinementAssertions refinement
+
 def refinedRootFormula (ordered : Bool) (n roots maxCycle fuel faces : Nat) (refinement : CycleRefinement n) :
     Std.Sat.CNF Nat :=
   numberFormula (compileSharedAssertions (refinedRootAssertions ordered n roots maxCycle fuel faces refinement))
@@ -503,9 +507,11 @@ def rootMain (args : List String) : IO UInt32 := do
     let some depth := fuel.toNat? | throw (IO.userError "Expected positive reachability depth")
     let some faceDepth := faces.toNat? | throw (IO.userError "Expected face depth")
     let assertions ← if let some file := refinementPath then
-      if strong || ordered then
+      if compact then
+        pure (refinedCompactRootAssertions n roots k depth faceDepth (← readCycleRefinement n file))
+      else if strong || ordered then
         pure (refinedRootAssertions ordered n roots k depth faceDepth (← readCycleRefinement n file))
-      else throw (IO.userError "Refinement requires --strong or --ordered")
+      else throw (IO.userError "Refinement requires --strong, --ordered or --compact")
     else pure (if counter then counterRootAssertions n roots k depth faceDepth
       else if compact then compactRootAssertions n roots k depth faceDepth
       else if lex then lexRootAssertions n roots k depth faceDepth

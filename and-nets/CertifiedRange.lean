@@ -179,6 +179,8 @@ def replayMixedRootBatch (n : Nat) (directory : System.FilePath) :
             pure (some (.refinedStrong (← readCycleRefinement n refinementPath)))
           else if mode == "refined-ordered-root" then
             pure (some (.refinedOrdered (← readCycleRefinement n refinementPath)))
+          else if mode == "refined-compact-root" then
+            pure (some (.refinedCompact (← readCycleRefinement n refinementPath)))
           else pure none
         pure (mode,maxCycle,fuel,faces,path,variant)
       | _ => pure ("","","","","",none)

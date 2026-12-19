@@ -17,6 +17,7 @@ inductive RootCaseVariant (n : Nat) where
   | counter
   | refinedStrong (refinement : CycleRefinement n)
   | refinedOrdered (refinement : CycleRefinement n)
+  | refinedCompact (refinement : CycleRefinement n)
 
 structure RootCaseConfig (n : Nat) where
   variant : RootCaseVariant n
@@ -36,6 +37,7 @@ def rootCaseAssertions (n roots : Nat) (config : RootCaseConfig n) : List (Expr 
   | .counter => counterRootAssertions n roots config.maxCycle config.fuel config.faces
   | .refinedStrong refinement => refinedRootAssertions false n roots config.maxCycle config.fuel config.faces refinement
   | .refinedOrdered refinement => refinedRootAssertions true n roots config.maxCycle config.fuel config.faces refinement
+  | .refinedCompact refinement => refinedCompactRootAssertions n roots config.maxCycle config.fuel config.faces refinement
 
 def rootCaseFormula (n roots : Nat) (config : RootCaseConfig n) : Std.Sat.CNF Nat :=
   numberFormula (compileSharedAssertions (rootCaseAssertions n roots config))
@@ -145,6 +147,12 @@ theorem root_case_assertions_valid (G : Network (Fin n)) (roots : Nat) (config :
     simp only [h, refinedRootAssertions, ite_true] at member
     rcases List.mem_append.mp member with ordered | extra
     · exact orderedValid e ordered
+    · exact refinement_assertions_valid G refinement disjoint noCycle e extra
+
+  | refinedCompact refinement =>
+    simp only [h, refinedCompactRootAssertions] at member
+    rcases List.mem_append.mp member with compact | extra
+    · exact compactValid _ lexValid e (by simpa [compactRootAssertions] using compact)
     · exact refinement_assertions_valid G refinement disjoint noCycle e extra
 
 /-- Different root counts may be refuted by independently chosen native

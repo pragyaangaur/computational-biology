@@ -70,12 +70,13 @@ def replay(limit):
                 cases.append('|'.join([mode, *parameters, str(proof)]))
                 continue
             complete_roots = [(key, batch) for key, batch in roots.items()
-                              if key[0] == dimension and set(batch) == set(range(2, dimension+1))]
+                              if key[0] == dimension and set(range(2, dimension)) <= set(batch)]
             if complete_roots:
                 (_, mode, parameters), batch = min(complete_roots, key=lambda item: sum(r['clauses'] for r in item[1].values()))
                 prefix.mkdir()
                 flags = {'root': [], 'strong-root': ['--strong'], 'ordered-root': ['--ordered']}[mode]
-                for count, record in sorted(batch.items()):
+                for count in range(2, dimension):
+                    record = batch[count]
                     args = [*flags, str(dimension), str(count), *parameters]
                     regenerate(binpath / 'root_decision', args, record, prefix / f'root-{count}')
                 cases.append('|'.join([mode, *parameters, str(prefix)]))

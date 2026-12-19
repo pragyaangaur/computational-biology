@@ -94,7 +94,7 @@ def rankedAnchorRangeStep (lower : FixedRange n) (ordered : Bool) (maxCycle fuel
       (fun m less => lower.sound m (by omega))))
 
 def rootParameters (n : Nat) : List Nat :=
-  (List.range (n+1)).filter (fun roots => 2 ≤ roots)
+  (List.range n).filter (fun roots => 2 ≤ roots)
 
 inductive RootVariant where
   | basic
@@ -129,7 +129,7 @@ def replayRootBatch (variant : RootVariant) (n maxCycle fuel faces : Nat) (direc
 def rootRangeStep (lower : FixedRange n) (variant : RootVariant) (maxCycle fuel faces : Nat)
     (batch : RootBatch variant (n+1) maxCycle fuel faces (rootParameters (n+1))) : FixedRange (n+1) :=
   lower.extend (fun G noCycle => by
-    have allCases : ∀ roots, 2 ≤ roots → roots ≤ n+1 →
+    have allCases : ∀ roots, 2 ≤ roots → roots < n+1 →
         (rootVariantFormula variant (n+1) roots maxCycle fuel faces).Unsat := by
       intro roots low high
       apply batch.sound

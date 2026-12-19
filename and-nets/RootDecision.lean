@@ -8,6 +8,7 @@ public import StrongEncoding
 public import AncestorOrderEncoding
 public import RankedEncoding
 public import CycleRefinement
+public import NegativeOnly
 
 @[expose] public section
 
@@ -108,6 +109,20 @@ theorem minimum_two_positive_roots (G : Network (Fin n)) (nonempty : 0 < n)
     exact positive_closure_of_no_negative_cycle G j first j conditions.zeroFaces noFixed localNoCycle
       path (Reach.refl j) negative
 
+/-- A minimum counterexample has at least one positive edge, so its root
+count is strictly smaller than the dimension. -/
+theorem minimum_root_count_upper (G : Network (Fin n)) (roots : Nat) (bound : roots ≤ n)
+    (root : ∀ i, (∀ u, ¬ G.positive u i) ↔ i.val < roots)
+    (conditions : FiniteMinimalConditions G)
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G) (noFixed : ∀ x, ¬ fixed G x) : roots < n := by
+  obtain ⟨j,i,positive⟩ := minimum_has_positive_edge G conditions disjoint noCycle noFixed
+  by_cases less : roots < n
+  · exact less
+  · have equal : roots = n := by omega
+    have rootI := (root i).mpr (by rw [equal]; exact i.isLt)
+    exact False.elim (rootI j positive)
+
 def rootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
   minimalAssertions (List.finRange n) (finiteStates n) (boundedCycles n maxCycle) fuel ++
     finiteFaceAssertions n faces ++ positiveOrderAssertions n roots
@@ -130,7 +145,7 @@ def orderedRootFormula (n roots maxCycle fuel faces : Nat) : Std.Sat.CNF Nat :=
 /-- Refuting every possible positive root count proves the dimension theorem
 directly, without any internal anchor-existence premise. -/
 theorem root_partition_formula_sound_nonempty (n maxCycle fuel faces : Nat) (nonempty : 0 < n)
-    (unsat : ∀ roots, 2 ≤ roots → roots ≤ n → (rootFormula n roots maxCycle fuel faces).Unsat)
+    (unsat : ∀ roots, 2 ≤ roots → roots < n → (rootFormula n roots maxCycle fuel faces).Unsat)
     (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x)
     (G : Network (Fin n)) (noCycle : NoDerivativeNegativeCycle G) : ∃ x, fixed G x := by
   classical
@@ -151,6 +166,7 @@ theorem root_partition_formula_sound_nonempty (n maxCycle fuel faces : Nat) (non
     have hConditions := finite_minimal_conditions H hDisjoint hNoCycle hNoFixed smaller
     have hNormalized := relabel_normalized_unary normal r normalized
     have rootLower := minimum_two_positive_roots H nonempty roots order root hConditions hDisjoint hNoCycle hNoFixed
+    have rootUpper := minimum_root_count_upper H roots bound root hConditions hDisjoint hNoCycle hNoFixed
     have satisfied : ∀ e ∈ rootAssertions n roots maxCycle fuel faces,
         e.evaluate (assignmentOfNetwork H) = true := by
       intro e member
@@ -161,10 +177,10 @@ theorem root_partition_formula_sound_nonempty (n maxCycle fuel faces : Nat) (non
       · exact finite_face_assertions_valid H faces hNoCycle smaller e face
       · exact positive_order_assertions_valid H roots order root e ordered
     exact False.elim (unsat_compilation_refutes _ (shared_unsat_refutes _
-      ((numberFormula_unsat_iff _).mp (unsat roots rootLower bound))) ⟨_,satisfied⟩)
+      ((numberFormula_unsat_iff _).mp (unsat roots rootLower rootUpper))) ⟨_,satisfied⟩)
 
 theorem strong_root_partition_formula_sound (n maxCycle fuel faces : Nat) (nonempty : 0 < n)
-    (unsat : ∀ roots, 2 ≤ roots → roots ≤ n → (strongRootFormula n roots maxCycle fuel faces).Unsat)
+    (unsat : ∀ roots, 2 ≤ roots → roots < n → (strongRootFormula n roots maxCycle fuel faces).Unsat)
     (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x)
     (G : Network (Fin n)) (noCycle : NoDerivativeNegativeCycle G) : ∃ x, fixed G x := by
   classical
@@ -185,6 +201,7 @@ theorem strong_root_partition_formula_sound (n maxCycle fuel faces : Nat) (nonem
     have hConditions := finite_minimal_conditions H hDisjoint hNoCycle hNoFixed smaller
     have hNormalized := relabel_normalized_unary normal r normalized
     have rootLower := minimum_two_positive_roots H nonempty roots order root hConditions hDisjoint hNoCycle hNoFixed
+    have rootUpper := minimum_root_count_upper H roots bound root hConditions hDisjoint hNoCycle hNoFixed
     have satisfied : ∀ e ∈ strongRootAssertions n roots maxCycle fuel faces,
         e.evaluate (assignmentOfNetwork H) = true := by
       intro e member
@@ -193,10 +210,10 @@ theorem strong_root_partition_formula_sound (n maxCycle fuel faces : Nat) (nonem
       · exact strong_assertions_valid H maxCycle fuel faces hConditions hNormalized hDisjoint hNoCycle hNoFixed smaller e structural
       · exact positive_order_assertions_valid H roots order root e ordered
     exact False.elim (unsat_compilation_refutes _ (shared_unsat_refutes _
-      ((numberFormula_unsat_iff _).mp (unsat roots rootLower bound))) ⟨_,satisfied⟩)
+      ((numberFormula_unsat_iff _).mp (unsat roots rootLower rootUpper))) ⟨_,satisfied⟩)
 
 theorem ordered_root_partition_formula_sound (n maxCycle fuel faces : Nat) (nonempty : 0 < n)
-    (unsat : ∀ roots, 2 ≤ roots → roots ≤ n → (orderedRootFormula n roots maxCycle fuel faces).Unsat)
+    (unsat : ∀ roots, 2 ≤ roots → roots < n → (orderedRootFormula n roots maxCycle fuel faces).Unsat)
     (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x)
     (G : Network (Fin n)) (noCycle : NoDerivativeNegativeCycle G) : ∃ x, fixed G x := by
   classical
@@ -217,6 +234,7 @@ theorem ordered_root_partition_formula_sound (n maxCycle fuel faces : Nat) (none
     have hConditions := finite_minimal_conditions H hDisjoint hNoCycle hNoFixed smaller
     have hNormalized := relabel_normalized_unary normal r normalized
     have rootLower := minimum_two_positive_roots H nonempty roots order root hConditions hDisjoint hNoCycle hNoFixed
+    have rootUpper := minimum_root_count_upper H roots bound root hConditions hDisjoint hNoCycle hNoFixed
     have satisfied : ∀ e ∈ orderedRootAssertions n roots maxCycle fuel faces,
         e.evaluate (assignmentOfNetwork H) = true := by
       intro e member
@@ -226,7 +244,7 @@ theorem ordered_root_partition_formula_sound (n maxCycle fuel faces : Nat) (none
       · exact positive_order_assertions_valid H roots order root e ordered
       · exact ancestor_count_order_assertions_valid H sorted e ancestors
     exact False.elim (unsat_compilation_refutes _ (shared_unsat_refutes _
-      ((numberFormula_unsat_iff _).mp (unsat roots rootLower bound))) ⟨_,satisfied⟩)
+      ((numberFormula_unsat_iff _).mp (unsat roots rootLower rootUpper))) ⟨_,satisfied⟩)
 
 theorem root_partition_formula_sound (n maxCycle fuel faces : Nat)
     (unsat : ∀ roots ≤ n, (rootFormula n roots maxCycle fuel faces).Unsat)
@@ -234,7 +252,7 @@ theorem root_partition_formula_sound (n maxCycle fuel faces : Nat)
     (G : Network (Fin n)) (noCycle : NoDerivativeNegativeCycle G) : ∃ x, fixed G x := by
   by_cases nonempty : 0 < n
   · exact root_partition_formula_sound_nonempty n maxCycle fuel faces nonempty
-      (fun roots _ upper => unsat roots upper) smaller G noCycle
+      (fun roots _ upper => unsat roots (Nat.le_of_lt upper)) smaller G noCycle
   · have zero : n = 0 := by omega
     subst n
     exact ⟨fun _ => False, fun i => Fin.elim0 i⟩
@@ -250,7 +268,7 @@ def refinedRootFormula (ordered : Bool) (n roots maxCycle fuel faces : Nat) (ref
 
 theorem refined_root_partition_formula_sound (ordered : Bool) (n maxCycle fuel faces : Nat)
     (nonempty : 0 < n) (refinements : Nat → CycleRefinement n)
-    (unsat : ∀ roots, 2 ≤ roots → roots ≤ n →
+    (unsat : ∀ roots, 2 ≤ roots → roots < n →
       (refinedRootFormula ordered n roots maxCycle fuel faces (refinements roots)).Unsat)
     (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x)
     (G : Network (Fin n)) (noCycle : NoDerivativeNegativeCycle G) : ∃ x, fixed G x := by
@@ -272,6 +290,7 @@ theorem refined_root_partition_formula_sound (ordered : Bool) (n maxCycle fuel f
     have hConditions := finite_minimal_conditions H hDisjoint hNoCycle hNoFixed smaller
     have hNormalized := relabel_normalized_unary normal r normalized
     have rootLower := minimum_two_positive_roots H nonempty roots order root hConditions hDisjoint hNoCycle hNoFixed
+    have rootUpper := minimum_root_count_upper H roots bound root hConditions hDisjoint hNoCycle hNoFixed
     have satisfied : ∀ e ∈ refinedRootAssertions ordered n roots maxCycle fuel faces (refinements roots),
         e.evaluate (assignmentOfNetwork H) = true := by
       intro e member
@@ -290,7 +309,7 @@ theorem refined_root_partition_formula_sound (ordered : Bool) (n maxCycle fuel f
           · exact ancestor_count_order_assertions_valid H sorted e ancestors
       · exact refinement_assertions_valid H _ hDisjoint hNoCycle e extra
     exact False.elim (unsat_compilation_refutes _ (shared_unsat_refutes _
-      ((numberFormula_unsat_iff _).mp (unsat roots rootLower bound))) ⟨_,satisfied⟩)
+      ((numberFormula_unsat_iff _).mp (unsat roots rootLower rootUpper))) ⟨_,satisfied⟩)
 
 def rootMain (args : List String) : IO UInt32 := do
   let checkOnly := args.head? == some "--check"
@@ -338,6 +357,7 @@ def rootMain (args : List String) : IO UInt32 := do
 #print axioms root_partition_formula_sound_nonempty
 #print axioms root_partition_formula_sound
 #print axioms minimum_two_positive_roots
+#print axioms minimum_root_count_upper
 
 end AndNet
 

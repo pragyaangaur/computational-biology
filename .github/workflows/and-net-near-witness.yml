@@ -74,10 +74,11 @@ jobs:
             set +e
             if [ "$MODE" = tabu ]; then
               "$RUNNER_TEMP/search" "$RUNNER_TEMP/seed.txt" "$TABU_SECONDS" 571 "$RUNNER_TEMP/result/witness.json" | tee "$RUNNER_TEMP/result/search.log"
+              code=${PIPESTATUS[0]}
             else
               "$RUNNER_TEMP/search" "$RUNNER_TEMP/seed.txt" "${MODE#subset-}" "$SUBSET_SECONDS" 571 "$RUNNER_TEMP/result/witness.json" | tee "$RUNNER_TEMP/result/search.log"
+              code=${PIPESTATUS[0]}
             fi
-            code=${PIPESTATUS[0]}
             set -e
             echo "$code" > "$RUNNER_TEMP/result/status.txt"
             if [ "$code" != 0 ] && [ "$code" != 1 ]; then exit "$code"; fi

@@ -1,0 +1,569 @@
+{
+  "dimension": 11,
+  "source_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50508067787",
+  "seconds_per_template": 180,
+  "faces": 2,
+  "shards": 4,
+  "results": [
+    {
+      "cuts": [
+        2,
+        4,
+        6
+      ],
+      "status": 20,
+      "activation_states": 31,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        2,
+        4,
+        7
+      ],
+      "status": 20,
+      "activation_states": 32,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        2,
+        4,
+        8
+      ],
+      "status": 20,
+      "activation_states": 33,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        2,
+        4,
+        9
+      ],
+      "status": 20,
+      "activation_states": 34,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        2,
+        4,
+        10
+      ],
+      "status": 20,
+      "activation_states": 35,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        2,
+        4,
+        11
+      ],
+      "status": 20,
+      "activation_states": 36,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        2,
+        5,
+        7
+      ],
+      "status": 20,
+      "activation_states": 32,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        2,
+        5,
+        8
+      ],
+      "status": 20,
+      "activation_states": 34,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        2,
+        5,
+        9
+      ],
+      "status": 20,
+      "activation_states": 36,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        2,
+        5,
+        10
+      ],
+      "status": 20,
+      "activation_states": 38,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        2,
+        5,
+        11
+      ],
+      "status": 20,
+      "activation_states": 40,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        2,
+        6,
+        8
+      ],
+      "status": 20,
+      "activation_states": 33,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        2,
+        6,
+        9
+      ],
+      "status": 20,
+      "activation_states": 36,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        2,
+        6,
+        10
+      ],
+      "status": 20,
+      "activation_states": 39,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        2,
+        6,
+        11
+      ],
+      "status": 20,
+      "activation_states": 42,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        2,
+        7,
+        9
+      ],
+      "status": 20,
+      "activation_states": 34,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        2,
+        7,
+        10
+      ],
+      "status": 20,
+      "activation_states": 38,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        2,
+        7,
+        11
+      ],
+      "status": 20,
+      "activation_states": 42,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        2,
+        8,
+        10
+      ],
+      "status": 20,
+      "activation_states": 35,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        2,
+        8,
+        11
+      ],
+      "status": 20,
+      "activation_states": 40,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        2,
+        9,
+        11
+      ],
+      "status": 20,
+      "activation_states": 36,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        3,
+        5,
+        7
+      ],
+      "status": 20,
+      "activation_states": 28,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        3,
+        5,
+        8
+      ],
+      "status": 20,
+      "activation_states": 29,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        3,
+        5,
+        9
+      ],
+      "status": 20,
+      "activation_states": 30,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        3,
+        5,
+        10
+      ],
+      "status": 20,
+      "activation_states": 31,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        3,
+        5,
+        11
+      ],
+      "status": 20,
+      "activation_states": 32,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        3,
+        6,
+        8
+      ],
+      "status": 20,
+      "activation_states": 29,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        3,
+        6,
+        9
+      ],
+      "status": 20,
+      "activation_states": 31,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        3,
+        6,
+        10
+      ],
+      "status": 20,
+      "activation_states": 33,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        3,
+        6,
+        11
+      ],
+      "status": 20,
+      "activation_states": 35,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        3,
+        7,
+        9
+      ],
+      "status": 20,
+      "activation_states": 30,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        3,
+        7,
+        10
+      ],
+      "status": 20,
+      "activation_states": 33,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        3,
+        7,
+        11
+      ],
+      "status": 20,
+      "activation_states": 36,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        3,
+        8,
+        10
+      ],
+      "status": 20,
+      "activation_states": 31,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        3,
+        8,
+        11
+      ],
+      "status": 20,
+      "activation_states": 35,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        3,
+        9,
+        11
+      ],
+      "status": 20,
+      "activation_states": 32,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        4,
+        6,
+        8
+      ],
+      "status": 20,
+      "activation_states": 25,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        4,
+        6,
+        9
+      ],
+      "status": 20,
+      "activation_states": 26,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        4,
+        6,
+        10
+      ],
+      "status": 20,
+      "activation_states": 27,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        4,
+        6,
+        11
+      ],
+      "status": 20,
+      "activation_states": 28,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        4,
+        7,
+        9
+      ],
+      "status": 20,
+      "activation_states": 26,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        4,
+        7,
+        10
+      ],
+      "status": 20,
+      "activation_states": 28,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        4,
+        7,
+        11
+      ],
+      "status": 20,
+      "activation_states": 30,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        4,
+        8,
+        10
+      ],
+      "status": 20,
+      "activation_states": 27,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        4,
+        8,
+        11
+      ],
+      "status": 20,
+      "activation_states": 30,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        4,
+        9,
+        11
+      ],
+      "status": 20,
+      "activation_states": 28,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        5,
+        7,
+        9
+      ],
+      "status": 20,
+      "activation_states": 22,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        5,
+        7,
+        10
+      ],
+      "status": 20,
+      "activation_states": 23,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        5,
+        7,
+        11
+      ],
+      "status": 20,
+      "activation_states": 24,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        5,
+        8,
+        10
+      ],
+      "status": 20,
+      "activation_states": 23,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        5,
+        8,
+        11
+      ],
+      "status": 20,
+      "activation_states": 25,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        5,
+        9,
+        11
+      ],
+      "status": 0,
+      "activation_states": 24,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        6,
+        8,
+        10
+      ],
+      "status": 0,
+      "activation_states": 19,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        6,
+        8,
+        11
+      ],
+      "status": 0,
+      "activation_states": 20,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        6,
+        9,
+        11
+      ],
+      "status": 0,
+      "activation_states": 20,
+      "refinement_rounds": 0
+    },
+    {
+      "cuts": [
+        7,
+        9,
+        11
+      ],
+      "status": 0,
+      "activation_states": 16,
+      "refinement_rounds": 0
+    }
+  ]
+}

@@ -10,6 +10,18 @@
     {
       "merged": [
         0,
+        1
+      ],
+      "subsets": 210,
+      "solver_status_counts": {
+        "0": 117,
+        "20": 93
+      },
+      "max_refinement_rounds": 456
+    },
+    {
+      "merged": [
+        0,
         2
       ],
       "subsets": 210,
@@ -18,6 +30,18 @@
         "20": 125
       },
       "max_refinement_rounds": 457
+    },
+    {
+      "merged": [
+        0,
+        5
+      ],
+      "subsets": 210,
+      "solver_status_counts": {
+        "0": 133,
+        "20": 77
+      },
+      "max_refinement_rounds": 498
     }
   ]
 }

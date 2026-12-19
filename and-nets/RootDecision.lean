@@ -293,7 +293,7 @@ theorem root_known_value_valid (G : Network (Fin n)) (roots : Nat)
           decide (if ancestors then Reach G.positive j target else G.negative j target)) sources
         omega
       · contradiction
-  | unionReach _ _ _ _ | unionRank _ _ _ _ | unionColor _ _ _ | activationRank _ _ _ _ | activationColor _ _ _ | face _ _ | faceRank _ _ _ _ | faceColor _ _ _ => contradiction
+  | zeroAlternateReach _ _ | unionReach _ _ _ _ | unionRank _ _ _ _ | unionColor _ _ _ | activationRank _ _ _ _ | activationColor _ _ _ | face _ _ | faceRank _ _ _ _ | faceColor _ _ _ => contradiction
 
 def compactAssertions (n roots : Nat) (base : List (Expr (InputAtom (Fin n)))) : List (Expr (InputAtom (Fin n))) :=
   (base.map (Expr.simplifyWith (rootKnownValue roots))).filter
@@ -991,14 +991,14 @@ def omittedBlockerAssertions (n : Nat) : List (Expr (InputAtom (Fin n))) :=
       .and (.constant (decide (j ≠ k))) (.and (omittedBlockerExpression n v j i)
         (omittedBlockerExpression n v k i)))
 
-theorem omitted_blocker_assertions_valid (G : Network (Fin n))
-    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+/-- The selected singleton zero face has all free equations satisfied and
+its clamped equation has output one in a minimum counterexample. -/
+theorem selected_zero_face_output (G : Network (Fin n)) (v : Fin n)
     (noCycle : NoDerivativeNegativeCycle G) (noFixed : ∀ x, ¬ fixed G x)
     (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x) :
-    ∀ e ∈ omittedBlockerAssertions n, e.evaluate (assignmentOfNetwork G) = true := by
+    ¬ selectedFace G [(v,false)] v ∧ output G (selectedFace G [(v,false)]) v ∧
+      (∀ i, i ≠ v → (output G (selectedFace G [(v,false)]) i ↔ selectedFace G [(v,false)] i)) := by
   classical
-  intro e member
-  obtain ⟨v,_,rfl⟩ := List.mem_map.mp member
   let x := selectedFace G [(v,false)]
   have chosen : FaceChoice G [(v,false)] x := by
     simpa [x] using selected_face_valid G [v] (fun _ => false) (by simp) noCycle smaller
@@ -1021,6 +1021,18 @@ theorem omitted_blocker_assertions_valid (G : Network (Fin n))
     · subst i
       exact ⟨fun h => False.elim (absent h),fun h => False.elim (zeroV h)⟩
     · exact free i same
+  exact ⟨zeroV,outV,free⟩
+
+theorem omitted_blocker_assertions_valid (G : Network (Fin n))
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G) (noFixed : ∀ x, ¬ fixed G x)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x) :
+    ∀ e ∈ omittedBlockerAssertions n, e.evaluate (assignmentOfNetwork G) = true := by
+  classical
+  intro e member
+  obtain ⟨v,_,rfl⟩ := List.mem_map.mp member
+  let x := selectedFace G [(v,false)]
+  obtain ⟨zeroV,outV,free⟩ := selected_zero_face_output G v noCycle noFixed smaller
   let optional : Fin n → Prop := fun j => (∃ z, G.positive j z) ∧ ¬ G.positive j v
   let blocker : Fin n → Fin n → Prop := fun i j =>
     (G.positive j i ∧ ¬ x j) ∨ (G.negative j i ∧ x j)
@@ -1045,6 +1057,143 @@ theorem omitted_blocker_assertions_valid (G : Network (Fin n))
 def blockerRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
   (cooccurringRootAssertions n roots maxCycle fuel faces ++
     ((List.finRange n).flatMap fun v => symbolicFace n [v] (fun _ => false))) ++ omittedBlockerAssertions n
+
+def zeroAlternateReachAtom (v i : V) : Expr (InputAtom V) := .atom (.zeroAlternateReach v i)
+
+theorem zero_alternate_reach_atom_iff (G : Network V) (v i : V) :
+    (zeroAlternateReachAtom v i).evaluate (assignmentOfNetwork G) = true ↔ zeroFaceAlternateReach G v i := by
+  classical
+  simp [zeroAlternateReachAtom, Expr.evaluate, assignmentOfNetwork]
+
+def zeroAlternateStateExpr (n : Nat) (v j : Fin n) : Expr (InputAtom (Fin n)) :=
+  .or (positiveAtom j v) (.and (omittedPositiveSourceExpression n v j) (faceAtom [(v,false)] j))
+
+theorem zero_alternate_state_iff (G : Network (Fin n)) (v j : Fin n) :
+    (zeroAlternateStateExpr n v j).evaluate (assignmentOfNetwork G) = true ↔
+      optionalActivationState G v (selectedFace G [(v,false)]) (omittedPositiveSource G v) j := by
+  simp [zeroAlternateStateExpr, Expr.evaluate, Bool.or_eq_true, Bool.and_eq_true, positive_atom_iff,
+    omitted_positive_source_expression_iff, face_atom_iff, optionalActivationState, omittedPositiveSource]
+
+def zeroAlternateEdgeExpr (n : Nat) (v a b : Fin n) : Expr (InputAtom (Fin n)) :=
+  let left := faceAtom [(v,false)] a
+  let right := faceAtom [(v,false)] b
+  let requirements := localRequirementsExpr n (zeroAlternateStateExpr n v) a b
+  .or (.and (.and (positiveAtom a b) requirements)
+    (.or (.and left right) (.and (.not left) (.not right))))
+    (.and (.and (negativeAtom a b) requirements)
+    (.or (.and left (.not right)) (.and (.not left) right)))
+
+theorem zero_alternate_edge_iff (G : Network (Fin n)) (v a b : Fin n) :
+    (zeroAlternateEdgeExpr n v a b).evaluate (assignmentOfNetwork G) = true ↔
+      alternatingLocalEdge G (selectedFace G [(v,false)])
+        (optionalActivationState G v (selectedFace G [(v,false)]) (omittedPositiveSource G v)) a b := by
+  classical
+  by_cases left : selectedFace G [(v,false)] a <;> by_cases right : selectedFace G [(v,false)] b <;>
+    simp [zeroAlternateEdgeExpr, Expr.evaluate, Bool.eq_false_iff, positive_atom_iff, negative_atom_iff,
+      face_atom_iff, local_requirements_expr_iff G _ _ (zero_alternate_state_iff G v),
+      alternatingLocalEdge, positiveLocal, negativeLocal, LocalRequirements, left, right]
+
+def zeroAlternateClosureAssertions (n : Nat) (v : Fin n) : List (Expr (InputAtom (Fin n))) :=
+  ([zeroAlternateReachAtom v v] ++ (List.finRange n).map fun j =>
+    .or (.not (zeroAlternateReachAtom v j)) (.not (edgeExpression (j,v)))) ++
+    ((List.finRange n).flatMap fun a => (List.finRange n).map fun b =>
+      .or (.not (zeroAlternateReachAtom v a)) (.or (.not (zeroAlternateEdgeExpr n v a b)) (zeroAlternateReachAtom v b)))
+
+theorem zero_alternate_closure_assertions_valid (G : Network (Fin n)) (v : Fin n)
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G) (noFixed : ∀ x, ¬ fixed G x)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x) :
+    ∀ e ∈ zeroAlternateClosureAssertions n v, e.evaluate (assignmentOfNetwork G) = true := by
+  classical
+  obtain ⟨zeroV,outV,_⟩ := selected_zero_face_output G v noCycle noFixed smaller
+  have cover : ∀ j i, G.positive j i → omittedPositiveSource G v j ∨ G.positive j v := by
+    intro j i edge
+    by_cases present : G.positive j v
+    · exact Or.inr present
+    · exact Or.inl ⟨⟨i,edge⟩,present⟩
+  obtain ⟨noPositive,noNegative⟩ := optional_alternating_reach_avoids_inputs G v _ zeroV outV
+    (omittedPositiveSource G v) cover disjoint noCycle
+  intro e member
+  rcases List.mem_append.mp member with base | transition
+  · rcases List.mem_append.mp base with initial | avoidance
+    · have same := List.mem_singleton.mp initial
+      subst e
+      exact (zero_alternate_reach_atom_iff G v v).mpr (Reach.refl v)
+    · obtain ⟨j,_,rfl⟩ := List.mem_map.mp avoidance
+      simp only [Expr.evaluate, Bool.or_eq_true]
+      by_cases reachable : zeroFaceAlternateReach G v j
+      · apply Or.inr
+        have absent : (edgeExpression (j,v)).evaluate (assignmentOfNetwork G) = false := by
+          apply Bool.eq_false_iff.mpr
+          intro input
+          rcases (edge_expr_network G j v).mp input with positive | negative
+          · exact noPositive j positive reachable
+          · exact noNegative j negative reachable
+        rw [absent]
+        rfl
+      · apply Or.inl
+        rw [Bool.eq_false_iff.mpr (fun h => reachable ((zero_alternate_reach_atom_iff G v j).mp h))]
+        rfl
+  · obtain ⟨a,_,rest⟩ := List.mem_flatMap.mp transition
+    obtain ⟨b,_,rfl⟩ := List.mem_map.mp rest
+    simp only [Expr.evaluate, Bool.or_eq_true]
+    by_cases reachable : (zeroAlternateReachAtom v a).evaluate (assignmentOfNetwork G) = true
+    · apply Or.inr
+      by_cases edge : (zeroAlternateEdgeExpr n v a b).evaluate (assignmentOfNetwork G) = true
+      · apply Or.inr
+        exact (zero_alternate_reach_atom_iff G v b).mpr
+          (Reach.trans ((zero_alternate_reach_atom_iff G v a).mp reachable)
+            (Reach.cons ((zero_alternate_edge_iff G v a b).mp edge) (Reach.refl b)))
+      · apply Or.inl
+        rw [Bool.eq_false_iff.mpr edge]
+        rfl
+    · apply Or.inl
+      rw [Bool.eq_false_iff.mpr reachable]
+      rfl
+
+def reachableBlockerPairAssertion (n : Nat) (v : Fin n) : Expr (InputAtom (Fin n)) :=
+  Expr.any ((List.finRange n).flatMap fun i => (List.finRange n).flatMap fun j =>
+    (List.finRange n).map fun k => .and (.not (zeroAlternateReachAtom v i))
+      (.and (.constant (decide (j ≠ k))) (.and
+        (.and (zeroAlternateReachAtom v j) (omittedBlockerExpression n v j i))
+        (.and (zeroAlternateReachAtom v k) (omittedBlockerExpression n v k i)))))
+
+theorem reachable_blocker_pair_assertion_valid (G : Network (Fin n)) (v : Fin n)
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G) (noFixed : ∀ x, ¬ fixed G x)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x) :
+    (reachableBlockerPairAssertion n v).evaluate (assignmentOfNetwork G) = true := by
+  classical
+  let x := selectedFace G [(v,false)]
+  let optional := omittedPositiveSource G v
+  let blocker : Fin n → Fin n → Prop := fun i j =>
+    (G.positive j i ∧ ¬ x j) ∨ (G.negative j i ∧ x j)
+  obtain ⟨zeroV,outV,free⟩ := selected_zero_face_output G v noCycle noFixed smaller
+  have cover : ∀ j i, G.positive j i → optional j ∨ G.positive j v := by
+    intro j i edge
+    by_cases present : G.positive j v
+    · exact Or.inr present
+    · exact Or.inl ⟨⟨i,edge⟩,present⟩
+  have pair : ∃ i j k, ¬ zeroFaceAlternateReach G v i ∧ j ≠ k ∧
+      (zeroFaceAlternateReach G v j ∧ optional j ∧ blocker i j) ∧
+      (zeroFaceAlternateReach G v k ∧ optional k ∧ blocker i k) := by
+    apply Classical.byContradiction
+    intro absent
+    have unique : ∀ i j k, ¬ optionalAlternatingReach G v x optional i →
+        optionalAlternatingReach G v x optional j → optionalAlternatingReach G v x optional k →
+        optional j → optional k → blocker i j → blocker i k → j = k := by
+      intro i j k outside rj rk oj ok bj bk
+      apply Classical.byContradiction
+      intro different
+      exact absent ⟨i,j,k,outside,different,⟨rj,oj,bj⟩,⟨rk,ok,bk⟩⟩
+    obtain ⟨y,h⟩ := isolated_reachable_optional_blockers_fixed G v x zeroV outV free optional cover unique disjoint noCycle smaller
+    exact noFixed y h
+  simpa [reachableBlockerPairAssertion, Expr.any_evaluate, List.any_eq_true, Expr.evaluate, Bool.eq_false_iff,
+    zero_alternate_reach_atom_iff, omitted_blocker_expression_iff, optional, omittedPositiveSource, blocker, x] using pair
+
+def reachableBlockerRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
+  blockerRootAssertions n roots maxCycle fuel faces ++ ((List.finRange n).flatMap fun v =>
+    zeroAlternateClosureAssertions n v ++ [reachableBlockerPairAssertion n v])
 
 def missingParityRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
   parityRootAssertions n roots maxCycle fuel faces ++ twoMissingPositiveRowAssertions n
@@ -1315,9 +1464,10 @@ def rootMain (args : List String) : IO UInt32 := do
   let missing := rest.head? == some "--missing-sources" || flatMissing || naryMissing
   let missingParity := rest.head? == some "--missing-parity"
   let cooccurring := rest.head? == some "--cooccurring-sources"
+  let reachableBlockers := rest.head? == some "--nary-reachable-blockers"
   let naryBlockers := rest.head? == some "--nary-omitted-blockers"
   let flatBlockers := rest.head? == some "--flat-omitted-blockers"
-  let blockers := rest.head? == some "--omitted-blockers" || flatBlockers || naryBlockers
+  let blockers := rest.head? == some "--omitted-blockers" || flatBlockers || naryBlockers || reachableBlockers
   let rest := if strong || ordered || degree || pair || lex || compact || counter || exactReach || rootFaces || singletonFaces || source || state || activation || union || sink || sinkUnion || sourceThree || sourceThreeUnion || parity || missing || missingParity || cooccurring || blockers then rest.drop 1 else rest
   match rest with
   | [dimension, rootCount, maxCycle, fuel, faces, path] =>
@@ -1326,7 +1476,8 @@ def rootMain (args : List String) : IO UInt32 := do
     let some k := maxCycle.toNat? | throw (IO.userError "Expected maximum cycle length")
     let some depth := fuel.toNat? | throw (IO.userError "Expected positive reachability depth")
     let some faceDepth := faces.toNat? | throw (IO.userError "Expected face depth")
-    let assertions := if blockers then blockerRootAssertions n roots k depth faceDepth
+    let assertions := if reachableBlockers then reachableBlockerRootAssertions n roots k depth faceDepth
+      else if blockers then blockerRootAssertions n roots k depth faceDepth
       else if cooccurring then cooccurringRootAssertions n roots k depth faceDepth
       else if missingParity then missingParityRootAssertions n roots k depth faceDepth
       else if missing then missingRootAssertions n roots k depth faceDepth
@@ -1357,7 +1508,7 @@ def rootMain (args : List String) : IO UInt32 := do
     let assertions := match split with
       | some mask => assertions ++ rootSplitAssertions n roots mask
       | none => assertions
-    let raw := if naryMissing || naryBlockers then compileNaryAssertions assertions
+    let raw := if naryMissing || naryBlockers || reachableBlockers then compileNaryAssertions assertions
       else if flatMissing || flatBlockers then compileFlatAssertions assertions else compileSharedAssertions assertions
     if mapOnly then
       exportNetworkMap n raw path
@@ -1373,7 +1524,7 @@ def rootMain (args : List String) : IO UInt32 := do
     IO.println s!"{formula.numLiterals} variables, {formula.clauses.size} clauses"
     return 0
   | _ =>
-    IO.eprintln "Usage: root_decision [--check|--map] [--refine FILE] [--split MASK] [--strong|--ordered|--degree|--pair|--lex|--compact|--counter|--exact|--root-faces|--singleton-faces|--source|--state-ranks|--activation-ranks|--union-ranks|--sink|--sink-union|--source-three|--source-three-union|--parity-closure|--missing-sources|--missing-parity|--cooccurring-sources|--omitted-blockers|--flat-missing-sources|--flat-omitted-blockers|--nary-missing-sources|--nary-omitted-blockers] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
+    IO.eprintln "Usage: root_decision [--check|--map] [--refine FILE] [--split MASK] [--strong|--ordered|--degree|--pair|--lex|--compact|--counter|--exact|--root-faces|--singleton-faces|--source|--state-ranks|--activation-ranks|--union-ranks|--sink|--sink-union|--source-three|--source-three-union|--parity-closure|--missing-sources|--missing-parity|--cooccurring-sources|--omitted-blockers|--flat-missing-sources|--flat-omitted-blockers|--nary-missing-sources|--nary-omitted-blockers|--nary-reachable-blockers] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
     return 2
 
 #print axioms degree_root_partition_formula_sound

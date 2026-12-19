@@ -260,6 +260,7 @@ def replayRootCase (n roots : Nat) (parts : List String) : IO (Option (RootCaseC
         | "flat-blocker-root" => some .flatBlockers
         | "nary-missing-root" => some .naryMissing
         | "nary-blocker-root" => some .naryBlockers
+        | "nary-reachable-blocker-root" => some .naryReachableBlockers
         | _ => none
       pure (mode,maxCycle,fuel,faces,path,variant)
     | [mode,maxCycle,fuel,faces,refinementPath,path] => do

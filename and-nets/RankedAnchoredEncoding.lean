@@ -109,7 +109,7 @@ theorem anchor_known_value_valid (G : Network (Fin n)) (anchor : LabeledAnchor G
       subst j
       exact (ancestor_atom_iff H i i).mpr (Reach.refl i)
     · contradiction
-  | unionReach _ _ _ _ | unionRank _ _ _ _ | unionColor _ _ _ | activationRank _ _ _ _ | activationColor _ _ _ | face _ _ | faceRank _ _ _ _ | faceColor _ _ _ | threshold _ _ _ _ => contradiction
+  | zeroAlternateReach _ _ | unionReach _ _ _ _ | unionRank _ _ _ _ | unionColor _ _ _ | activationRank _ _ _ _ | activationColor _ _ _ | face _ _ | faceRank _ _ _ _ | faceColor _ _ _ | threshold _ _ _ _ => contradiction
 
 def anchorFixedLiterals (p : AnchorParameters n) : List (Expr (InputAtom (Fin n))) :=
   ((List.finRange n).flatMap fun i => (List.finRange n).flatMap fun j =>

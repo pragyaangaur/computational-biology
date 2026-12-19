@@ -24,6 +24,7 @@ inductive InputAtom (V : Type) where
   | unionRank (data : List (V × Option V)) (bound : Nat) (vertex : V) (threshold : Nat)
   | unionColor (data : List (V × Option V)) (bound : Nat) (vertex : V)
   | unionReach (data : List (V × Option V)) (source target : V) (parity : Bool)
+  | zeroAlternateReach (clamped target : V)
   deriving DecidableEq, Hashable
 
 def networkOfAssignment (assignment : InputAtom V → Bool) : Network V where
@@ -64,6 +65,23 @@ noncomputable def selectedUnionRanking (G : Network V) (data : List (V × Option
     (positiveLocal G (unionActivationState G data)) (negativeLocal G (unionActivationState G data))
     bound labeling.1 labeling.2)
 
+/-- Preserve the clamped row's positive inputs and optionally activate other
+positive sources according to a chosen zero-face fixed point. -/
+def optionalActivationState (G : Network V) (v : V) (x optional : V → Prop) (i : V) : Prop :=
+  G.positive i v ∨ (optional i ∧ x i)
+
+def alternatingLocalEdge (G : Network V) (x active : V → Prop) (a b : V) : Prop :=
+  (positiveLocal G active a b ∧ (x a ↔ x b)) ∨ (negativeLocal G active a b ∧ (x a ↔ ¬ x b))
+
+def optionalAlternatingReach (G : Network V) (v : V) (x optional : V → Prop) (i : V) : Prop :=
+  Reach (alternatingLocalEdge G x (optionalActivationState G v x optional)) v i
+
+def omittedPositiveSource (G : Network V) (v j : V) : Prop :=
+  (∃ z, G.positive j z) ∧ ¬ G.positive j v
+
+noncomputable def zeroFaceAlternateReach (G : Network V) (v i : V) : Prop :=
+  optionalAlternatingReach G v (selectedFace G [(v,false)]) (omittedPositiveSource G v) i
+
 noncomputable def assignmentOfNetwork (G : Network V) : InputAtom V → Bool := by
   classical
   exact fun atom => match atom with
@@ -82,6 +100,7 @@ noncomputable def assignmentOfNetwork (G : Network V) : InputAtom V → Bool := 
     | .unionReach data source target parity => decide (SignedWalk
         (positiveLocal G (unionActivationState G data)) (negativeLocal G (unionActivationState G data))
         source target parity)
+    | .zeroAlternateReach v i => decide (zeroFaceAlternateReach G v i)
 
 theorem assignment_network_inverse (G : Network V) : networkOfAssignment (assignmentOfNetwork G) = G := by
   classical

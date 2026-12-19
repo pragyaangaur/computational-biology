@@ -7,15 +7,86 @@ public import SinglePositiveTarget
 
 namespace AndNet
 
-/-- A row's positive inputs can be preserved while extending a zero-face
-fixed point if no row has two blocking literals from optional positive sources
-at that fixed point. -/
-theorem isolated_optional_blockers_fixed (G : Network (Fin n)) (v : Fin n)
+/-- An alternating walk from a clamped zero coordinate cannot reach any of
+its signed input sources, because that input would close a negative local walk. -/
+theorem optional_alternating_reach_avoids_inputs (G : Network (Fin n)) (v : Fin n)
+    (x : Fin n → Prop) (zeroV : ¬ x v) (outV : output G x v)
+    (optional : Fin n → Prop)
+    (cover : ∀ j i, G.positive j i → optional j ∨ G.positive j v)
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G) :
+    (∀ i, G.positive i v → ¬ optionalAlternatingReach G v x optional i) ∧
+    (∀ i, G.negative i v → ¬ optionalAlternatingReach G v x optional i) := by
+  classical
+  let active := optionalActivationState G v x optional
+  have activeTrue : ∀ i, active i → x i := by
+    rintro i (positive | ⟨_,trueI⟩)
+    · exact outV.1 i positive
+    · exact trueI
+  have sourceActive : ∀ j i, G.positive j i → x j → active j := by
+    intro j i positive trueJ
+    rcases cover j i positive with opt | input
+    · exact Or.inr ⟨opt,trueJ⟩
+    · exact Or.inl input
+  let edge := alternatingLocalEdge G x active
+
+  have close : ∀ a b, Reach edge a b →
+      SignedWalk (positiveLocal G active) (negativeLocal G active) b v (!decide (x b)) →
+      SignedWalk (positiveLocal G active) (negativeLocal G active) a v (!decide (x a)) := by
+    intro a b path
+    induction path with
+    | refl => intro tail; exact tail
+    | @cons a b c arc path ih =>
+      intro tail
+      rcases arc with ⟨positive,same⟩ | ⟨negative,opposite⟩
+      · have bits : decide (x a) = decide (x b) := by
+          apply Bool.eq_iff_iff.mpr
+          simpa using same
+        rw [bits]
+        exact SignedWalk.pos positive (ih tail)
+      · have bits : decide (x a) = !(decide (x b)) := by
+          apply Bool.eq_iff_iff.mpr
+          simpa using opposite
+        rw [bits]
+        exact SignedWalk.neg negative (ih tail)
+
+  have noPositiveReach : ∀ i, G.positive i v → ¬ Reach edge v i := by
+    intro i positive path
+    have closing : positiveLocal G active i v :=
+      ⟨positive,fun j _ input => Or.inl input,
+        fun j _ negative present => outV.2 j negative (activeTrue j present)⟩
+    have last : SignedWalk (positiveLocal G active) (negativeLocal G active) i v false :=
+      SignedWalk.pos closing (SignedWalk.nil v)
+    have tail : SignedWalk (positiveLocal G active) (negativeLocal G active) i v (!decide (x i)) := by
+      simpa [outV.1 i positive] using last
+    have cycle := close v i path tail
+    exact no_local_negative_walk_of_derivative G noCycle disjoint active v
+      (by simpa [zeroV] using cycle)
+  have noNegativeReach : ∀ i, G.negative i v → ¬ Reach edge v i := by
+    intro i negative path
+    have closing : negativeLocal G active i v :=
+      ⟨negative,fun j _ positive => sourceActive j v positive (outV.1 j positive),
+        fun j _ neg present => outV.2 j neg (activeTrue j present)⟩
+    have last : SignedWalk (positiveLocal G active) (negativeLocal G active) i v true :=
+      SignedWalk.neg closing (SignedWalk.nil v)
+    have tail : SignedWalk (positiveLocal G active) (negativeLocal G active) i v (!decide (x i)) := by
+      simpa [outV.2 i negative] using last
+    have cycle := close v i path tail
+    exact no_local_negative_walk_of_derivative G noCycle disjoint active v
+      (by simpa [zeroV] using cycle)
+
+  exact ⟨noPositiveReach,noNegativeReach⟩
+
+/-- Extend a zero-face fixed point if every row outside the alternating
+reachable set has at most one reachable blocker from an optional source. -/
+theorem isolated_reachable_optional_blockers_fixed (G : Network (Fin n)) (v : Fin n)
     (x : Fin n → Prop) (zeroV : ¬ x v) (outV : output G x v)
     (freeX : ∀ i, i ≠ v → (output G x i ↔ x i))
     (optional : Fin n → Prop)
     (cover : ∀ j i, G.positive j i → optional j ∨ G.positive j v)
-    (unique : ∀ i j k, optional j → optional k →
+    (unique : ∀ i j k, ¬ optionalAlternatingReach G v x optional i →
+      optionalAlternatingReach G v x optional j → optionalAlternatingReach G v x optional k →
+      optional j → optional k →
       ((G.positive j i ∧ ¬ x j) ∨ (G.negative j i ∧ x j)) →
       ((G.positive k i ∧ ¬ x k) ∨ (G.negative k i ∧ x k)) → j = k)
     (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
@@ -26,7 +97,7 @@ theorem isolated_optional_blockers_fixed (G : Network (Fin n)) (v : Fin n)
   by_cases found : ∃ x, fixed G x
   · exact found
   · exfalso
-    let active : Fin n → Prop := fun i => G.positive i v ∨ (optional i ∧ x i)
+    let active := optionalActivationState G v x optional
     have activeTrue : ∀ i, active i → x i := by
       rintro i (positive | ⟨_,trueI⟩)
       · exact outV.1 i positive
@@ -36,54 +107,10 @@ theorem isolated_optional_blockers_fixed (G : Network (Fin n)) (v : Fin n)
       rcases cover j i positive with opt | input
       · exact Or.inr ⟨opt,trueJ⟩
       · exact Or.inl input
-    let edge : Fin n → Fin n → Prop := fun a b =>
-      (positiveLocal G active a b ∧ (x a ↔ x b)) ∨
-        (negativeLocal G active a b ∧ (x a ↔ ¬ x b))
+    let edge := alternatingLocalEdge G x active
 
-    have close : ∀ a b, Reach edge a b →
-        SignedWalk (positiveLocal G active) (negativeLocal G active) b v (!decide (x b)) →
-        SignedWalk (positiveLocal G active) (negativeLocal G active) a v (!decide (x a)) := by
-      intro a b path
-      induction path with
-      | refl => intro tail; exact tail
-      | @cons a b c arc path ih =>
-        intro tail
-        rcases arc with ⟨positive,same⟩ | ⟨negative,opposite⟩
-        · have bits : decide (x a) = decide (x b) := by
-            apply Bool.eq_iff_iff.mpr
-            simpa using same
-          rw [bits]
-          exact SignedWalk.pos positive (ih tail)
-        · have bits : decide (x a) = !(decide (x b)) := by
-            apply Bool.eq_iff_iff.mpr
-            simpa using opposite
-          rw [bits]
-          exact SignedWalk.neg negative (ih tail)
-
-    have noPositiveReach : ∀ i, G.positive i v → ¬ Reach edge v i := by
-      intro i positive path
-      have closing : positiveLocal G active i v :=
-        ⟨positive,fun j _ input => Or.inl input,
-          fun j _ negative present => outV.2 j negative (activeTrue j present)⟩
-      have last : SignedWalk (positiveLocal G active) (negativeLocal G active) i v false :=
-        SignedWalk.pos closing (SignedWalk.nil v)
-      have tail : SignedWalk (positiveLocal G active) (negativeLocal G active) i v (!decide (x i)) := by
-        simpa [outV.1 i positive] using last
-      have cycle := close v i path tail
-      exact no_local_negative_walk_of_derivative G noCycle disjoint active v
-        (by simpa [zeroV] using cycle)
-    have noNegativeReach : ∀ i, G.negative i v → ¬ Reach edge v i := by
-      intro i negative path
-      have closing : negativeLocal G active i v :=
-        ⟨negative,fun j _ positive => sourceActive j v positive (outV.1 j positive),
-          fun j _ neg present => outV.2 j neg (activeTrue j present)⟩
-      have last : SignedWalk (positiveLocal G active) (negativeLocal G active) i v true :=
-        SignedWalk.neg closing (SignedWalk.nil v)
-      have tail : SignedWalk (positiveLocal G active) (negativeLocal G active) i v (!decide (x i)) := by
-        simpa [outV.2 i negative] using last
-      have cycle := close v i path tail
-      exact no_local_negative_walk_of_derivative G noCycle disjoint active v
-        (by simpa [zeroV] using cycle)
+    obtain ⟨noPositiveReach,noNegativeReach⟩ := optional_alternating_reach_avoids_inputs
+      G v x zeroV outV optional cover disjoint noCycle
 
     let clamp : Fin n → Prop := fun i => i = v ∨ ¬ Reach edge v i
     let values : Fin n → Prop := fun i => i = v ∨ x i
@@ -144,14 +171,16 @@ theorem isolated_optional_blockers_fixed (G : Network (Fin n)) (v : Fin n)
                   rcases cover k i other with opt | input
                   · by_cases trueK : x k
                     · exact Or.inr ⟨opt,trueK⟩
-                    · exact False.elim (ne (unique i k j opt optJ (Or.inl ⟨other,trueK⟩)
-                        (Or.inl ⟨positive,trueJ⟩)))
+                    · have reachesK := changed k (fun h => trueK (h.mp (outY.1 k other)))
+                      exact False.elim (ne (unique i k j reachable reachesK reachesJ opt optJ
+                        (Or.inl ⟨other,trueK⟩) (Or.inl ⟨positive,trueJ⟩)))
                   · exact Or.inl input
                 · intro k ne negative present
                   rcases present with input | ⟨opt,trueK⟩
                   · exact outY.2 k negative (yP k input)
-                  · exact ne (unique i k j opt optJ (Or.inr ⟨negative,trueK⟩)
-                        (Or.inl ⟨positive,trueJ⟩))
+                  · have reachesK := changed k (fun h => outY.2 k negative (h.mpr trueK))
+                    exact ne (unique i k j reachable reachesK reachesJ opt optJ
+                      (Or.inr ⟨negative,trueK⟩) (Or.inl ⟨positive,trueJ⟩))
               have step : edge j i := Or.inl ⟨localArc,
                 ⟨fun h => False.elim (trueJ h),fun h => False.elim (zeroI h)⟩⟩
               exact reachable (Reach.trans reachesJ (Reach.cons step (Reach.refl i)))
@@ -167,7 +196,10 @@ theorem isolated_optional_blockers_fixed (G : Network (Fin n)) (v : Fin n)
               intro t present negativeT
               rcases present with input | ⟨other,trueT⟩
               · exact False.elim (outY.2 t negativeT (yP t input))
-              · exact unique i t k other opt (Or.inr ⟨negativeT,trueT⟩) (Or.inr ⟨neg,trueK⟩)
+              · have reachesT := changed t (fun h => outY.2 t negativeT (h.mpr trueT))
+                have reachesK := changed k (fun h => outY.2 k neg (h.mpr trueK))
+                exact unique i t k reachable reachesT reachesK other opt
+                  (Or.inr ⟨negativeT,trueT⟩) (Or.inr ⟨neg,trueK⟩)
             · refine ⟨j,negative,trueX,outY.2 j negative,?_⟩
               intro t present negativeT
               rcases present with input | ⟨opt,trueT⟩
@@ -205,6 +237,24 @@ theorem isolated_optional_blockers_fixed (G : Network (Fin n)) (v : Fin n)
             have step : edge j i := Or.inr ⟨localArc,
               ⟨fun h => False.elim (falseX h),fun h => False.elim (h trueX)⟩⟩
             exact reachable (Reach.trans reachesJ (Reach.cons step (Reach.refl i)))
+
+/-- Ordinary blocker uniqueness implies uniqueness of the reachable blockers. -/
+theorem isolated_optional_blockers_fixed (G : Network (Fin n)) (v : Fin n)
+    (x : Fin n → Prop) (zeroV : ¬ x v) (outV : output G x v)
+    (freeX : ∀ i, i ≠ v → (output G x i ↔ x i))
+    (optional : Fin n → Prop)
+    (cover : ∀ j i, G.positive j i → optional j ∨ G.positive j v)
+    (unique : ∀ i j k, optional j → optional k →
+      ((G.positive j i ∧ ¬ x j) ∨ (G.negative j i ∧ x j)) →
+      ((G.positive k i ∧ ¬ x k) ∨ (G.negative k i ∧ x k)) → j = k)
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m),
+      NoDerivativeNegativeCycle H → ∃ x, fixed H x) : ∃ x, fixed G x :=
+  isolated_reachable_optional_blockers_fixed G v x zeroV outV freeX optional cover
+    (fun i j k _ _ _ => unique i j k) disjoint noCycle smaller
+
+#print axioms isolated_reachable_optional_blockers_fixed
 
 /-- The state-independent condition is a consequence of blocker uniqueness. -/
 theorem isolated_optional_sources_fixed (G : Network (Fin n)) (v : Fin n)

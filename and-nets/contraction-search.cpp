@@ -102,7 +102,7 @@ int main(int argc, char** argv) {
     const std::string mode = argc >= 6 ? argv[5] : "merged";
     const bool structural = argc >= 7 && std::string(argv[6]) == "minimum-closure";
     if (argc >= 7 && !structural) return 2;
-    const int width = mode == "merged" ? 0 : mode == "extra-row" ? 1 : mode == "two-rows" ? 2 : mode == "three-rows" ? 3 : -1;
+    const int width = mode == "merged" ? 0 : mode == "extra-row" ? 1 : mode == "two-rows" ? 2 : mode == "three-rows" ? 3 : mode == "four-rows" ? 4 : -1;
     if (width < 0) return 2;
     int best = 1 << 30;
     std::vector<std::pair<int, int>> pairs;

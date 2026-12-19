@@ -4,7 +4,7 @@ on:
     inputs:
       rows:
         type: choice
-        options: [two-rows, three-rows]
+        options: [two-rows, three-rows, four-rows]
         default: two-rows
       seconds_per_case:
         type: number

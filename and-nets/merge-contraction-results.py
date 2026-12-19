@@ -63,7 +63,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('directory', type=Path)
     parser.add_argument('run')
-    parser.add_argument('width', type=int, choices=[2, 3])
+    parser.add_argument('width', type=int, choices=[2, 3, 4])
     parser.add_argument('seconds', type=int)
     args = parser.parse_args()
     merge(args.directory, args.run, args.width, args.seconds)

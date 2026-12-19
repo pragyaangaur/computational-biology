@@ -11,6 +11,7 @@ public import CycleRefinement
 public import NegativeOnly
 public import SinglePositiveTarget
 public import SinglePositiveSource
+public import SinglePositiveSink
 public import ActivationCoverage
 public import RootLexOrdering
 public import ExprSimplification
@@ -720,12 +721,57 @@ theorem refined_root_partition_formula_sound (ordered : Bool) (n maxCycle fuel f
     exact False.elim (unsat_compilation_refutes _ (shared_unsat_refutes _
       ((numberFormula_unsat_iff _).mp (unsat roots rootLower rootUpper))) ⟨_,satisfied⟩)
 
+/-- Every candidate positive sink must fail to receive a positive path
+from at least one positive-input target. -/
+def twoPositiveSinkAssertions (n roots : Nat) : List (Expr (InputAtom (Fin n))) :=
+  (List.finRange n).map fun v => Expr.any
+    (((List.finRange n).filter fun i => roots ≤ i.val).map fun i => .not (ancestorAtom i v))
+
+theorem two_positive_sink_assertions_valid (G : Network (Fin n)) (roots : Nat)
+    (root : ∀ i, (∀ u, ¬ G.positive u i) ↔ i.val < roots)
+    (conditions : FiniteMinimalConditions G)
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G) (noFixed : ∀ x, ¬ fixed G x)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x) :
+    ∀ e ∈ twoPositiveSinkAssertions n roots, e.evaluate (assignmentOfNetwork G) = true := by
+  classical
+  intro e member
+  obtain ⟨v,_,rfl⟩ := List.mem_map.mp member
+  have other : ∃ i, roots ≤ i.val ∧ ¬ Reach G.positive i v := by
+    apply Classical.byContradiction
+    intro absent
+    have single : ∀ j i, G.positive j i → Reach G.positive i v := by
+      intro j i positive
+      have nonroot : roots ≤ i.val := by
+        by_cases before : i.val < roots
+        · exact False.elim ((root i).mpr before j positive)
+        · omega
+      by_cases reach : Reach G.positive i v
+      · exact reach
+      · exact False.elim (absent ⟨i,nonroot,reach⟩)
+    obtain ⟨x,h⟩ := single_positive_sink_fixed G v single conditions.positiveAcyclic disjoint noCycle smaller
+    exact noFixed x h
+  obtain ⟨i,nonroot,unreachable⟩ := other
+  rw [Expr.any_evaluate]
+  apply List.any_eq_true.mpr
+  refine ⟨.not (ancestorAtom i v), List.mem_map.mpr
+    ⟨i,List.mem_filter.mpr ⟨List.mem_finRange i,decide_eq_true nonroot⟩,rfl⟩,?_⟩
+  simp only [Expr.evaluate]
+  rw [Bool.eq_false_iff.mpr (fun h => unreachable ((ancestor_atom_iff G i v).mp h))]
+  rfl
+
+def sinkRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
+  sourceRootAssertions n roots maxCycle fuel faces ++ twoPositiveSinkAssertions n roots
+
 def activationRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
   sourceRootAssertions n roots maxCycle fuel faces ++ rootActivationAssertions n roots
 
 def unionRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
   sourceRootAssertions n roots maxCycle fuel faces ++
     compactAssertions n roots (rootActivationAssertions n roots ++ rootUnionAssertions n roots)
+
+def sinkUnionRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
+  unionRootAssertions n roots maxCycle fuel faces ++ twoPositiveSinkAssertions n roots
 
 /-- Two Boolean predicates partition a root-count case by the last vertex's
 positive indegree and whether it receives a positive arc from a nonroot. -/
@@ -795,7 +841,9 @@ def rootMain (args : List String) : IO UInt32 := do
   let state := rest.head? == some "--state-ranks"
   let activation := rest.head? == some "--activation-ranks"
   let union := rest.head? == some "--union-ranks"
-  let rest := if strong || ordered || degree || pair || lex || compact || counter || exactReach || rootFaces || singletonFaces || source || state || activation || union then rest.drop 1 else rest
+  let sink := rest.head? == some "--sink"
+  let sinkUnion := rest.head? == some "--sink-union"
+  let rest := if strong || ordered || degree || pair || lex || compact || counter || exactReach || rootFaces || singletonFaces || source || state || activation || union || sink || sinkUnion then rest.drop 1 else rest
   match rest with
   | [dimension, rootCount, maxCycle, fuel, faces, path] =>
     let some n := dimension.toNat? | throw (IO.userError "Expected dimension")
@@ -809,7 +857,9 @@ def rootMain (args : List String) : IO UInt32 := do
       else if strong || ordered then
         pure (refinedRootAssertions ordered n roots k depth faceDepth (← readCycleRefinement n file))
       else throw (IO.userError "Refinement requires --strong, --ordered or --compact")
-    else pure (if union then unionRootAssertions n roots k depth faceDepth
+    else pure (if sinkUnion then sinkUnionRootAssertions n roots k depth faceDepth
+      else if sink then sinkRootAssertions n roots k depth faceDepth
+      else if union then unionRootAssertions n roots k depth faceDepth
       else if activation then activationRootAssertions n roots k depth faceDepth
       else if state then stateRootAssertions n roots k depth faceDepth
       else if source then sourceRootAssertions n roots k depth faceDepth
@@ -841,7 +891,7 @@ def rootMain (args : List String) : IO UInt32 := do
     IO.println s!"{formula.numLiterals} variables, {formula.clauses.size} clauses"
     return 0
   | _ =>
-    IO.eprintln "Usage: root_decision [--check|--map] [--refine FILE] [--split MASK] [--strong|--ordered|--degree|--pair|--lex|--compact|--counter|--exact|--root-faces|--singleton-faces|--source|--state-ranks|--activation-ranks|--union-ranks] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
+    IO.eprintln "Usage: root_decision [--check|--map] [--refine FILE] [--split MASK] [--strong|--ordered|--degree|--pair|--lex|--compact|--counter|--exact|--root-faces|--singleton-faces|--source|--state-ranks|--activation-ranks|--union-ranks|--sink|--sink-union] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
     return 2
 
 #print axioms degree_root_partition_formula_sound

@@ -1,6 +1,7 @@
 module
 
 public import FaceEncoding
+public import SinglePositiveTarget
 
 @[expose] public section
 
@@ -218,6 +219,36 @@ theorem two_positive_sources_unary_targets_fixed (G : Network (Fin n)) (p q v : 
               ⟨fun h => False.elim (falseX h),fun h => False.elim (h trueX)⟩⟩
             exact reachable (Reach.trans reachesJ (Reach.cons step (Reach.refl i)))
 
+/-- Two positive sources cannot support a minimum counterexample. Either
+some row contains both sources, in which case it is a universal-positive-
+input row, or every row has at most one positive input. -/
+theorem two_positive_sources_fixed (G : Network (Fin n)) (p q v : Fin n)
+    (inputV : G.positive q v)
+    (sources : ∀ j i, G.positive j i → j = p ∨ j = q)
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m),
+      NoDerivativeNegativeCycle H → ∃ x, fixed H x) : ∃ x, fixed G x := by
+  classical
+  by_cases both : ∃ i, G.positive p i ∧ G.positive q i
+  · obtain ⟨i,posP,posQ⟩ := both
+    apply universal_positive_input_row_fixed G i _ disjoint noCycle smaller
+    intro j k positive
+    rcases sources j k positive with eq | eq
+    · subst j
+      exact posP
+    · subst j
+      exact posQ
+  · have unary : ∀ i j k, G.positive j i → G.positive k i → j = k := by
+      intro i j k first second
+      rcases sources j i first with rfl | rfl <;> rcases sources k i second with rfl | rfl
+      · rfl
+      · exact False.elim (both ⟨i,first,second⟩)
+      · exact False.elim (both ⟨i,second,first⟩)
+      · rfl
+    exact two_positive_sources_unary_targets_fixed G p q v inputV sources unary disjoint noCycle smaller
+
+#print axioms two_positive_sources_fixed
 #print axioms two_positive_sources_unary_targets_fixed
 
 end AndNet

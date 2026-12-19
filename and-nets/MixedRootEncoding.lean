@@ -24,6 +24,8 @@ inductive RootCaseVariant (n : Nat) where
   | unionRanks
   | sink
   | sinkUnion
+  | sourceThree
+  | sourceThreeUnion
   | twoTargetSource
   | twoTargetOneMask
   | refinedStrong (refinement : CycleRefinement n)
@@ -55,6 +57,8 @@ def rootCaseAssertions (n roots : Nat) (config : RootCaseConfig n) : List (Expr 
   | .unionRanks => unionRootAssertions n roots config.maxCycle config.fuel config.faces
   | .sink => sinkRootAssertions n roots config.maxCycle config.fuel config.faces
   | .sinkUnion => sinkUnionRootAssertions n roots config.maxCycle config.fuel config.faces
+  | .sourceThree => sourceThreeRootAssertions n roots config.maxCycle config.fuel config.faces
+  | .sourceThreeUnion => sourceThreeUnionRootAssertions n roots config.maxCycle config.fuel config.faces
   | .twoTargetSource => sourceRootAssertions n roots config.maxCycle config.fuel config.faces ++
       (if roots+2 = n then [.not (lastNonrootPositiveInput n roots)] else [])
   | .twoTargetOneMask => sourceRootAssertions n roots config.maxCycle config.fuel config.faces ++
@@ -236,6 +240,18 @@ theorem root_case_assertions_valid (G : Network (Fin n)) (roots : Nat) (config :
       rcases List.mem_append.mp found with single | pair
       · exact root_activation_assertions_valid G roots disjoint noCycle assertion single
       · exact root_union_assertions_valid G roots disjoint noCycle assertion pair
+  have sinkValid : ∀ expression ∈ sinkRootAssertions n roots config.maxCycle config.fuel config.faces,
+      expression.evaluate (assignmentOfNetwork G) = true := by
+    intro expression belongs
+    rcases List.mem_append.mp belongs with base | extra
+    · exact sourceValid expression base
+    · exact two_positive_sink_assertions_valid G roots root conditions disjoint noCycle noFixed smaller expression extra
+  have sinkUnionValid : ∀ expression ∈ sinkUnionRootAssertions n roots config.maxCycle config.fuel config.faces,
+      expression.evaluate (assignmentOfNetwork G) = true := by
+    intro expression belongs
+    rcases List.mem_append.mp belongs with base | extra
+    · exact unionValid expression base
+    · exact two_positive_sink_assertions_valid G roots root conditions disjoint noCycle noFixed smaller expression extra
   intro e member
   unfold rootCaseAssertions at member
   cases h : config.variant with
@@ -273,16 +289,20 @@ theorem root_case_assertions_valid (G : Network (Fin n)) (roots : Nat) (config :
     · exact sourceValid e base
     · exact root_activation_assertions_valid G roots disjoint noCycle e extra
   | unionRanks => exact unionValid e (by simpa [h] using member)
-  | sink =>
-    simp only [h,sinkRootAssertions] at member
-    rcases List.mem_append.mp member with base | extra
-    · exact sourceValid e base
-    · exact two_positive_sink_assertions_valid G roots root conditions disjoint noCycle noFixed smaller e extra
-  | sinkUnion =>
-    simp only [h,sinkUnionRootAssertions] at member
-    rcases List.mem_append.mp member with base | extra
-    · exact unionValid e base
-    · exact two_positive_sink_assertions_valid G roots root conditions disjoint noCycle noFixed smaller e extra
+  | sink => exact sinkValid e (by simpa [h] using member)
+  | sinkUnion => exact sinkUnionValid e (by simpa [h] using member)
+  | sourceThree =>
+    simp only [h,sourceThreeRootAssertions,List.mem_append] at member
+    rcases member with (base | three) | universal
+    · exact sinkValid e base
+    · exact three_positive_source_assertions_valid G conditions disjoint noCycle noFixed smaller e three
+    · exact no_universal_positive_row_assertions_valid G disjoint noCycle noFixed smaller e universal
+  | sourceThreeUnion =>
+    simp only [h,sourceThreeUnionRootAssertions,List.mem_append] at member
+    rcases member with (base | three) | universal
+    · exact sinkUnionValid e base
+    · exact three_positive_source_assertions_valid G conditions disjoint noCycle noFixed smaller e three
+    · exact no_universal_positive_row_assertions_valid G disjoint noCycle noFixed smaller e universal
   | twoTargetSource =>
     simp only [h] at member
     rcases List.mem_append.mp member with base | extra

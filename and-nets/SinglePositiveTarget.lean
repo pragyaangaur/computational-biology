@@ -6,12 +6,12 @@ public import FaceEncoding
 
 namespace AndNet
 
-/-- A minimal fixed-point-free and-net without negative local cycles cannot
-have all its positive edges entering one vertex. The proof takes a fixed
-point of the zero face of that vertex and a second face obtained by changing
-only vertices reachable along alternating negative dependencies. -/
-theorem single_positive_target_fixed (G : Network (Fin n)) (v : Fin n)
-    (single : ∀ j i, G.positive j i → i = v)
+/-- A minimum counterexample cannot have one row containing every source
+of a positive edge. The proof takes a fixed point of that row's zero face,
+then changes only vertices reachable along alternating negative dependencies.
+All positive inputs remain true throughout this extension. -/
+theorem universal_positive_input_row_fixed (G : Network (Fin n)) (v : Fin n)
+    (cover : ∀ j i, G.positive j i → G.positive j v)
     (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
     (noCycle : NoDerivativeNegativeCycle G)
     (smaller : ∀ m, m < n → ∀ H : Network (Fin m),
@@ -40,7 +40,7 @@ theorem single_positive_target_fixed (G : Network (Fin n)) (v : Fin n)
         ∀ p, G.positive p v → ¬ G.negative p b
     have localEdge : ∀ a b, edge a b → negativeLocal G active a b := by
       intro a b arc
-      exact ⟨arc.2.1,fun j _ positive => False.elim (arc.1 (single j b positive)),
+      exact ⟨arc.2.1,fun j _ positive => cover j b positive,
         fun j _ negative positive => arc.2.2.2 j positive negative⟩
 
     -- Along an alternating path every edge reverses the original state bit.
@@ -131,7 +131,7 @@ theorem single_positive_target_fixed (G : Network (Fin n)) (v : Fin n)
           apply (freeX i eq).mp
           constructor
           · intro j positive
-            exact False.elim (eq (single j i positive))
+            exact outV.1 j (cover j i positive)
           · intro j negative trueX
             have falseY := outY.2 j negative
             have reachesJ := changed j (fun h => falseY (h.mpr trueX))
@@ -145,7 +145,7 @@ theorem single_positive_target_fixed (G : Network (Fin n)) (v : Fin n)
           have outX := (freeX i eq).mpr trueX
           constructor
           · intro j positive
-            exact False.elim (eq (single j i positive))
+            exact yP j (cover j i positive)
           · intro j negative trueJ
             have falseX := outX.2 j negative
             have reachesJ := changed j (fun h => falseX (h.mp trueJ))
@@ -154,6 +154,18 @@ theorem single_positive_target_fixed (G : Network (Fin n)) (v : Fin n)
                 fun p positive neg => outX.2 p neg (outV.1 p positive)⟩
             exact reachable (Reach.trans reachesJ (Reach.cons step (Reach.refl i)))
 
+/-- The single-positive-target theorem is the special case in which that
+vertex receives every positive edge. -/
+theorem single_positive_target_fixed (G : Network (Fin n)) (v : Fin n)
+    (single : ∀ j i, G.positive j i → i = v)
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m),
+      NoDerivativeNegativeCycle H → ∃ x, fixed H x) : ∃ x, fixed G x :=
+  universal_positive_input_row_fixed G v (fun j i positive => single j i positive ▸ positive)
+    disjoint noCycle smaller
+
+#print axioms universal_positive_input_row_fixed
 #print axioms single_positive_target_fixed
 
 end AndNet

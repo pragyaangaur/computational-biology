@@ -25,24 +25,14 @@ The local end-to-end check `./verify-bound.sh` regenerates and rechecks the lowe
 
 Thirty-four of the 36 dimension-ten shortest-anchor cases have been independently excluded, including the length-two case and all cases of lengths four through nine. The checked certificate hashes are recorded in [certificates-10-partial.json](certificates-10-partial.json). It can be replayed with `python3 and-nets/replay-list.py and-nets/certificates-10-partial.json`. The positive-edge closure and negative-input expansion documented in [encoding.md](encoding.md) are additional exact search restrictions.
 
-The [positive-closure formalization](PositiveClosure.lean) can be checked directly with `lean and-nets/PositiveClosure.lean` from the repository root. The three reduction theorems report only standard Lean axioms.
+The [positive-closure formalization](PositiveClosure.lean) can be checked directly with `lean and-nets/PositiveClosure.lean` from the repository root. The reduction theorems report only standard Lean axioms, including axiom-free results for simultaneous localization and positive-edge expansion.
 
-At the pause on 19 December 2026, the remaining 20 dimension-ten cases are exactly the anchor lengths three through seven. The symbolic two-coordinate face encoding produced the last four high-anchor refutations. Dimension eleven remains open. No smaller witness was found, and the certified interval is still 10 to 12.
+## Dimension-ten search
 
-The first resumed search refuted the length-seven case with external-anchor distance three using the multi-zero and descendant-closure constraints. Its LRAT certificate passed the independent Lean checker, and the other five length-seven cases have now also been independently refuted. Fourteen dimension-ten cases remain, with anchor lengths three through six. Longer certificate searches are running through the [GitHub Actions campaign](https://github.com/pragyaangaur/computational-biology/actions/runs/50462171654).
+The [first resumed campaign](https://github.com/pragyaangaur/computational-biology/actions/runs/50462171654) and [stronger zero-face campaign](https://github.com/pragyaangaur/computational-biology/actions/runs/50462743397) refuted the remaining length-four through length-seven anchors. The [triangle campaign](https://github.com/pragyaangaur/computational-biology/actions/runs/50464331400) independently verified both unary-delocalizer subcases. Run `python3 and-nets/coverage.py` from the repository root to audit the coverage of the complete and partial manifests.
 
-The longer search now selects uncertified cases directly from the manifest and can enable the stronger zero-face constraints.
+The [Ruet fixed-point theorem](RuetFixedPoint.lean) checks the twelve-coordinate witness equations directly in Lean. It eliminates the eight auxiliary equations and proves that the four remaining Boolean equations have no solution. The separate [local-cycle proof](RuetLocalCycles.lean) now proves that no simple negative local cycle can occur in this network. Its finite search completeness theorem uses the simultaneous literal requirements of each edge and its computed exclusion is checked by Lean kernel reduction. The additional theorem `ruet_no_negative_cycle` derives the maximum walk length from the distinct vertices of the walk itself. The independent Python derivative checker still evaluates every state.
 
-The first length-six exclusion, $(6,2)$, has also passed the independent LRAT checker. Thirteen dimension-ten cases remain.
+The remaining cases are the two internally local negative triangles $(3,1)$ and $(3,2)$. The unary-external-vertex subcases of both triangles have been refuted, with independent certificates in [certificates-10-triangle-subcases.json](certificates-10-triangle-subcases.json). Only the two subcases with at least two external inputs remain.
 
-The first remote runner result refuted $(4,2)$ with an independently checked LRAT certificate. Case $(6,1)$ also passed the local Lean checker. Eleven dimension-ten cases remain.
-
-Two more remote cases, $(4,1)$ and $(5,2)$, and two more local cases, $(6,3)$ and $(6,4)$, have passed independent Lean checks. Only seven dimension-ten cases remain.
-
-The stronger remote campaign also refuted $(5,1)$ and $(5,3)$ with independently checked LRAT proofs. Five dimension-ten cases remain.
-
-The original remote campaign has now independently refuted $(4,3)$ as well. All length-four cases are excluded. The remaining dimension-ten cases are $(3,1)$, $(3,2)$, $(5,4)$ and $(6,5)$.
-
-The [Ruet fixed-point theorem](RuetFixedPoint.lean) checks the twelve-coordinate witness equations directly in Lean. It eliminates the eight auxiliary equations and proves that the four remaining Boolean equations have no solution. The separate [local-cycle proof](RuetLocalCycles.lean) now proves that no simple negative local cycle can occur in this network. Its finite search completeness theorem uses the simultaneous literal requirements of each edge and its computed exclusion is checked by Lean kernel reduction. The independent Python derivative checker still evaluates every state.
-
-The stronger remote campaign completed $(5,4)$ and $(6,5)$, leaving only the two internally local negative triangle cases $(3,1)$ and $(3,2)$. The unary-external-vertex subcases of both triangles have been refuted, with independent certificates in [certificates-10-triangle-subcases.json](certificates-10-triangle-subcases.json). Only the two subcases with at least two external inputs remain.
+The [nonunary sign-partition campaign](https://github.com/pragyaangaur/computational-biology/actions/runs/50466484433) separately considers negative-only and mixed or positive input rows for the external delocalizer.

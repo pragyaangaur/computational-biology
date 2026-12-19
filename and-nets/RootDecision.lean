@@ -9,6 +9,7 @@ public import AncestorOrderEncoding
 public import RankedEncoding
 public import CycleRefinement
 public import NegativeOnly
+public import SinglePositiveTarget
 public import RootLexOrdering
 public import ExprSimplification
 public import RootCounters

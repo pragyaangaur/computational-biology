@@ -42,12 +42,13 @@ std::vector<Mask> partial_fixed_states(const Network& g, int target) {
     return states;
 }
 
-bool avoids_fixed_points(const Row& row, int target, const std::vector<Mask>& states) {
+int fixed_count(const Row& row, int target, const std::vector<Mask>& states) {
+    int count = 0;
     for (Mask x : states) {
         const bool value = (x & row.positive) == row.positive && !(x & row.negative);
-        if (value == bool(x & (1u << target))) return false;
+        if (value == bool(x & (1u << target))) ++count;
     }
-    return true;
+    return count;
 }
 
 // In a minimum witness every source has a negative outgoing arc and every
@@ -74,25 +75,39 @@ std::string network_key(const Network& g) {
 }
 
 int main(int argc, char** argv) {
-    if (argc != 5) return 2;
+    if (argc != 5 && argc != 6) return 2;
+    const std::string mode = argc == 6 ? argv[5] : "fixed-free";
+    const bool dual = mode == "dual";
+    const bool sparse = mode == "sparse";
+    if (!dual && !sparse && mode != "fixed-free") return 2;
     Network g{};
     std::ifstream in(argv[1]);
     if (!(in >> g.n) || g.n < 1 || g.n > 12) return 2;
     for (int i = 0; i < g.n; ++i) in >> g.p[i] >> g.m[i];
-    if (!in || !Scorer(g).fixed_states().empty()) return 2;
+    if (!in || (!dual && !Scorer(g).fixed_states().empty())) return 2;
     const auto deadline = Clock::now() + std::chrono::seconds(std::stoi(argv[2]));
     std::mt19937 rng(std::stoi(argv[3]));
     std::string output = argv[4];
     std::vector<std::vector<Row>> rows;
     for (int i = 0; i < g.n; ++i) rows.push_back(possible_rows(g.n, i));
 
-    int globalBest = Scorer(g).bad_cycles();
+    auto measure = [&](const Network& candidate) {
+        Scorer score(candidate);
+        const int cycles = score.bad_cycles();
+        const int fixed = int(score.fixed_states().size());
+        int edges = 0;
+        if (sparse) for (int i = 0; i < candidate.n; ++i)
+            edges += std::popcount(candidate.p[i] | candidate.m[i]);
+        return dual ? 100 * cycles + fixed : sparse ? 200 * cycles + edges : cycles;
+    };
+    int globalBest = measure(g);
     Network best = g;
     std::uint64_t examined = 0;
     std::unordered_set<std::string> visited{network_key(g)};
     for (unsigned round = 0; Clock::now() < deadline; ++round) {
         Scorer current(g);
-        const int bound = current.bad_cycles();
+        current.bad_cycles();
+        const int bound = measure(g);
         int target = rng() % g.n;
         if (round % 4 != 3 && !current.paths.empty()) {
             const auto& path = current.paths[rng() % current.paths.size()];
@@ -101,12 +116,13 @@ int main(int argc, char** argv) {
         const auto fixed = partial_fixed_states(g, target);
         std::shuffle(rows[target].begin(), rows[target].end(), rng);
         Network selected = g;
-        int selectedBad = bound + 1;
+        int selectedBad = bound + (sparse ? 200 : dual ? 100 : 1);
         unsigned tied = 0;
         for (const Row& row : rows[target]) {
             if (Clock::now() >= deadline) break;
             if (row.positive == g.p[target] && row.negative == g.m[target]) continue;
-            if (!avoids_fixed_points(row, target, fixed)) continue;
+            int fixedPoints = fixed_count(row, target, fixed);
+            if ((!dual && fixedPoints) || (dual && fixedPoints > 3)) continue;
             Network candidate = g;
             candidate.p[target] = row.positive;
             candidate.m[target] = row.negative;
@@ -114,21 +130,26 @@ int main(int argc, char** argv) {
             ++examined;
             Scorer scorer(candidate);
             const int bad = scorer.bad_cycles();
-            if (bad == 0) {
+            if (bad == 0 && fixedPoints == 0) {
                 write(candidate, output);
                 std::cout << "Witness found after " << examined << " rows" << std::endl;
                 return 0;
             }
-            if (bad > selectedBad || visited.contains(network_key(candidate))) continue;
-            if (bad < selectedBad) {
-                selectedBad = bad;
+            int edgeCount = 0;
+            if (sparse) for (int i = 0; i < candidate.n; ++i)
+                edgeCount += std::popcount(candidate.p[i] | candidate.m[i]);
+            const int objective = dual ? 100 * bad + fixedPoints : sparse ? 200 * bad + edgeCount : bad;
+            if (objective > selectedBad || visited.contains(network_key(candidate))) continue;
+            if (objective < selectedBad) {
+                selectedBad = objective;
                 selected = candidate;
                 tied = 1;
-            } else if (bad == selectedBad && rng() % ++tied == 0) {
+            } else if (objective == selectedBad && rng() % ++tied == 0) {
                 selected = candidate;
             }
         }
-        if (tied && selectedBad <= bound + (round % 5 == 4)) {
+        int allowance = round % 5 == 4 ? (sparse ? 8 : dual ? 100 : 1) : 0;
+        if (tied && selectedBad <= bound + allowance) {
             g = selected;
             visited.insert(network_key(g));
         }
@@ -136,11 +157,13 @@ int main(int argc, char** argv) {
             globalBest = selectedBad;
             best = selected;
             write(best, output + ".best");
-            std::cout << "Best cycles=" << globalBest << " after " << examined << " rows" << std::endl;
+            Scorer report(best);
+            std::cout << "Best objective=" << globalBest << " fixed=" << report.fixed_states().size()
+                      << " cycles=" << report.bad_cycles() << " after " << examined << " rows" << std::endl;
         }
         if (round % 50 == 49) g = best;
         if (round % 10 == 0)
-            std::cout << "Round=" << round << " current=" << Scorer(g).bad_cycles()
+            std::cout << "Round=" << round << " current=" << measure(g)
                       << " best=" << globalBest << " rows=" << examined << std::endl;
     }
     return 1;

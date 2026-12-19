@@ -861,6 +861,54 @@ def sourceThreeUnionRootAssertions (n roots maxCycle fuel faces : Nat) : List (E
 def parityRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
   sourceThreeRootAssertions n roots maxCycle fuel faces ++ compactAssertions n roots (rootParityAssertions n roots)
 
+/-- For every row and every exceptional source, there is another positive
+source that the row does not receive. Thus at least two positive sources
+are missing from every row. -/
+def twoMissingPositiveRowAssertions (n : Nat) : List (Expr (InputAtom (Fin n))) :=
+  (List.finRange n).flatMap fun v => (List.finRange n).map fun p => Expr.any
+    (((List.finRange n).filter fun j => j != p).flatMap fun j =>
+      (List.finRange n).map fun i => .and (positiveAtom j i) (.not (positiveAtom j v)))
+
+theorem two_missing_positive_row_assertions_valid (G : Network (Fin n))
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G) (noFixed : ∀ x, ¬ fixed G x)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x) :
+    ∀ e ∈ twoMissingPositiveRowAssertions n, e.evaluate (assignmentOfNetwork G) = true := by
+  classical
+  intro e member
+  obtain ⟨v,_,rest⟩ := List.mem_flatMap.mp member
+  obtain ⟨p,_,rfl⟩ := List.mem_map.mp rest
+  have other : ∃ j i, j ≠ p ∧ G.positive j i ∧ ¬ G.positive j v := by
+    apply Classical.byContradiction
+    intro absent
+    have cover : ∀ j i, G.positive j i → j = p ∨ G.positive j v := by
+      intro j i positive
+      by_cases same : j = p
+      · exact Or.inl same
+      · by_cases present : G.positive j v
+        · exact Or.inr present
+        · exact False.elim (absent ⟨j,i,same,positive,present⟩)
+    obtain ⟨x,h⟩ := one_excluded_positive_source_row_fixed G p v cover disjoint noCycle smaller
+    exact noFixed x h
+  obtain ⟨j,i,different,positive,absent⟩ := other
+  rw [Expr.any_evaluate]
+  apply List.any_eq_true.mpr
+  refine ⟨.and (positiveAtom j i) (.not (positiveAtom j v)),List.mem_flatMap.mpr
+    ⟨j,List.mem_filter.mpr ⟨List.mem_finRange j,by simp [different]⟩,
+      List.mem_map.mpr ⟨i,List.mem_finRange i,rfl⟩⟩,?_⟩
+  simp only [Expr.evaluate,Bool.and_eq_true]
+  refine ⟨(positive_atom_iff G j i).mpr positive,?_⟩
+  have value : (positiveAtom j v).evaluate (assignmentOfNetwork G) = false :=
+    Bool.eq_false_iff.mpr (fun h => absent ((positive_atom_iff G j v).mp h))
+  rw [value]
+  rfl
+
+def missingRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
+  sourceThreeRootAssertions n roots maxCycle fuel faces ++ twoMissingPositiveRowAssertions n
+
+def missingParityRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
+  parityRootAssertions n roots maxCycle fuel faces ++ twoMissingPositiveRowAssertions n
+
 /-- Two Boolean predicates partition a root-count case by the last vertex's
 positive indegree and whether it receives a positive arc from a nonroot. -/
 def lastPositiveInputs (n : Nat) : List (Expr (InputAtom (Fin n))) :=
@@ -1122,7 +1170,9 @@ def rootMain (args : List String) : IO UInt32 := do
   let sourceThree := rest.head? == some "--source-three"
   let sourceThreeUnion := rest.head? == some "--source-three-union"
   let parity := rest.head? == some "--parity-closure"
-  let rest := if strong || ordered || degree || pair || lex || compact || counter || exactReach || rootFaces || singletonFaces || source || state || activation || union || sink || sinkUnion || sourceThree || sourceThreeUnion || parity then rest.drop 1 else rest
+  let missing := rest.head? == some "--missing-sources"
+  let missingParity := rest.head? == some "--missing-parity"
+  let rest := if strong || ordered || degree || pair || lex || compact || counter || exactReach || rootFaces || singletonFaces || source || state || activation || union || sink || sinkUnion || sourceThree || sourceThreeUnion || parity || missing || missingParity then rest.drop 1 else rest
   match rest with
   | [dimension, rootCount, maxCycle, fuel, faces, path] =>
     let some n := dimension.toNat? | throw (IO.userError "Expected dimension")
@@ -1130,7 +1180,9 @@ def rootMain (args : List String) : IO UInt32 := do
     let some k := maxCycle.toNat? | throw (IO.userError "Expected maximum cycle length")
     let some depth := fuel.toNat? | throw (IO.userError "Expected positive reachability depth")
     let some faceDepth := faces.toNat? | throw (IO.userError "Expected face depth")
-    let assertions := if parity then parityRootAssertions n roots k depth faceDepth
+    let assertions := if missingParity then missingParityRootAssertions n roots k depth faceDepth
+      else if missing then missingRootAssertions n roots k depth faceDepth
+      else if parity then parityRootAssertions n roots k depth faceDepth
       else if sourceThreeUnion then sourceThreeUnionRootAssertions n roots k depth faceDepth
       else if sourceThree then sourceThreeRootAssertions n roots k depth faceDepth
       else if sinkUnion then sinkUnionRootAssertions n roots k depth faceDepth
@@ -1172,7 +1224,7 @@ def rootMain (args : List String) : IO UInt32 := do
     IO.println s!"{formula.numLiterals} variables, {formula.clauses.size} clauses"
     return 0
   | _ =>
-    IO.eprintln "Usage: root_decision [--check|--map] [--refine FILE] [--split MASK] [--strong|--ordered|--degree|--pair|--lex|--compact|--counter|--exact|--root-faces|--singleton-faces|--source|--state-ranks|--activation-ranks|--union-ranks|--sink|--sink-union|--source-three|--source-three-union|--parity-closure] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
+    IO.eprintln "Usage: root_decision [--check|--map] [--refine FILE] [--split MASK] [--strong|--ordered|--degree|--pair|--lex|--compact|--counter|--exact|--root-faces|--singleton-faces|--source|--state-ranks|--activation-ranks|--union-ranks|--sink|--sink-union|--source-three|--source-three-union|--parity-closure|--missing-sources|--missing-parity] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
     return 2
 
 #print axioms degree_root_partition_formula_sound

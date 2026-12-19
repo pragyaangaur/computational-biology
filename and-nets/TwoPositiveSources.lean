@@ -7,14 +7,12 @@ public import SinglePositiveTarget
 
 namespace AndNet
 
-/-- If all positive inputs originate at no more than two coordinates and
-no row has more than one positive input, a minimum counterexample is
-impossible. The localization state contains one preserved positive source
-and, when initially true, the other positive source. -/
-theorem two_positive_sources_unary_targets_fixed (G : Network (Fin n)) (p q v : Fin n)
-    (inputV : G.positive q v)
-    (sources : ∀ j i, G.positive j i → j = p ∨ j = q)
-    (unary : ∀ i j k, G.positive j i → G.positive k i → j = k)
+/-- A minimum counterexample cannot have a row containing all but at most
+one source of a positive edge. The row's own positive inputs are preserved
+by the alternating local reachability extension. The sole optional source
+can be used as the changed predecessor in any negative mismatch it blocks. -/
+theorem one_excluded_positive_source_row_fixed (G : Network (Fin n)) (p v : Fin n)
+    (cover : ∀ j i, G.positive j i → j = p ∨ G.positive j v)
     (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
     (noCycle : NoDerivativeNegativeCycle G)
     (smaller : ∀ m, m < n → ∀ H : Network (Fin m),
@@ -35,21 +33,18 @@ theorem two_positive_sources_unary_targets_fixed (G : Network (Fin n)) (p q v : 
       · subst i
         exact ⟨fun h => False.elim (absent h),fun h => False.elim (zeroV h)⟩
       · exact freeX i eq
-    have trueQ := outV.1 q inputV
-
-    let active : Fin n → Prop := fun i => i = q ∨ (i = p ∧ x p)
+    let active : Fin n → Prop := fun i => G.positive i v ∨ (i = p ∧ x p)
     have activeTrue : ∀ i, active i → x i := by
-      rintro i (eq | ⟨eq,trueP⟩)
-      · subst i
-        exact trueQ
+      rintro i (positive | ⟨eq,trueP⟩)
+      · exact outV.1 i positive
       · subst i
         exact trueP
     have sourceActive : ∀ j i, G.positive j i → x j → active j := by
       intro j i positive trueJ
-      rcases sources j i positive with eq | eq
+      rcases cover j i positive with eq | input
       · subst j
         exact Or.inr ⟨rfl,trueJ⟩
-      · exact Or.inl eq
+      · exact Or.inl input
     let edge : Fin n → Fin n → Prop := fun a b =>
       (positiveLocal G active a b ∧ (x a ↔ x b)) ∨
         (negativeLocal G active a b ∧ (x a ↔ ¬ x b))
@@ -74,16 +69,16 @@ theorem two_positive_sources_unary_targets_fixed (G : Network (Fin n)) (p q v : 
           rw [bits]
           exact SignedWalk.neg negative (ih tail)
 
-    have noQReach : ¬ Reach edge v q := by
-      intro path
-      have closing : positiveLocal G active q v :=
-        ⟨inputV,fun j ne positive => False.elim (ne (unary v j q positive inputV)),
+    have noPositiveReach : ∀ i, G.positive i v → ¬ Reach edge v i := by
+      intro i positive path
+      have closing : positiveLocal G active i v :=
+        ⟨positive,fun j _ input => Or.inl input,
           fun j _ negative present => outV.2 j negative (activeTrue j present)⟩
-      have last : SignedWalk (positiveLocal G active) (negativeLocal G active) q v false :=
+      have last : SignedWalk (positiveLocal G active) (negativeLocal G active) i v false :=
         SignedWalk.pos closing (SignedWalk.nil v)
-      have tail : SignedWalk (positiveLocal G active) (negativeLocal G active) q v (!decide (x q)) := by
-        simpa [trueQ] using last
-      have cycle := close v q path tail
+      have tail : SignedWalk (positiveLocal G active) (negativeLocal G active) i v (!decide (x i)) := by
+        simpa [outV.1 i positive] using last
+      have cycle := close v i path tail
       exact no_local_negative_walk_of_derivative G noCycle disjoint active v
         (by simpa [zeroV] using cycle)
     have noNegativeReach : ∀ i, G.negative i v → ¬ Reach edge v i := by
@@ -103,7 +98,9 @@ theorem two_positive_sources_unary_targets_fixed (G : Network (Fin n)) (p q v : 
     let values : Fin n → Prop := fun i => i = v ∨ x i
     obtain ⟨y,clampedY,freeY⟩ := finite_face_fixed G clamp values ⟨v,Or.inl rfl⟩ noCycle smaller
     have trueV : y v := (clampedY v (Or.inl rfl)).mpr (Or.inl rfl)
-    have yQ : y q := (clampedY q (Or.inr noQReach)).mpr (Or.inr trueQ)
+    have yP : ∀ i, G.positive i v → y i := by
+      intro i positive
+      exact (clampedY i (Or.inr (noPositiveReach i positive))).mpr (Or.inr (outV.1 i positive))
     have yN : ∀ i, G.negative i v → ¬ y i := by
       intro i negative present
       rcases (clampedY i (Or.inr (noNegativeReach i negative))).mp present with eq | original
@@ -133,10 +130,7 @@ theorem two_positive_sources_unary_targets_fixed (G : Network (Fin n)) (p q v : 
     refine ⟨y,fun i => ?_⟩
     by_cases eq : i = v
     · subst i
-      refine ⟨fun _ => trueV,fun _ => ⟨?_,yN⟩⟩
-      intro j positive
-      have same := unary v j q positive inputV
-      simpa [same] using yQ
+      exact ⟨fun _ => trueV,fun _ => ⟨yP,yN⟩⟩
     · by_cases reachable : Reach edge v i
       · exact freeY i (fun h => h.elim eq (fun absent => absent reachable))
       · have same := unchanged i reachable
@@ -149,19 +143,21 @@ theorem two_positive_sources_unary_targets_fixed (G : Network (Fin n)) (p q v : 
             by_cases trueJ : x j
             · exact trueJ
             · exfalso
-              have jEq : j = p := (sources j i positive).resolve_right (fun h => trueJ (h.symm ▸ trueQ))
+              have jEq : j = p := (cover j i positive).resolve_right (fun input => trueJ (outV.1 j input))
               have zeroP : ¬ x p := fun h => trueJ (jEq.symm ▸ h)
               have activeY : ∀ t, active t → y t := by
-                rintro t (equal | ⟨_,trueP⟩)
-                · subst t
-                  exact yQ
+                rintro t (input | ⟨_,trueP⟩)
+                · exact yP t input
                 · exact False.elim (zeroP trueP)
               have trueY := outY.1 j positive
               have reachesJ := changed j (fun h => trueJ (h.mp trueY))
               have zeroI : ¬ x i := fun h => trueJ (((freeX i eq).mpr h).1 j positive)
-              have localArc : positiveLocal G active j i :=
-                ⟨positive,fun k ne other => False.elim (ne (unary i k j other positive)),
-                  fun k _ negative present => outY.2 k negative (activeY k present)⟩
+              have localArc : positiveLocal G active j i := by
+                refine ⟨positive,?_,fun k _ negative present => outY.2 k negative (activeY k present)⟩
+                intro k ne other
+                rcases cover k i other with eq | input
+                · exact False.elim (ne (eq.trans jEq.symm))
+                · exact Or.inl input
               have step : edge j i := Or.inl ⟨localArc,
                 ⟨fun h => False.elim (trueJ h),fun h => False.elim (zeroI h)⟩⟩
               exact reachable (Reach.trans reachesJ (Reach.cons step (Reach.refl i)))
@@ -175,15 +171,13 @@ theorem two_positive_sources_unary_targets_fixed (G : Network (Fin n)) (p q v : 
             by_cases pBlock : G.negative p i ∧ x p
             · refine ⟨p,pBlock.1,pBlock.2,outY.2 p pBlock.1,?_⟩
               intro t present negativeT
-              rcases present with equal | ⟨equal,_⟩
-              · subst t
-                exact False.elim (outY.2 q negativeT yQ)
+              rcases present with input | ⟨equal,_⟩
+              · exact False.elim (outY.2 t negativeT (yP t input))
               · exact equal
             · refine ⟨j,negative,trueX,outY.2 j negative,?_⟩
               intro t present negativeT
-              rcases present with equal | ⟨equal,trueP⟩
-              · subst t
-                exact False.elim (outY.2 q negativeT yQ)
+              rcases present with input | ⟨equal,trueP⟩
+              · exact False.elim (outY.2 t negativeT (yP t input))
               · subst t
                 exact False.elim (pBlock ⟨negativeT,trueP⟩)
           obtain ⟨k,negativeK,trueK,falseY,unique⟩ := blocker
@@ -205,7 +199,7 @@ theorem two_positive_sources_unary_targets_fixed (G : Network (Fin n)) (p q v : 
               have original := outX.1 j positive
               have reachesJ := changed j (fun h => trueJ (h.mpr original))
               have localArc : positiveLocal G active j i :=
-                ⟨positive,fun k ne other => False.elim (ne (unary i k j other positive)),
+                ⟨positive,fun k _ other => sourceActive k i other (outX.1 k other),
                   fun k _ negative present => outX.2 k negative (activeTrue k present)⟩
               have step : edge j i := Or.inl ⟨localArc,⟨fun _ => trueX,fun _ => original⟩⟩
               exact reachable (Reach.trans reachesJ (Reach.cons step (Reach.refl i)))
@@ -219,9 +213,8 @@ theorem two_positive_sources_unary_targets_fixed (G : Network (Fin n)) (p q v : 
               ⟨fun h => False.elim (falseX h),fun h => False.elim (h trueX)⟩⟩
             exact reachable (Reach.trans reachesJ (Reach.cons step (Reach.refl i)))
 
-/-- Two positive sources cannot support a minimum counterexample. Either
-some row contains both sources, in which case it is a universal-positive-
-input row, or every row has at most one positive input. -/
+/-- Two positive sources cannot support a minimum counterexample: any row
+receiving one of them omits at most the other source. -/
 theorem two_positive_sources_fixed (G : Network (Fin n)) (p q v : Fin n)
     (inputV : G.positive q v)
     (sources : ∀ j i, G.positive j i → j = p ∨ j = q)
@@ -229,25 +222,25 @@ theorem two_positive_sources_fixed (G : Network (Fin n)) (p q v : Fin n)
     (noCycle : NoDerivativeNegativeCycle G)
     (smaller : ∀ m, m < n → ∀ H : Network (Fin m),
       NoDerivativeNegativeCycle H → ∃ x, fixed H x) : ∃ x, fixed G x := by
-  classical
-  by_cases both : ∃ i, G.positive p i ∧ G.positive q i
-  · obtain ⟨i,posP,posQ⟩ := both
-    apply universal_positive_input_row_fixed G i _ disjoint noCycle smaller
-    intro j k positive
-    rcases sources j k positive with eq | eq
-    · subst j
-      exact posP
-    · subst j
-      exact posQ
-  · have unary : ∀ i j k, G.positive j i → G.positive k i → j = k := by
-      intro i j k first second
-      rcases sources j i first with rfl | rfl <;> rcases sources k i second with rfl | rfl
-      · rfl
-      · exact False.elim (both ⟨i,first,second⟩)
-      · exact False.elim (both ⟨i,second,first⟩)
-      · rfl
-    exact two_positive_sources_unary_targets_fixed G p q v inputV sources unary disjoint noCycle smaller
+  apply one_excluded_positive_source_row_fixed G p v _ disjoint noCycle smaller
+  intro j i positive
+  rcases sources j i positive with eq | eq
+  · exact Or.inl eq
+  · subst j
+    exact Or.inr inputV
 
+/-- The earlier unary-positive-target reduction is a special case. -/
+theorem two_positive_sources_unary_targets_fixed (G : Network (Fin n)) (p q v : Fin n)
+    (inputV : G.positive q v)
+    (sources : ∀ j i, G.positive j i → j = p ∨ j = q)
+    (_unary : ∀ i j k, G.positive j i → G.positive k i → j = k)
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m),
+      NoDerivativeNegativeCycle H → ∃ x, fixed H x) : ∃ x, fixed G x :=
+  two_positive_sources_fixed G p q v inputV sources disjoint noCycle smaller
+
+#print axioms one_excluded_positive_source_row_fixed
 #print axioms two_positive_sources_fixed
 #print axioms two_positive_sources_unary_targets_fixed
 

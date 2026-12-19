@@ -27,6 +27,8 @@ inductive RootCaseVariant (n : Nat) where
   | sourceThree
   | sourceThreeUnion
   | parityClosure
+  | missing
+  | missingParity
   | twoTargetSource
   | twoTargetOneMask
   | refinedStrong (refinement : CycleRefinement n)
@@ -65,6 +67,8 @@ def rootCaseAssertions (n roots : Nat) (config : RootCaseConfig n) : List (Expr 
   | .sourceThree => sourceThreeRootAssertions n roots config.maxCycle config.fuel config.faces
   | .sourceThreeUnion => sourceThreeUnionRootAssertions n roots config.maxCycle config.fuel config.faces
   | .parityClosure => parityRootAssertions n roots config.maxCycle config.fuel config.faces
+  | .missing => missingRootAssertions n roots config.maxCycle config.fuel config.faces
+  | .missingParity => missingParityRootAssertions n roots config.maxCycle config.fuel config.faces
   | .twoTargetSource => sourceRootAssertions n roots config.maxCycle config.fuel config.faces ++
       (if roots+2 = n then [.not (lastNonrootPositiveInput n roots)] else [])
   | .twoTargetOneMask => sourceRootAssertions n roots config.maxCycle config.fuel config.faces ++
@@ -317,6 +321,16 @@ theorem root_case_assertions_valid (G : Network (Fin n)) (roots : Nat) (config :
   | sinkUnion => exact sinkUnionValid e (by simpa [h] using member)
   | sourceThree => exact threeValid e (by simpa [h] using member)
   | parityClosure => exact parityValid e (by simpa [h] using member)
+  | missing =>
+    simp only [h,missingRootAssertions] at member
+    rcases List.mem_append.mp member with base | extra
+    · exact threeValid e base
+    · exact two_missing_positive_row_assertions_valid G disjoint noCycle noFixed smaller e extra
+  | missingParity =>
+    simp only [h,missingParityRootAssertions] at member
+    rcases List.mem_append.mp member with base | extra
+    · exact parityValid e base
+    · exact two_missing_positive_row_assertions_valid G disjoint noCycle noFixed smaller e extra
   | sourceThreeUnion =>
     simp only [h,sourceThreeUnionRootAssertions,List.mem_append] at member
     rcases member with (base | three) | universal

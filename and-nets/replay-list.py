@@ -36,7 +36,8 @@ def replay(record):
                       collapsed_zero_faces=record.get('collapsed_zero_faces',False),
                       anchor_external_order=record.get('anchor_external_order',False),
                       anchor_external_degree=record.get('anchor_external_degree'),
-                      anchor_faces=record.get('anchor_faces',False))
+                      anchor_faces=record.get('anchor_faces',False),
+                      anchor_complement_faces=record.get('anchor_complement_faces',False))
         formula.write(cnf)
         if digest(cnf)!=record['cnf_sha256']:
             raise RuntimeError(f'CNF checksum mismatch for {n},{k},{d}')

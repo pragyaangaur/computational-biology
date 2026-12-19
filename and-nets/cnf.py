@@ -101,7 +101,7 @@ def structured_cycles(n, base, max_cycle=None, signed=False):
         yield from visit([start])
 
 
-def build(n, minimal=True, faces=0, enhanced=False, max_cycle=None, copies=None, reduce=False, anchor=None, near=None, distance=0, local_rank=False, base=None, anchor_sign=None, signature=False, feedback=None, bad_anchor=False, switch_unary=False, shortest_anchor=False, context_reduce=False, positive_closure=False, positive_order=False, collapsed=False, ancestor_order=False, positive_roots=None, positive_classes=None, symbolic_faces=False, face_closure=False, anchored_collapsed=False, face_rank=False, multi_zero_closure=False, all_zero_faces=False, descendant_closure=False, zero_face_order=False, collapsed_zero_faces=False, anchor_external_order=False, anchor_external_degree=None, anchor_faces=False):
+def build(n, minimal=True, faces=0, enhanced=False, max_cycle=None, copies=None, reduce=False, anchor=None, near=None, distance=0, local_rank=False, base=None, anchor_sign=None, signature=False, feedback=None, bad_anchor=False, switch_unary=False, shortest_anchor=False, context_reduce=False, positive_closure=False, positive_order=False, collapsed=False, ancestor_order=False, positive_roots=None, positive_classes=None, symbolic_faces=False, face_closure=False, anchored_collapsed=False, face_rank=False, multi_zero_closure=False, all_zero_faces=False, descendant_closure=False, zero_face_order=False, collapsed_zero_faces=False, anchor_external_order=False, anchor_external_degree=None, anchor_faces=False, anchor_complement_faces=False):
     cnf = CNF()
     p = [[cnf.var() for _ in range(n)] for _ in range(n)]
     m = [[cnf.var() for _ in range(n)] for _ in range(n)]
@@ -181,18 +181,26 @@ def build(n, minimal=True, faces=0, enhanced=False, max_cycle=None, copies=None,
         assert symbolic_faces and faces and copies is None
     if face_closure:
         assert symbolic_faces and positive_closure and faces
-    if anchor_faces:
+    if anchor_faces or anchor_complement_faces:
         assert anchor is not None and symbolic_faces and faces > 0
     if all_zero_faces:
         assert symbolic_faces and faces > 0
     if faces:
         assert minimal
-        largest = n if all_zero_faces else max(faces, anchor[0]+1 if anchor_faces else 0)
+        extra_faces = [fixed for fixed in (tuple(range(anchor[0],n)), tuple(range(anchor[0]+1,n))) if fixed] if anchor_complement_faces else []
+        largest = n if all_zero_faces else max([faces, anchor[0]+1 if anchor_faces else 0] + [len(fixed) for fixed in extra_faces])
         for k in range(1,largest+1):
-            candidates = range(n) if k<=faces or all_zero_faces else range(anchor[0]+1)
-            for fixed in itertools.combinations(candidates,k):
+            if k<=faces or all_zero_faces:
+                candidates = range(n)
+            elif anchor_faces:
+                candidates = range(anchor[0]+1)
+            else:
+                candidates = ()
+            fixed_sets = list(itertools.combinations(candidates,k))
+            fixed_sets.extend(fixed for fixed in extra_faces if len(fixed)==k and fixed not in fixed_sets)
+            for fixed in fixed_sets:
                 free = [i for i in range(n) if i not in fixed]
-                all_values = k<=faces or (anchor_faces and all(i<=anchor[0] for i in fixed))
+                all_values = k<=faces or (anchor_faces and all(i<=anchor[0] for i in fixed)) or fixed in extra_faces
                 values_to_test = itertools.product((0,1),repeat=k) if all_values else [(0,)*k]
                 for values in values_to_test:
                     if symbolic_faces:
@@ -537,7 +545,8 @@ if __name__ == '__main__':
     parser.add_argument('--anchor-external-order',action='store_true')
     parser.add_argument('--anchor-external-degree',choices=['unary','multiple'])
     parser.add_argument('--anchor-faces',action='store_true')
+    parser.add_argument('--anchor-complement-faces',action='store_true')
     args=parser.parse_args()
-    cnf=build(args.n,not args.general,args.faces,args.enhanced,args.max_cycle,args.copies,args.reduce,args.anchor,json.loads(args.near.read_text())['rows'] if args.near else None,args.distance,args.local_rank,args.base,args.anchor_sign,args.signature,args.feedback,args.bad_anchor,args.switch_unary,args.shortest_anchor,args.context_reduce,args.positive_closure,args.positive_order,args.collapsed,args.ancestor_order,args.positive_roots,args.positive_classes,args.symbolic_faces,args.face_closure,args.anchored_collapsed,args.face_rank,args.multi_zero_closure,args.all_zero_faces,args.descendant_closure,args.zero_face_order,args.collapsed_zero_faces,args.anchor_external_order,args.anchor_external_degree,args.anchor_faces)
+    cnf=build(args.n,not args.general,args.faces,args.enhanced,args.max_cycle,args.copies,args.reduce,args.anchor,json.loads(args.near.read_text())['rows'] if args.near else None,args.distance,args.local_rank,args.base,args.anchor_sign,args.signature,args.feedback,args.bad_anchor,args.switch_unary,args.shortest_anchor,args.context_reduce,args.positive_closure,args.positive_order,args.collapsed,args.ancestor_order,args.positive_roots,args.positive_classes,args.symbolic_faces,args.face_closure,args.anchored_collapsed,args.face_rank,args.multi_zero_closure,args.all_zero_faces,args.descendant_closure,args.zero_face_order,args.collapsed_zero_faces,args.anchor_external_order,args.anchor_external_degree,args.anchor_faces,args.anchor_complement_faces)
     cnf.write(args.output)
     print(f'{args.n}: {cnf.variables} variables, {len(cnf.clauses)} clauses')

@@ -1,0 +1,103 @@
+module
+
+public import FiniteDecision
+public import FaceEncoding
+public import AnchoredEncoding
+public import SharedCircuit
+
+@[expose] public section
+
+namespace AndNet
+
+open Std.Sat
+
+def sharedFiniteFormula (n : Nat) : CNF Nat :=
+  numberFormula (compileSharedAssertions (baseAssertions (List.finRange n) (finiteStates n) (finiteCycles n)))
+
+def sharedMinimumFormula (n maxCycle fuel faces : Nat) : CNF Nat :=
+  numberFormula (compileSharedAssertions (minimalAssertions (List.finRange n) (finiteStates n) (boundedCycles n maxCycle) fuel ++
+    finiteFaceAssertions n faces))
+
+def sharedAnchoredFormula (p : AnchorParameters n) (maxCycle fuel faces : Nat) : CNF Nat :=
+  numberFormula (compileSharedAssertions (anchoredExpressions p (finiteStates n) (boundedCycles n maxCycle) fuel ++
+    finiteFaceAssertions n faces))
+
+theorem shared_finite_lrat_sound (n : Nat) (proof : Array Std.Tactic.BVDecide.LRAT.IntAction)
+    (checked : Std.Tactic.BVDecide.LRAT.check proof (sharedFiniteFormula n) = true) (G : Network (Fin n))
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G) : ∃ x, fixed G x := by
+  have unsat := Std.Tactic.BVDecide.LRAT.check_sound proof (sharedFiniteFormula n) checked
+  exact base_formula_refutes_counterexample (List.finRange n) (finiteStates n) (finiteCycles n)
+    List.mem_finRange (finiteCycles_valid n) (shared_unsat_refutes _ ((numberFormula_unsat_iff _).mp unsat)) G disjoint noCycle
+
+theorem shared_minimum_lrat_sound (n maxCycle fuel faces : Nat) (proof : Array Std.Tactic.BVDecide.LRAT.IntAction)
+    (checked : Std.Tactic.BVDecide.LRAT.check proof (sharedMinimumFormula n maxCycle fuel faces) = true)
+    (smaller : ∀ m, m < n → ∀ G : Network (Fin m), NoDerivativeNegativeCycle G → ∃ x, fixed G x)
+    (G : Network (Fin n)) (noCycle : NoDerivativeNegativeCycle G) : ∃ x, fixed G x := by
+  have unsat := Std.Tactic.BVDecide.LRAT.check_sound proof (sharedMinimumFormula n maxCycle fuel faces) checked
+  exact minimal_formula_sound_with_extra n (finiteStates n) (boundedCycles n maxCycle) fuel (boundedCycles_valid n maxCycle)
+    smaller (finiteFaceAssertions n faces) (fun H noCycle => finite_face_assertions_valid H faces noCycle smaller)
+    (shared_unsat_refutes _ ((numberFormula_unsat_iff _).mp unsat)) G noCycle
+
+theorem shared_anchored_lrat_sound (n maxCycle fuel faces : Nat)
+    (proofs : AnchorParameters n → Array Std.Tactic.BVDecide.LRAT.IntAction)
+    (checked : ∀ p, Std.Tactic.BVDecide.LRAT.check (proofs p) (sharedAnchoredFormula p maxCycle fuel faces) = true)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x)
+    (anchorPrinciple : InternalAnchorPrinciple n) (G : Network (Fin n)) (noCycle : NoDerivativeNegativeCycle G) : ∃ x, fixed G x := by
+  apply anchored_formula_sound_with_extra n (finiteStates n) (boundedCycles n maxCycle) fuel (boundedCycles_valid n maxCycle)
+    smaller anchorPrinciple (finiteFaceAssertions n faces) (fun H noCycle => finite_face_assertions_valid H faces noCycle smaller) _ G noCycle
+  intro p
+  have unsat := Std.Tactic.BVDecide.LRAT.check_sound (proofs p) (sharedAnchoredFormula p maxCycle fuel faces) (checked p)
+  exact shared_unsat_refutes _ ((numberFormula_unsat_iff _).mp unsat)
+
+def parseNat (s : String) : IO Nat :=
+  match s.toNat? with
+  | some n => pure n
+  | none => throw (IO.userError s!"Expected a natural number, found {s}")
+
+def sharedFormulaArgs (args : List String) : IO (CNF Nat × String) := do
+  match args with
+  | ["base", dimension, path] =>
+    let n ← parseNat dimension
+    return (sharedFiniteFormula n,path)
+  | ["minimum", dimension, maxCycle, fuel, faces, path] =>
+    let n ← parseNat dimension
+    let k ← parseNat maxCycle
+    let depth ← parseNat fuel
+    let faceDepth ← parseNat faces
+    return (sharedMinimumFormula n k depth faceDepth,path)
+  | ["anchor", dimension, length, distance, maxCycle, fuel, faces, path] =>
+    let n ← parseNat dimension
+    let k ← parseNat length
+    let d ← parseNat distance
+    let limit ← parseNat maxCycle
+    let depth ← parseNat fuel
+    let faceDepth ← parseNat faces
+    if h : 2 ≤ k ∧ k < n ∧ 0 < d ∧ d < k then
+      let p : AnchorParameters n := ⟨k,d,h.1,h.2.1,h.2.2.1,h.2.2.2⟩
+      return (sharedAnchoredFormula p limit depth faceDepth,path)
+    else throw (IO.userError "Invalid anchor dimensions")
+  | _ => throw (IO.userError "Usage: shared_decision [--check] {base N|minimum N MAX_CYCLE REACH_DEPTH FACES|anchor N K D MAX_CYCLE REACH_DEPTH FACES} FILE")
+
+def sharedMain (args : List String) : IO UInt32 := do
+  let checkOnly := args.head? == some "--check"
+  let (formula,path) ← sharedFormulaArgs (if checkOnly then args.drop 1 else args)
+  if checkOnly then
+    let proof ← Std.Tactic.BVDecide.LRAT.loadLRATProof path
+    if Std.Tactic.BVDecide.LRAT.check proof formula then
+      IO.println s!"Shared formal formula LRAT verified ({formula.clauses.size} clauses, {proof.size} actions)"
+      return 0
+    IO.eprintln "LRAT verification failed"
+    return 1
+  else
+    exportDIMACS formula path
+    IO.println s!"{formula.numLiterals} variables, {formula.clauses.size} clauses"
+    return 0
+
+#print axioms shared_finite_lrat_sound
+#print axioms shared_minimum_lrat_sound
+#print axioms shared_anchored_lrat_sound
+
+end AndNet
+
+def main (args : List String) : IO UInt32 := AndNet.sharedMain args

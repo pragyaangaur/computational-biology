@@ -1,0 +1,93 @@
+name: Direct Lean-generated and-net certificates
+on:
+  workflow_dispatch:
+    inputs:
+      cases:
+        description: JSON list of generator arguments such as [ ["minimum",7,6,1,1] ]
+        type: string
+        required: true
+        default: '[["minimum",7,6,1,1]]'
+      seconds:
+        description: Proof-producing solver time per case
+        type: number
+        required: true
+        default: 3600
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    outputs:
+      cases: ${{ steps.matrix.outputs.cases }}
+    steps:
+      - id: matrix
+        env:
+          INPUT_CASES: ${{ inputs.cases }}
+        run: |
+          python3 - <<'PYCODE'
+          import json, os
+          cases = json.loads(os.environ['INPUT_CASES'])
+          assert all(c[0] in ('base','minimum','anchor') and all(type(v) is int and v >= 0 for v in c[1:]) for c in cases)
+          cases = [{'label':'-'.join(map(str,c)), 'args':' '.join(map(str,c))} for c in cases]
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:
+              f.write('cases=' + json.dumps(cases) + '\n')
+          PYCODE
+  prove:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include: ${{ fromJSON(needs.prepare.outputs.cases) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Install Lean and compile generator
+        working-directory: and-nets
+        run: |
+          curl --fail --silent --show-error --location https://raw.githubusercontent.com/leanprover/elan/v4.2.4/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          lake build shared_decision
+      - name: Build proof-producing solver
+        run: |
+          git clone --depth 1 --branch rel-3.0.1 https://github.com/arminbiere/cadical.git "$RUNNER_TEMP/cadical"
+          cd "$RUNNER_TEMP/cadical"
+          test "$(git rev-parse HEAD)" = c60730422e758ef1cebe7aeddf2dda31c996bf04
+          ./configure
+          make -j2
+          echo "$RUNNER_TEMP/cadical/build" >> "$GITHUB_PATH"
+      - name: Compile and verify native formula
+        working-directory: and-nets
+        env:
+          FORMULA_ARGS: ${{ matrix.args }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/result"
+          read -r -a args <<< "$FORMULA_ARGS"
+          .lake/build/bin/shared_decision "${args[@]}" "$RUNNER_TEMP/problem.cnf"
+          set +e
+          cadical --lrat --binary -t ${{ inputs.seconds }} "$RUNNER_TEMP/problem.cnf" "$RUNNER_TEMP/proof.lrat" > "$RUNNER_TEMP/result/solver.log"
+          code=$?
+          set -e
+          echo "$code" > "$RUNNER_TEMP/result/status.txt"
+          if [ "$code" = 20 ]; then
+            .lake/build/bin/shared_decision --check "${args[@]}" "$RUNNER_TEMP/proof.lrat" > "$RUNNER_TEMP/result/lean.txt"
+            python3 - <<'PYCODE'
+            import hashlib, json, os
+            from pathlib import Path
+            root=Path(os.environ['RUNNER_TEMP'])
+            def digest(path):
+                with path.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
+            formula=root/'problem.cnf'
+            with formula.open() as f: _,_,v,c=f.readline().split()
+            result={'arguments':os.environ['FORMULA_ARGS'].split(),'variables':int(v),'clauses':int(c),'cnf_sha256':digest(formula),'lrat_sha256':digest(root/'proof.lrat'),'lean_checker':(root/'result/lean.txt').read_text().strip()}
+            (root/'result/result.json').write_text(json.dumps(result,indent=2)+'\n')
+            PYCODE
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-${{ matrix.label }}
+          path: ${{ runner.temp }}/result/
+          if-no-files-found: warn

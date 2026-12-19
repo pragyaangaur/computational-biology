@@ -41,7 +41,7 @@ def native_cases(records):
         elif mode in ('root', 'strong-root', 'ordered-root', 'degree-root', 'pair-root', 'lex-root', 'compact-root', 'counter-root', 'refined-strong-root', 'refined-ordered-root'):
             count, *args = parameters
             roots.setdefault((n, mode, tuple(args)), {})[int(count)] = record
-        elif mode in ('ranked-anchor', 'ordered-anchor'):
+        elif mode in ('ranked-anchor', 'ordered-anchor', 'compact-anchor'):
             k, d, *args = parameters
             anchors.setdefault((n, mode, tuple(args)), {})[(int(k), int(d))] = record
         elif mode == 'ranked-internal':

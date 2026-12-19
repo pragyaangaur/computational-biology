@@ -27,3 +27,6 @@ lean_exe root_decision where
 
 lean_exe certified_range where
   root := `CertifiedRange
+
+lean_exe external_lrat where
+  root := `ExternalLRAT

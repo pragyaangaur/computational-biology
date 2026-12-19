@@ -14,13 +14,13 @@ def digest(path):
         return hashlib.file_digest(stream,'sha256').hexdigest()
 
 
-def certify(n,k,d,faces,reduced,existing,sig=False,max_cycle=None,unary=False,shortest=False,binary=False,timeout=None,positive_closure=False,context_reduce=False,symbolic_faces=False,face_closure=False,anchored_collapsed=False,face_rank=False,multi_zero_closure=False):
+def certify(n,k,d,faces,reduced,existing,sig=False,max_cycle=None,unary=False,shortest=False,binary=False,timeout=None,positive_closure=False,context_reduce=False,symbolic_faces=False,face_closure=False,anchored_collapsed=False,face_rank=False,multi_zero_closure=False,all_zero_faces=False,descendant_closure=False):
     with tempfile.TemporaryDirectory() as temp:
         root=Path(temp)
         cnf=root/'problem.cnf'
         proof=root/'proof.lrat'
         if existing is None:
-            formula=build(n,True,faces,True,max_cycle=max_cycle,reduce=reduced,anchor=(k,d),signature=sig,switch_unary=unary,shortest_anchor=shortest,positive_closure=positive_closure,context_reduce=context_reduce,symbolic_faces=symbolic_faces,face_closure=face_closure,anchored_collapsed=anchored_collapsed,face_rank=face_rank,multi_zero_closure=multi_zero_closure)
+            formula=build(n,True,faces,True,max_cycle=max_cycle,reduce=reduced,anchor=(k,d),signature=sig,switch_unary=unary,shortest_anchor=shortest,positive_closure=positive_closure,context_reduce=context_reduce,symbolic_faces=symbolic_faces,face_closure=face_closure,anchored_collapsed=anchored_collapsed,face_rank=face_rank,multi_zero_closure=multi_zero_closure,all_zero_faces=all_zero_faces,descendant_closure=descendant_closure)
             formula.write(cnf)
         else:
             cnf=existing/f'{n}-{k}-{d}.cnf'
@@ -34,7 +34,7 @@ def certify(n,k,d,faces,reduced,existing,sig=False,max_cycle=None,unary=False,sh
         with cnf.open() as stream:
             _,_,variables,clauses=stream.readline().split()
         return {'dimension':n,'length':k,'distance':d,'faces':faces,'reduce':reduced,
-                'variables':int(variables),'clauses':int(clauses),'cnf_sha256':digest(cnf), 'signature':sig, 'max_cycle':max_cycle, 'switch_unary':unary, 'shortest_anchor':shortest, 'positive_closure':positive_closure, 'context_reduce':context_reduce, 'symbolic_faces':symbolic_faces, 'face_closure':face_closure, 'anchored_collapsed':anchored_collapsed, 'face_rank':face_rank, 'multi_zero_closure':multi_zero_closure, 'proof_format':'binary' if binary else 'text',
+                'variables':int(variables),'clauses':int(clauses),'cnf_sha256':digest(cnf), 'signature':sig, 'max_cycle':max_cycle, 'switch_unary':unary, 'shortest_anchor':shortest, 'positive_closure':positive_closure, 'context_reduce':context_reduce, 'symbolic_faces':symbolic_faces, 'face_closure':face_closure, 'anchored_collapsed':anchored_collapsed, 'face_rank':face_rank, 'multi_zero_closure':multi_zero_closure, 'all_zero_faces':all_zero_faces, 'descendant_closure':descendant_closure, 'proof_format':'binary' if binary else 'text',
                 'lrat_sha256':digest(proof),'lean_checker':checked.stdout.strip()}
 
 
@@ -58,12 +58,14 @@ if __name__=='__main__':
     parser.add_argument('--anchored-collapsed',action='store_true')
     parser.add_argument('--face-rank',action='store_true')
     parser.add_argument('--multi-zero-closure',action='store_true')
+    parser.add_argument('--all-zero-faces',action='store_true')
+    parser.add_argument('--descendant-closure',action='store_true')
     parser.add_argument('--timeout',type=int)
     parser.add_argument('--length-min',type=int,default=2)
     parser.add_argument('--length-max',type=int)
     args=parser.parse_args()
     with concurrent.futures.ProcessPoolExecutor(max_workers=args.workers) as executor:
-        futures=[executor.submit(certify,args.n,k,d,args.faces,args.reduce,args.existing,args.signature,args.max_cycle,args.switch_unary,args.shortest_anchor,args.binary,args.timeout,args.positive_closure,args.context_reduce,args.symbolic_faces,args.face_closure,args.anchored_collapsed,args.face_rank,args.multi_zero_closure) for k in range(args.length_min,min(args.n,(args.length_max or args.n-1)+1)) for d in range(1,k)]
+        futures=[executor.submit(certify,args.n,k,d,args.faces,args.reduce,args.existing,args.signature,args.max_cycle,args.switch_unary,args.shortest_anchor,args.binary,args.timeout,args.positive_closure,args.context_reduce,args.symbolic_faces,args.face_closure,args.anchored_collapsed,args.face_rank,args.multi_zero_closure,args.all_zero_faces,args.descendant_closure) for k in range(args.length_min,min(args.n,(args.length_max or args.n-1)+1)) for d in range(1,k)]
         results=[]
         for future in concurrent.futures.as_completed(futures):
             result=future.result();results.append(result)

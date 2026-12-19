@@ -29,7 +29,9 @@ def replay(record):
                       face_closure=record.get('face_closure',False),
                       anchored_collapsed=record.get('anchored_collapsed',False),
                       face_rank=record.get('face_rank',False),
-                      multi_zero_closure=record.get('multi_zero_closure',False))
+                      multi_zero_closure=record.get('multi_zero_closure',False),
+                      all_zero_faces=record.get('all_zero_faces',False),
+                      descendant_closure=record.get('descendant_closure',False))
         formula.write(cnf)
         if digest(cnf)!=record['cnf_sha256']:
             raise RuntimeError(f'CNF checksum mismatch for {n},{k},{d}')

@@ -152,6 +152,41 @@ theorem positive_acyclic (G : Network V) (faceFixed : ZeroFacesFixed G)
   obtain ⟨x, zero, face⟩ := faceFixed S ⟨u, hu⟩
   exact noFixed x (fixed_of_zero_face G S x pred zero face)
 
+/-- A true output on an all-zero face forces true outputs along every positive path leading to it. -/
+theorem zero_face_ancestor_output (G : Network V) (S x : V → Prop) (u v : V)
+    (zero : ∀ i, S i → ¬ x i)
+    (face : ∀ i, ¬ S i → (output G x i ↔ x i))
+    (outV : output G x v) (path : Reach G.positive u v) : output G x u := by
+  induction path with
+  | refl => exact outV
+  | @cons a b c edge rest ih =>
+    have trueA : x a := (ih outV).1 a edge
+    have freeA : ¬ S a := fun fixedA => zero a fixedA trueA
+    exact (face a freeA).2 trueA
+
+/-- A proper positive ancestor of a true output is true at the zero-face witness. -/
+theorem zero_face_ancestor_state (G : Network V) (S x : V → Prop) (u w v : V)
+    (zero : ∀ i, S i → ¬ x i)
+    (face : ∀ i, ¬ S i → (output G x i ↔ x i))
+    (outV : output G x v) (edge : G.positive u w)
+    (path : Reach G.positive w v) : x u :=
+  (zero_face_ancestor_output G S x w v zero face outV path).1 u edge
+
+/-- Every positive descendant of a zero coordinate is zero at a fixed point of an all-zero face. -/
+theorem zero_face_descendant_state (G : Network V) (S x : V → Prop) (u v : V)
+    (zero : ∀ i, S i → ¬ x i)
+    (face : ∀ i, ¬ S i → (output G x i ↔ x i))
+    (zeroU : ¬ x u) (path : Reach G.positive u v) : ¬ x v := by
+  classical
+  induction path with
+  | refl => exact zeroU
+  | @cons a b c edge rest ih =>
+    apply ih
+    intro trueB
+    by_cases fixedB : S b
+    · exact zero b fixedB trueB
+    · exact zeroU ((face b fixedB).2 trueB |>.1 a edge)
+
 /-- A fixed point on the face x_v = 0 is a fixed point of G unless its remaining
     output at v is true. Every positive ancestor of v then has true output. -/
 theorem ancestor_output (G : Network V) (x : V → Prop) (v u : V)
@@ -228,6 +263,8 @@ theorem no_single_negative_cycle (G : Network V) (j i : V)
     (path : Reach G.positive i j) : ¬ G.negative j i :=
   positive_closure_minimal G j j i faceFixed noFixed noNegative (Reach.refl j) path
 
+#print axioms zero_face_ancestor_state
+#print axioms zero_face_descendant_state
 #print axioms positive_acyclic
 #print axioms positive_closure_minimal
 #print axioms no_single_negative_cycle

@@ -72,7 +72,7 @@ if __name__=='__main__':
     parser.add_argument('--collapsed-zero-faces',action='store_true')
     parser.add_argument('--anchor-sign',type=int)
     parser.add_argument('--anchor-external-order',action='store_true')
-    parser.add_argument('--anchor-external-degree',choices=['unary','multiple','two','three-plus'])
+    parser.add_argument('--anchor-external-degree',choices=['unary','multiple','two','three-plus','three','four-plus'])
     parser.add_argument('--anchor-faces',action='store_true')
     parser.add_argument('--anchor-complement-faces',action='store_true')
     parser.add_argument('--triangle-min-degree',action='store_true')

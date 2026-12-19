@@ -36,6 +36,10 @@ on:
         type: number
         required: true
         default: 0
+      triangle_large_count_split:
+        description: Refine the three-or-more external indegree alternative
+        type: boolean
+        default: false
       triangle_count_split:
         description: Split the nonunary external indegree into two or at least three
         type: boolean
@@ -64,22 +68,29 @@ jobs:
           manifest = Path(f'and-nets/certificates-{dimension}-partial.json')
           completed = {(r['length'], r['distance']) for r in json.loads(manifest.read_text())
                        if 'lean_checker' in r} if manifest.exists() else set()
-          count_split = '${{ inputs.triangle_count_split }}' == 'true'
+          large_count_split = '${{ inputs.triangle_large_count_split }}' == 'true'
+          count_split = '${{ inputs.triangle_count_split }}' == 'true' or large_count_split
           input_split = '${{ inputs.triangle_input_split }}' == 'true' or count_split
           split = '${{ inputs.triangle_split }}' == 'true' or input_split
           assert not split or dimension == 10
+          if split:
+              import sys
+              sys.path.insert(0, 'and-nets')
+              from coverage import covered_cases
+              completed |= covered_cases()
           lengths = range(max(2, int('${{ inputs.length_min }}')), min(dimension - 1, int('${{ inputs.length_max }}')) + 1)
           cases = [{'length': k, 'distance': d, 'degree': degree, 'input_kind': kind}
                    for k in ([3] if split else lengths)
                    for d in range(1, k) if (k, d) not in completed
-                   for degree in (['two', 'three-plus'] if count_split else ['multiple'] if input_split else (['unary', 'multiple'] if split else ['whole']))
+                   for degree in (['three', 'four-plus'] if large_count_split else ['two', 'three-plus'] if count_split else ['multiple'] if input_split else (['unary', 'multiple'] if split else ['whole']))
                    for kind in (['negative-only', 'has-positive'] if input_split else ['whole'])]
           if input_split:
               with open('and-nets/certificates-10-triangle-subcases.json') as f:
                   checked = {(r['length'], r['distance'], r.get('anchor_external_degree'), r.get('anchor_external_inputs'))
                              for r in json.load(f) if 'lean_checker' in r and r.get('triangle_min_degree') and r.get('external_lex_leader')}
               cases = [c for c in cases if (c['length'], c['distance'], c['degree'], c['input_kind']) not in checked
-                       and (c['length'], c['distance'], 'multiple', c['input_kind']) not in checked]
+                       and (c['length'], c['distance'], 'multiple', c['input_kind']) not in checked
+                       and (not large_count_split or (c['length'], c['distance'], 'three-plus', c['input_kind']) not in checked)]
           with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
               f.write('cases=' + json.dumps(cases) + '\n')
           PYCODE
@@ -117,10 +128,10 @@ jobs:
           if [ "${{ inputs.strong_zero_faces }}" = true ]; then
             flags+=(--face-closure --multi-zero-closure --descendant-closure --zero-face-order)
           fi
-          if [ "${{ inputs.triangle_split }}" = true ] || [ "${{ inputs.triangle_input_split }}" = true ] || [ "${{ inputs.triangle_count_split }}" = true ]; then
+          if [ "${{ inputs.triangle_split }}" = true ] || [ "${{ inputs.triangle_input_split }}" = true ] || [ "${{ inputs.triangle_count_split }}" = true ] || [ "${{ inputs.triangle_large_count_split }}" = true ]; then
             flags+=(--anchor-sign 7 --anchor-external-order --anchor-faces --anchor-external-degree "${{ matrix.degree }}")
           fi
-          if [ "${{ inputs.triangle_input_split }}" = true ] || [ "${{ inputs.triangle_count_split }}" = true ]; then
+          if [ "${{ inputs.triangle_input_split }}" = true ] || [ "${{ inputs.triangle_count_split }}" = true ] || [ "${{ inputs.triangle_large_count_split }}" = true ]; then
             flags+=(--anchor-complement-faces --triangle-min-degree --external-lex-leader --anchor-external-inputs "${{ matrix.input_kind }}")
           fi
           python3 certify-anchors.py ${{ inputs.dimension }} --workers 1 --length-min ${{ matrix.length }} --length-max ${{ matrix.length }} --distance ${{ matrix.distance }} --timeout ${{ inputs.seconds }} --solver-seed ${{ inputs.solver_seed }} --reduce --signature --switch-unary --shortest-anchor --positive-closure --context-reduce --symbolic-faces --faces 2 --max-cycle 6 --binary "${flags[@]}" --output "$RUNNER_TEMP/result.json"

@@ -29,7 +29,7 @@ def covered_cases():
         unary = any(record.get('anchor_external_degree') == 'unary' and
                     record.get('anchor_external_inputs') is None for record in cases)
         nonunary = [record for record in cases
-                    if record.get('anchor_external_degree') in ('multiple', 'two', 'three-plus')]
+                    if record.get('anchor_external_degree') in ('multiple', 'two', 'three-plus', 'three', 'four-plus')]
         # Each partition must use a common canonical choice of anchor.
         partitions = {}
         for record in nonunary:
@@ -39,9 +39,10 @@ def covered_cases():
                                                           record.get('anchor_external_inputs')))
         def covers_nonunary(parts):
             def covers_kind(kind):
-                return (('multiple', kind) in parts or ('multiple', None) in parts or
-                        all((degree, kind) in parts or (degree, None) in parts
-                            for degree in ('two', 'three-plus')))
+                def covered(degree):
+                    return (degree, kind) in parts or (degree, None) in parts
+                return covered('multiple') or (covered('two') and
+                    (covered('three-plus') or (covered('three') and covered('four-plus'))))
             return covers_kind('negative-only') and covers_kind('has-positive')
         if unary and any(covers_nonunary(parts) for parts in partitions.values()):
             complete.add((3, d))

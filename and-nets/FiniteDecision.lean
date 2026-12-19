@@ -27,15 +27,20 @@ def simpleWords [DecidableEq V] (vertices : List V) : Nat → List (List V)
   | 0 => [[]]
   | k+1 => vertices.flatMap fun j => (simpleWords (vertices.erase j) k).map (j :: ·)
 
-def finiteCycles (n : Nat) : List (Fin n × List (Fin n)) :=
+def boundedCycles (n maxCycle : Nat) : List (Fin n × List (Fin n)) :=
   ((List.finRange n).flatMap fun start =>
-    (List.range n).flatMap fun k =>
+    (List.range (min n maxCycle)).flatMap fun k =>
       (simpleWords ((List.finRange n).filter (fun j => start < j)) k).map (fun tail => (start, start :: tail))).filter
     (fun cycle => decide (cycle.2.Nodup ∧ cycle.2.headD cycle.1 = cycle.1))
 
-theorem finiteCycles_valid (n : Nat) : ∀ c ∈ finiteCycles n, c.2.Nodup ∧ c.2.headD c.1 = c.1 := by
+theorem boundedCycles_valid (n maxCycle : Nat) : ∀ c ∈ boundedCycles n maxCycle, c.2.Nodup ∧ c.2.headD c.1 = c.1 := by
   intro c member
   exact of_decide_eq_true (List.mem_filter.mp member).2
+
+def finiteCycles (n : Nat) : List (Fin n × List (Fin n)) := boundedCycles n n
+
+theorem finiteCycles_valid (n : Nat) : ∀ c ∈ finiteCycles n, c.2.Nodup ∧ c.2.headD c.1 = c.1 :=
+  boundedCycles_valid n n
 
 /-- The direct, fully formalized CNF for a finite dimension. -/
 def finiteFormula (n : Nat) : CNF Nat :=
@@ -103,4 +108,3 @@ def main (args : List String) : IO UInt32 := do
 
 end AndNet
 
-def main (args : List String) : IO UInt32 := AndNet.main args

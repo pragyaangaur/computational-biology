@@ -3,7 +3,8 @@
 int main(int argc,char** argv) {
     if(argc!=6 && argc!=7 && argc!=8)return 2;
     std::string mode=argc>=7?argv[6]:"cycle";
-    bool hybrid=mode=="hybrid",direct=mode=="direct";
+    bool hybrid=mode=="hybrid",direct=mode=="direct",batch=mode=="state-batch";
+    if(mode!="cycle" && !hybrid && !direct && !batch)return 2;
     int n=std::stoi(argv[1]), seconds=std::stoi(argv[3]), seed=std::stoi(argv[4]);
     Solver s(n); s.sat.set("seed",seed); s.read(argv[2]);
     if(argc==8 && !s.readInputMap(argv[7])) {std::cerr<<"Invalid input map"<<std::endl;return 2;}
@@ -20,7 +21,24 @@ int main(int argc,char** argv) {
         bool changed=false;
         for(const auto& c:score.paths){
             changed |= direct?s.direct_cycle(c,g):s.cycle(c);
-            if(hybrid){Mask x=0;for(unsigned k=0;k<c.size();++k){int j=c[k],i=c[(k+1)%c.size()];x|=g.p[i]&~(1u<<j);}s.state(x);}
+            if(hybrid || batch) {
+                Mask requiredOne=0,requiredZero=0;
+                for(unsigned k=0;k<c.size();++k) {
+                    int j=c[k],i=c[(k+1)%c.size()];
+                    requiredOne|=g.p[i]&~(1u<<j);
+                    requiredZero|=g.m[i]&~(1u<<j);
+                }
+                s.state(requiredOne);
+                if(batch) {
+                    Mask free=((1u<<n)-1)&~(requiredOne|requiredZero);
+                    // Each state is a simultaneous localization of this cycle.
+                    // Rank/color constraints also exclude other negative cycles
+                    // that could become active at the same state.
+                    s.state(requiredOne|free);
+                    s.state(requiredOne|(free&0x5555u));
+                    s.state(requiredOne|(free&0xaaaau));
+                }
+            }
         }
         if(!changed){std::cerr<<"Cycle encoding mismatch"<<std::endl;return 2;}
         if(round%100==0)std::cout<<"round="<<round<<" cycles="<<s.cycles.size()<<" direct="<<s.direct_clauses.size()<<" states="<<s.states.size()<<" variables="<<s.variables<<std::endl;

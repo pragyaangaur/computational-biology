@@ -75,7 +75,9 @@ theorem cycle_activation_targets_nodup (roots : Nat) (vertices : List (Fin n)) (
       exact List.perm_append_comm.nodup_iff.mpr (by simpa using distinct)
   have filtered := targets.filter (fun i : Fin n => decide (roots ≤ i.val))
   rw [List.filter_map] at filtered
-  simpa [cycleActivationKeys,List.map_map,Function.comp_def] using filtered
+  unfold cycleActivationKeys
+  rw [List.map_map]
+  exact filtered
 
 theorem two_target_keys_short (roots : Nat) (data : List (Fin n × Option (Fin n)))
     (high : n ≤ roots + 2) (distinct : (data.map Prod.fst).Nodup)

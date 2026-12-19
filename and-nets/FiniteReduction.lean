@@ -195,6 +195,43 @@ theorem finite_minimal_conditions (G : Network (Fin n))
       (by obtain ⟨v, member⟩ := nonempty; exact ⟨v, fun absent => absent member⟩) noCycle noFixed subtypes
     exact ⟨j, i, Classical.not_not.mp jS, iS, edge⟩
 
+/-- A disjoint-input theorem in the current dimension extends to networks
+    with contradictory literals when all smaller dimensions are known. Such
+    a contradictory row is identically false and can be restricted away. -/
+theorem finite_fixed_of_disjoint (n : Nat)
+    (smaller : ∀ m, m < n → ∀ G : Network (Fin m), NoDerivativeNegativeCycle G → ∃ x, fixed G x)
+    (disjointFixed : ∀ G : Network (Fin n),
+      (∀ a b, G.positive a b → ¬ G.negative a b) → NoDerivativeNegativeCycle G → ∃ x, fixed G x)
+    (G : Network (Fin n)) (noCycle : NoDerivativeNegativeCycle G) : ∃ x, fixed G x := by
+  classical
+  by_cases disjoint : ∀ a b, G.positive a b → ¬ G.negative a b
+  · exact disjointFixed G disjoint noCycle
+  · by_cases fixedExists : ∃ x, fixed G x
+    · exact fixedExists
+    · exfalso
+      have noFixed : ∀ x, ¬ fixed G x := fun x h => fixedExists ⟨x,h⟩
+      have conflict : ∃ a b, G.positive a b ∧ G.negative a b := by
+        by_cases conflict : ∃ a b, G.positive a b ∧ G.negative a b
+        · exact conflict
+        · exact False.elim (disjoint (fun a b p neg => conflict ⟨a,b,p,neg⟩))
+      obtain ⟨a, b, p, neg⟩ := conflict
+      apply minimal_no_constant_row G b False noCycle noFixed (smaller_dimensions_imply_proper_subtypes n smaller)
+      intro x
+      exact ⟨fun out => (out.2 a neg) (out.1 a p), False.elim⟩
+
+/-- Disjoint-input fixed-point results in all dimensions through `n` prove
+    the unrestricted conjunction theorem in those dimensions by induction. -/
+theorem finite_range_fixed (n : Nat)
+    (disjointFixed : ∀ m, m ≤ n → ∀ G : Network (Fin m),
+      (∀ a b, G.positive a b → ¬ G.negative a b) → NoDerivativeNegativeCycle G → ∃ x, fixed G x) :
+    ∀ m, m ≤ n → ∀ G : Network (Fin m), NoDerivativeNegativeCycle G → ∃ x, fixed G x := by
+  intro m
+  induction m using Nat.strongRecOn with
+  | ind m ih =>
+    intro bound G noCycle
+    exact finite_fixed_of_disjoint m (fun k less => ih k less (by omega)) (disjointFixed m bound) G noCycle
+
+#print axioms finite_range_fixed
 #print axioms finite_minimal_conditions
 #print axioms freeVerticesRelabel
 #print axioms smaller_dimensions_imply_proper_subtypes

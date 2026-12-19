@@ -1,6 +1,7 @@
 module
 
 public import NetworkEncoding
+public import FiniteReduction
 public import CNFNumbering
 public import Std.Sat.CNF.RelabelFin
 public import Std.Tactic.BVDecide.LRAT.Checker
@@ -56,6 +57,17 @@ theorem finite_lrat_sound (n : Nat) (proof : Array Std.Tactic.BVDecide.LRAT.IntA
     (noCycle : NoDerivativeNegativeCycle G) : ∃ x, fixed G x := by
   exact finite_formula_sound n (Std.Tactic.BVDecide.LRAT.check_sound proof (finiteFormula n) checked) G disjoint noCycle
 
+/-- A family of checked direct LRAT certificates through a dimension proves
+    the fixed-point property for all smaller conjunction networks, including
+    networks with contradictory literals representing constant rows. -/
+theorem finite_lrat_range_sound (n : Nat)
+    (proofs : ∀ m : Nat, m ≤ n → Array Std.Tactic.BVDecide.LRAT.IntAction)
+    (checked : ∀ m bound, Std.Tactic.BVDecide.LRAT.check (proofs m bound) (finiteFormula m) = true) :
+    ∀ m, m ≤ n → ∀ G : Network (Fin m), NoDerivativeNegativeCycle G → ∃ x, fixed G x := by
+  apply finite_range_fixed n
+  intro m bound G disjoint noCycle
+  exact finite_lrat_sound m (proofs m bound) (checked m bound) G disjoint noCycle
+
 /-- Export the exact formula occurring in `finite_formula_sound` to DIMACS. -/
 def exportDIMACS (formula : CNF Nat) (path : System.FilePath) : IO Unit := do
   IO.FS.withFile path .write fun stream => do
@@ -86,6 +98,7 @@ def main (args : List String) : IO UInt32 := do
     IO.eprintln "Usage: finite_decision DIMENSION OUTPUT.cnf or finite_decision --check DIMENSION PROOF.lrat"
     return 2
 
+#print axioms finite_lrat_range_sound
 #print axioms finite_lrat_sound
 
 end AndNet

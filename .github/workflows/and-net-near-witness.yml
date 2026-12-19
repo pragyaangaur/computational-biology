@@ -1,0 +1,94 @@
+name: Remote repair searches around dimension-eleven candidates
+on:
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: Candidate filename under and-nets/experiments
+        type: string
+        required: true
+        default: near-11-contraction-0-2.json
+      seconds_per_subset:
+        description: Solver time for each exact row subset
+        type: number
+        default: 20
+      tabu_seconds:
+        description: Time for the heuristic tabu search
+        type: number
+        default: 1200
+permissions:
+  contents: read
+jobs:
+  search:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [subset-2, subset-3, tabu]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Build search program
+        run: |
+          if [ '${{ matrix.mode }}' = tabu ]; then
+            c++ -std=c++20 -O3 and-nets/tabu-search.cpp -o "$RUNNER_TEMP/search"
+          else
+            git clone --depth 1 --branch rel-3.0.1 https://github.com/arminbiere/cadical.git "$RUNNER_TEMP/cadical"
+            cd "$RUNNER_TEMP/cadical"
+            test "$(git rev-parse HEAD)" = c60730422e758ef1cebe7aeddf2dda31c996bf04
+            ./configure
+            make -j2
+            cd "$GITHUB_WORKSPACE"
+            c++ -std=c++20 -O3 -I"$RUNNER_TEMP/cadical/src" and-nets/subset-search.cpp "$RUNNER_TEMP/cadical/build/libcadical.a" -o "$RUNNER_TEMP/search"
+          fi
+      - name: Check the starting network and search its neighborhood
+        working-directory: and-nets
+        env:
+          SEED_FILE: ${{ inputs.seed }}
+          SUBSET_SECONDS: ${{ inputs.seconds_per_subset }}
+          TABU_SECONDS: ${{ inputs.tabu_seconds }}
+          MODE: ${{ matrix.mode }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/result"
+          python3 - <<'PYCODE'
+          import json, os, re
+          from pathlib import Path
+          name = os.environ['SEED_FILE']
+          assert re.fullmatch(r'near-11[-a-z0-9]*\.json', name)
+          obj = json.loads((Path('experiments') / name).read_text())
+          assert obj['dimension'] == len(obj['rows']) == 11
+          data = '11\n'
+          for row in obj['rows']:
+              for sign in ('positive', 'negative'):
+                  assert len(set(row[sign])) == len(row[sign]) and all(0 <= j < 11 for j in row[sign])
+              data += ' '.join(str(sum(1 << j for j in row[sign])) for sign in ('positive', 'negative')) + '\n'
+          (Path(os.environ['RUNNER_TEMP']) / 'seed.txt').write_text(data)
+          PYCODE
+          set +e
+          python3 verify.py "experiments/$SEED_FILE" > "$RUNNER_TEMP/result/seed-verification.json"
+          seed_status=$?
+          set -e
+          if [ "$seed_status" = 0 ]; then
+            cp "experiments/$SEED_FILE" "$RUNNER_TEMP/result/witness.json"
+          else
+            python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); assert r["dimension"] == 11 and r["states_checked"] == 2048' "$RUNNER_TEMP/result/seed-verification.json"
+            set +e
+            if [ "$MODE" = tabu ]; then
+              "$RUNNER_TEMP/search" "$RUNNER_TEMP/seed.txt" "$TABU_SECONDS" 571 "$RUNNER_TEMP/result/witness.json" | tee "$RUNNER_TEMP/result/search.log"
+            else
+              "$RUNNER_TEMP/search" "$RUNNER_TEMP/seed.txt" "${MODE#subset-}" "$SUBSET_SECONDS" 571 "$RUNNER_TEMP/result/witness.json" | tee "$RUNNER_TEMP/result/search.log"
+            fi
+            code=${PIPESTATUS[0]}
+            set -e
+            echo "$code" > "$RUNNER_TEMP/result/status.txt"
+            if [ "$code" != 0 ] && [ "$code" != 1 ]; then exit "$code"; fi
+          fi
+          if [ -f "$RUNNER_TEMP/result/witness.json" ]; then
+            set -o pipefail
+            python3 verify.py "$RUNNER_TEMP/result/witness.json" | tee "$RUNNER_TEMP/result/verification.json"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: near-witness-${{ matrix.mode }}
+          path: ${{ runner.temp }}/result/
+          if-no-files-found: warn

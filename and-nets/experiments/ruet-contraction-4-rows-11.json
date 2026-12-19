@@ -1,0 +1,23 @@
+{
+  "description": "Restricted witness searches; solver statuses are exploratory and do not establish a lower bound.",
+  "source_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50494182817",
+  "seed": "ruet-12.json",
+  "row_width": 4,
+  "minimum_positive_closure": true,
+  "random_seed": 391,
+  "seconds_per_subset": 20,
+  "results": [
+    {
+      "merged": [
+        0,
+        2
+      ],
+      "subsets": 210,
+      "solver_status_counts": {
+        "0": 85,
+        "20": 125
+      },
+      "max_refinement_rounds": 457
+    }
+  ]
+}

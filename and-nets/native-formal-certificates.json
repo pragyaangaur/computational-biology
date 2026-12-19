@@ -865,5 +865,617 @@
     "lrat_sha256": "bd4efb93a187ebe6fae155d38a2c3b09c77056a1d9b988bdd72e46670fbf0027",
     "lean_checker": "Root partition formal formula LRAT verified (3000417 clauses, 29363743 actions)",
     "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50494643503"
+  },
+  {
+    "arguments": [
+      "target-template",
+      "6",
+      "2",
+      "4",
+      "6",
+      "4",
+      "0",
+      "1"
+    ],
+    "variables": 10724,
+    "clauses": 61760,
+    "cnf_sha256": "1d30c564a99753ff51b664cde0e32107af61e3e05fa69094185e4386cc525455",
+    "lrat_sha256": "2bee8a2e07cba4ae33c7834805efeab9f4b797c4af69fbb1ae11744ea572d0b2",
+    "lean_checker": "Two-target template formal formula LRAT verified (61760 clauses, 11232 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50509418933"
+  },
+  {
+    "arguments": [
+      "target-template",
+      "10",
+      "2",
+      "4",
+      "10",
+      "4",
+      "0",
+      "2"
+    ],
+    "variables": 101064,
+    "clauses": 700092,
+    "cnf_sha256": "908a9aa8f4f2bd64bd191270748bf95676e27bc7f52296479ce311c52c827635",
+    "lrat_sha256": "2740ddf4fabd469929654497361f500a758d478a7f28f70312909d02d88fc11f",
+    "lean_checker": "Two-target template formal formula LRAT verified (700092 clauses, 110927 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50509766486"
+  },
+  {
+    "arguments": [
+      "target-template",
+      "10",
+      "2",
+      "4",
+      "6",
+      "4",
+      "0",
+      "2"
+    ],
+    "variables": 108304,
+    "clauses": 789576,
+    "cnf_sha256": "b86366381ce08892d7eb17ce5bc5126b2689e5fe32708aa99593acaf90ff9331",
+    "lrat_sha256": "0bc325d3c4e0c6559443e49d5023c43353b8674c1b91d4885030a74713437efd",
+    "lean_checker": "Two-target template formal formula LRAT verified (789576 clauses, 5646 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50509766486"
+  },
+  {
+    "arguments": [
+      "target-template",
+      "10",
+      "2",
+      "4",
+      "7",
+      "4",
+      "0",
+      "2"
+    ],
+    "variables": 106539,
+    "clauses": 765318,
+    "cnf_sha256": "63f295f71fad01042187118f07ef2ab532f861129cc4ffd04665b31d82dd0b7e",
+    "lrat_sha256": "0a650c20c0f379b2a1e41d90566d25572a68b8ab90da6ab4477de96d288d5fe4",
+    "lean_checker": "Two-target template formal formula LRAT verified (765318 clauses, 5151 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50509766486"
+  },
+  {
+    "arguments": [
+      "target-template",
+      "10",
+      "2",
+      "4",
+      "8",
+      "4",
+      "0",
+      "2"
+    ],
+    "variables": 104724,
+    "clauses": 742152,
+    "cnf_sha256": "ecfd0e5f53328d1f19d6774804b9aa8cd1354dfe93fec72fd934c4b38ee7de09",
+    "lrat_sha256": "1855db23bd9fa6ca11b24f775bd00e61171e0ce190654d131885bb0c14c6cd1d",
+    "lean_checker": "Two-target template formal formula LRAT verified (742152 clauses, 4877 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50509766486"
+  },
+  {
+    "arguments": [
+      "target-template",
+      "10",
+      "2",
+      "4",
+      "9",
+      "4",
+      "0",
+      "2"
+    ],
+    "variables": 102895,
+    "clauses": 720364,
+    "cnf_sha256": "5d0ff8960fbf29ec0c4e270eb47fd1831ddfb997e11931bbaf6bfd0a27b9d8d8",
+    "lrat_sha256": "068254d51f5100a1a8102b49a883e0555acbe10557933d9d32c62f664c54f02e",
+    "lean_checker": "Two-target template formal formula LRAT verified (720364 clauses, 4792 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50509766486"
+  },
+  {
+    "arguments": [
+      "target-template",
+      "10",
+      "2",
+      "5",
+      "10",
+      "4",
+      "0",
+      "2"
+    ],
+    "variables": 101916,
+    "clauses": 704342,
+    "cnf_sha256": "a506846408201036972d40c7c95a62225202189d193c52914f31cc00b6f2ecff",
+    "lrat_sha256": "9d68b547be1abf6ad5190cfb09568339231c56a3813231008aa3cbd1913c81c0",
+    "lean_checker": "Two-target template formal formula LRAT verified (704342 clauses, 110472 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50509766486"
+  },
+  {
+    "arguments": [
+      "target-template",
+      "10",
+      "2",
+      "5",
+      "7",
+      "4",
+      "0",
+      "2"
+    ],
+    "variables": 106539,
+    "clauses": 765318,
+    "cnf_sha256": "d582a36325fde174315418b4e504cb2f74e35c73a606c65fc9f05de24523f244",
+    "lrat_sha256": "d5dccbb78740feca487e27620eb2e7feb64f278b7d54e52eb893ee48724a2d4a",
+    "lean_checker": "Two-target template formal formula LRAT verified (765318 clauses, 5486 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50509766486"
+  },
+  {
+    "arguments": [
+      "target-template",
+      "10",
+      "2",
+      "5",
+      "8",
+      "4",
+      "0",
+      "2"
+    ],
+    "variables": 105046,
+    "clauses": 743948,
+    "cnf_sha256": "17edef24dea1715b743666ee90397f92ae4456ff8a60df5669f0429c951e78ce",
+    "lrat_sha256": "204d48c989cc60d22b2d3bf652b3ea73afa3ed07e179620acc9d62854febe9a2",
+    "lean_checker": "Two-target template formal formula LRAT verified (743948 clauses, 4950 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50509766486"
+  },
+  {
+    "arguments": [
+      "target-template",
+      "10",
+      "2",
+      "5",
+      "9",
+      "4",
+      "0",
+      "2"
+    ],
+    "variables": 103491,
+    "clauses": 723514,
+    "cnf_sha256": "da66ab806b0d857c2ca5a4fed3b980ab2a4915a02db7c16b481342d3b22948ce",
+    "lrat_sha256": "72c13008157ac66e9d509b60c74f6ebda94867a808673841c3fa61ae53163df3",
+    "lean_checker": "Two-target template formal formula LRAT verified (723514 clauses, 4630 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50509766486"
+  },
+  {
+    "arguments": [
+      "target-template",
+      "10",
+      "2",
+      "6",
+      "10",
+      "4",
+      "0",
+      "2"
+    ],
+    "variables": 102184,
+    "clauses": 705656,
+    "cnf_sha256": "e71a11320bbfe92996e888dc9b19416c286684c3f510352f8bbd6895392b4b8d",
+    "lrat_sha256": "9a02200982b79ec7fdb772958906961b577c9c6055eb29ad9cc9505d31ecae21",
+    "lean_checker": "Two-target template formal formula LRAT verified (705656 clauses, 110346 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50509766486"
+  },
+  {
+    "arguments": [
+      "target-template",
+      "10",
+      "2",
+      "6",
+      "8",
+      "4",
+      "0",
+      "2"
+    ],
+    "variables": 104724,
+    "clauses": 742152,
+    "cnf_sha256": "1d4dcea82d6641368d035908f5409b6de3e378c6bf7f16d5c7cbc7ff6b8e3c55",
+    "lrat_sha256": "8ae3ad9f98ed480d7bf1de3c3e82836d7e577e1dc6f7b09b07250e0bc30120b7",
+    "lean_checker": "Two-target template formal formula LRAT verified (742152 clauses, 5347 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50509766486"
+  },
+  {
+    "arguments": [
+      "target-template",
+      "10",
+      "2",
+      "6",
+      "9",
+      "4",
+      "0",
+      "2"
+    ],
+    "variables": 103491,
+    "clauses": 723514,
+    "cnf_sha256": "67d76787fb22e33337c964735b65dcaf5c923b895bc99de2b8138bd09d588a22",
+    "lrat_sha256": "4f271b77da3dc6bd90c27630cd6acc6530dd0450b48aa1ad4d3a5dd972352245",
+    "lean_checker": "Two-target template formal formula LRAT verified (723514 clauses, 4761 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50509766486"
+  },
+  {
+    "arguments": [
+      "target-template",
+      "10",
+      "2",
+      "7",
+      "10",
+      "4",
+      "0",
+      "2"
+    ],
+    "variables": 101916,
+    "clauses": 704342,
+    "cnf_sha256": "9e6871bf2b05118dd6e875f620e756390e62c66df5d5b564fba5975923c3581f",
+    "lrat_sha256": "d9704805410a5fadfc45a848c6e6fe208ff9aeda277d46faeabeded6dad26083",
+    "lean_checker": "Two-target template formal formula LRAT verified (704342 clauses, 110437 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50509766486"
+  },
+  {
+    "arguments": [
+      "target-template",
+      "10",
+      "2",
+      "7",
+      "9",
+      "4",
+      "0",
+      "2"
+    ],
+    "variables": 102895,
+    "clauses": 720364,
+    "cnf_sha256": "b2e0a91cd5e1d5e43f421077a190ff1b9d45f9403a7e236cc77728a8163295c4",
+    "lrat_sha256": "992bee1266268d920040d32e612571712ae6e6dc239ce90e210f99541683bf65",
+    "lean_checker": "Two-target template formal formula LRAT verified (720364 clauses, 5232 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50509766486"
+  },
+  {
+    "arguments": [
+      "target-template",
+      "10",
+      "2",
+      "8",
+      "10",
+      "4",
+      "0",
+      "2"
+    ],
+    "variables": 101064,
+    "clauses": 700092,
+    "cnf_sha256": "dd601a29c16f4203016209ef58cdb44afda1a4ad6a4e12aa9956b6bdb9c7cd26",
+    "lrat_sha256": "8dc736e97c05ec45e064ab45911b74df19a8bf9bcee001a9d36c134d4d38927d",
+    "lean_checker": "Two-target template formal formula LRAT verified (700092 clauses, 115971 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50509766486"
+  },
+  {
+    "arguments": [
+      "target-template",
+      "10",
+      "3",
+      "5",
+      "10",
+      "4",
+      "0",
+      "2"
+    ],
+    "variables": 99378,
+    "clauses": 678477,
+    "cnf_sha256": "e4fa55a6f10a2328f942052966462c9ccd714c42e29d176c286699cd8d7a7d65",
+    "lrat_sha256": "8824228606e2a7e93a06c3e1b3cfffb5d6a2a6decbf0dc89cd7f77fc59a1a420",
+    "lean_checker": "Two-target template formal formula LRAT verified (678477 clauses, 110409 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50509766486"
+  },
+  {
+    "arguments": [
+      "target-template",
+      "10",
+      "3",
+      "5",
+      "7",
+      "4",
+      "0",
+      "2"
+    ],
+    "variables": 104196,
+    "clauses": 737870,
+    "cnf_sha256": "0e6d21e1549c166f80e6b597483436e1b192dd76d9daf4dc910a84412de54d22",
+    "lrat_sha256": "fb23410bc74928d80c4d957e0b80359e367a7422c0771493905fa80504bf3da4",
+    "lean_checker": "Two-target template formal formula LRAT verified (737870 clauses, 4971 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50509766486"
+  },
+  {
+    "arguments": [
+      "target-template",
+      "10",
+      "3",
+      "5",
+      "8",
+      "4",
+      "0",
+      "2"
+    ],
+    "variables": 102628,
+    "clauses": 716889,
+    "cnf_sha256": "9d366fbdd39b84153e84c51a3cab7619ddd8350369be5fd65c9d7fcaffb41726",
+    "lrat_sha256": "d626727b8ccaf5ad6de42890d6ee66ce4b043e535ed20869dd775a8144cf3369",
+    "lean_checker": "Two-target template formal formula LRAT verified (716889 clauses, 4648 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50509766486"
+  },
+  {
+    "arguments": [
+      "target-template",
+      "10",
+      "3",
+      "5",
+      "9",
+      "4",
+      "0",
+      "2"
+    ],
+    "variables": 101012,
+    "clauses": 697006,
+    "cnf_sha256": "86cb487c3e0cce065b2a3b21d70352134468387ddd8ed55d5f7bc53ab3851101",
+    "lrat_sha256": "30a830e204971306097b79ea822fa8e17a9a98d8055ee4fb1be783a7643cf163",
+    "lean_checker": "Two-target template formal formula LRAT verified (697006 clauses, 4509 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50509766486"
+  },
+  {
+    "arguments": [
+      "target-template",
+      "10",
+      "3",
+      "6",
+      "8",
+      "4",
+      "0",
+      "2"
+    ],
+    "variables": 102628,
+    "clauses": 716889,
+    "cnf_sha256": "77e7442ec5c7cfdb1a52f49974ba4de901c1a1c4f3929eb71569727a77a06215",
+    "lrat_sha256": "163ecef58f720f4624ceaeb35d4fcdbe255a8dfe4b50a9be7d3ba46f400ad209",
+    "lean_checker": "Two-target template formal formula LRAT verified (716889 clauses, 4779 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50509766486"
+  },
+  {
+    "arguments": [
+      "target-template",
+      "11",
+      "2",
+      "4",
+      "10",
+      "4",
+      "0",
+      "2"
+    ],
+    "variables": 152652,
+    "clauses": 1124271,
+    "cnf_sha256": "8bea3d8ca414c72812aa0e06c3a892be188076bd48da4906c7ae1c6ff01b5259",
+    "lrat_sha256": "2fafce5ae96ad0fce46b0601b4b49eedf0aa2c8c5981d032cd8ced4f3d585221",
+    "lean_checker": "Two-target template formal formula LRAT verified (1124271 clauses, 7178 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50510267953"
+  },
+  {
+    "arguments": [
+      "target-template",
+      "11",
+      "2",
+      "4",
+      "11",
+      "4",
+      "0",
+      "2"
+    ],
+    "variables": 150248,
+    "clauses": 1095529,
+    "cnf_sha256": "cf866abb3659c97e72eb920516c07010dee0d60a834be0f6cffbe362594e871d",
+    "lrat_sha256": "f696b40b789859daa176b3dd47f1a3b99b470722c747f85cd7031368411ec0e2",
+    "lean_checker": "Two-target template formal formula LRAT verified (1095529 clauses, 167271 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50510267953"
+  },
+  {
+    "arguments": [
+      "target-template",
+      "11",
+      "2",
+      "4",
+      "6",
+      "4",
+      "0",
+      "2"
+    ],
+    "variables": 162264,
+    "clauses": 1257559,
+    "cnf_sha256": "d5aa20bcca3c0de91d872a4681576f1dc8fad4588efcd675205bda171e050c44",
+    "lrat_sha256": "c7735556d15f753de4433be3133e9976a84552978842ba000eca6d75e73e5409",
+    "lean_checker": "Two-target template formal formula LRAT verified (1257559 clauses, 8688 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50510267953"
+  },
+  {
+    "arguments": [
+      "target-template",
+      "11",
+      "2",
+      "4",
+      "7",
+      "4",
+      "0",
+      "2"
+    ],
+    "variables": 159910,
+    "clauses": 1221945,
+    "cnf_sha256": "dad89994fa1a980331a14e1caa0ad056aa2f8dfea769beda250f6105d4b9edf5",
+    "lrat_sha256": "c39d21af38c1c4a896f4733df19e964ff13bc89d67f82bbaa54489ff7f1a943d",
+    "lean_checker": "Two-target template formal formula LRAT verified (1221945 clauses, 7886 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50510267953"
+  },
+  {
+    "arguments": [
+      "target-template",
+      "11",
+      "2",
+      "4",
+      "8",
+      "4",
+      "0",
+      "2"
+    ],
+    "variables": 157492,
+    "clauses": 1187607,
+    "cnf_sha256": "430db4c8ad2cc167ab208f25dbe70dd5ffb67f4b30a454db50d2312efc13a19f",
+    "lrat_sha256": "63a14ca8289a6c28f5974b7e50316ba27fa8a84fd125c15c6f5889571648c679",
+    "lean_checker": "Two-target template formal formula LRAT verified (1187607 clauses, 7392 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50510267953"
+  },
+  {
+    "arguments": [
+      "target-template",
+      "11",
+      "2",
+      "4",
+      "9",
+      "4",
+      "0",
+      "2"
+    ],
+    "variables": 155066,
+    "clauses": 1154989,
+    "cnf_sha256": "d2928f1f3477f9ffde30f016f2c47ebd22061fa82e928ba74e5a6966f9432d46",
+    "lrat_sha256": "8dd26d69204ce577b51e51d2306ac3b3a0816df5ad67398440fb1d775d729d7d",
+    "lean_checker": "Two-target template formal formula LRAT verified (1154989 clauses, 7157 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50510267953"
+  },
+  {
+    "arguments": [
+      "target-template",
+      "11",
+      "2",
+      "5",
+      "10",
+      "4",
+      "0",
+      "2"
+    ],
+    "variables": 153679,
+    "clauses": 1130636,
+    "cnf_sha256": "259baccec014d54dabde4d9ead9d0f26e6d3846499b0331403b637d4f10b9d94",
+    "lrat_sha256": "46593b7e969a0bf942e25edca788532813726ed75c9d33075300f23920b1c2f1",
+    "lean_checker": "Two-target template formal formula LRAT verified (1130636 clauses, 6786 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50510267953"
+  },
+  {
+    "arguments": [
+      "target-template",
+      "11",
+      "2",
+      "5",
+      "11",
+      "4",
+      "0",
+      "2"
+    ],
+    "variables": 151578,
+    "clauses": 1103429,
+    "cnf_sha256": "ba687784c1f46899a12f15f178e9e338a460b5d0e8b49d52bcc29d664bac417b",
+    "lrat_sha256": "8f140e3e8ee1ac51a2f300a8b05003e08f98118f618af50a721fbcb08bda45cf",
+    "lean_checker": "Two-target template formal formula LRAT verified (1103429 clauses, 166440 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50510267953"
+  },
+  {
+    "arguments": [
+      "target-template",
+      "11",
+      "2",
+      "5",
+      "7",
+      "4",
+      "0",
+      "2"
+    ],
+    "variables": 159910,
+    "clauses": 1221945,
+    "cnf_sha256": "d8056e4b966e6d8644faf4a7f07eabbeea33827a29be51faf83e0d9be397f2dc",
+    "lrat_sha256": "0e6256414b58837643a199667b3af35d57b9f845f564f0fa018cca7fcbf718fe",
+    "lean_checker": "Two-target template formal formula LRAT verified (1221945 clauses, 8485 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50510267953"
+  },
+  {
+    "arguments": [
+      "target-template",
+      "11",
+      "2",
+      "5",
+      "8",
+      "4",
+      "0",
+      "2"
+    ],
+    "variables": 157891,
+    "clauses": 1190264,
+    "cnf_sha256": "913c86a52d1cef4ce459891b39bb0609456c610a3de3cabb90a7063b6e977af8",
+    "lrat_sha256": "d86dfcfab1a25279af8306974461854b9f3eb6b447320a87bfd27b47d5f3659a",
+    "lean_checker": "Two-target template formal formula LRAT verified (1190264 clauses, 7627 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50510267953"
+  },
+  {
+    "arguments": [
+      "target-template",
+      "11",
+      "2",
+      "5",
+      "9",
+      "4",
+      "0",
+      "2"
+    ],
+    "variables": 155792,
+    "clauses": 1159655,
+    "cnf_sha256": "26811c633df3220fc9519f4526748855813f183d0c7202b8a1baaf4e4ba851f0",
+    "lrat_sha256": "542373d6f41864baf16b6f775d34bb2a74d246f871f412947f766ecb6c754f91",
+    "lean_checker": "Two-target template formal formula LRAT verified (1159655 clauses, 7081 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50510267953"
+  },
+  {
+    "arguments": [
+      "target-template",
+      "11",
+      "2",
+      "6",
+      "8",
+      "4",
+      "0",
+      "2"
+    ],
+    "variables": 157492,
+    "clauses": 1187607,
+    "cnf_sha256": "e14dd4814978ff0748558a71fa550a064edeca7f43b078a802809f9c821a73fe",
+    "lrat_sha256": "cd04cb5894c6e3782007b900b1b2189661b52c074a8ceca9c244db956b6df853",
+    "lean_checker": "Two-target template formal formula LRAT verified (1187607 clauses, 8305 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50510267953"
+  },
+  {
+    "arguments": [
+      "target-template",
+      "11",
+      "2",
+      "6",
+      "9",
+      "4",
+      "0",
+      "2"
+    ],
+    "variables": 155792,
+    "clauses": 1159655,
+    "cnf_sha256": "8152cda46946c286377835d7f42d169eb60e4ca35849c6c626e6b706a3185a14",
+    "lrat_sha256": "e0f9aded2dbf00aba8833947375a6c9305bdaa697c13a066a93fe9e503e38184",
+    "lean_checker": "Two-target template formal formula LRAT verified (1159655 clauses, 7383 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50510267953"
   }
 ]

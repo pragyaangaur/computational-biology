@@ -2,6 +2,10 @@
 
 This project proves the critical-threshold conjecture for the canonical sequence of discretised Lea-Coulson mutation counts. Anthony G. Pakes posed the conjecture following Theorem 1 in his 2022 paper [Mutant Number Laws and Infinite Divisibility](https://doi.org/10.3390/axioms11110584).
 
+![Numerically approximated critical thresholds for the canonical mutation sequence](../figures/luria-thresholds.png)
+
+[Read the research paper](paper/paper.pdf) · [Lean proof](LuriaDelbruck/Proof.lean) · [Mathematical argument](docs/proof.md)
+
 ## Result
 
 For $\gamma>0$ and $x>0$, define
@@ -42,7 +46,7 @@ An existing cache of the pinned dependencies can also be used by setting `MATHLI
 
 ## Source and status
 
-The conjecture is listed on [Left to Solve](https://lefttosolve.com/biology/p/luria-delbruck-dsd-threshold). The underlying population genetics model is from the published paper cited above. The result is verified locally in Lean and awaits independent review and submission to the site.
+The conjecture is listed on [Left to Solve](https://lefttosolve.com/biology/p/luria-delbruck-dsd-threshold). The underlying population genetics model is from the published paper cited above. The complete conjecture and canonical-sequence criterion are verified in Lean. Independent review and submission to the Left to Solve catalogue remain pending.
 
 ## Palomar
 

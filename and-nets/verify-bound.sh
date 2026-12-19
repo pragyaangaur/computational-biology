@@ -6,6 +6,9 @@ workers=${1:-2}
 ./replay.sh 7
 python3 replay-list.py certificates-8.json --workers "$workers"
 python3 replay-list.py certificates-9.json --workers "$workers"
+python3 replay-list.py certificates-10-partial.json --workers "$workers"
+python3 replay-list.py certificates-10-triangle-subcases.json --workers "$workers"
+python3 -c 'from coverage import covered_cases; assert len(covered_cases()) == 36'
 python3 verify.py ruet-12.json
 lean RuetFixedPoint.lean
 lean RuetLocalCycles.lean
@@ -18,4 +21,4 @@ LEAN_PATH="$lean_build" lean ContextReduction.lean
 LEAN_PATH="$lean_build" lean -o "$lean_build/Switching.olean" Switching.lean
 LEAN_PATH="$lean_build" lean UnaryNormalization.lean
 lean SatEncoding.lean
-printf '{"interval": ["10", "12"]}\n'
+printf '{"interval": ["11", "12"]}\n'

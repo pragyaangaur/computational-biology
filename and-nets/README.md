@@ -2,7 +2,7 @@
 
 An and-net is a Boolean network whose component functions are conjunctions of positive or negative literals. The question is the least dimension in which such a network can avoid both a fixed point and a negative cycle in every local interaction graph. Ruet's construction has dimension twelve. Tonello, Farcot and Chaouiya exclude all Boolean networks of dimensions up to five. The catalogue entry is [Left to Solve](https://lefttosolve.com/biology/p/and-net-no-local-negative-cycle-no-fixed-point-min-dimension).
 
-The current searches exclude dimensions six, seven, eight and nine through SAT certificates. An exact derivative checker has reproduced Ruet's dimension-twelve witness. Further search for smaller witnesses is active.
+The current searches exclude dimensions six through ten through SAT certificates. An exact derivative checker has reproduced Ruet's dimension-twelve witness. Further search for smaller witnesses is active.
 
 - [Ruet (2016)](https://arxiv.org/abs/1512.01573), Negative local feedbacks in Boolean networks.
 - [Tonello, Farcot and Chaouiya (2018)](https://arxiv.org/abs/1803.02095), Local negative circuits and cyclic attractors in Boolean networks with at most five components.
@@ -11,7 +11,7 @@ The current searches exclude dimensions six, seven, eight and nine through SAT c
 
 The lower-bound encoding and its correctness argument are in [encoding.md](encoding.md). Run `./replay.sh 6` and `./replay.sh 7` from this directory with CaDiCaL 3.0.1 and the repository's Lean toolchain. Each command regenerates the DIMACS formula and its LRAT certificate, then rechecks the certificate using Lean's independently verified LRAT checker. The hashes and audit results are recorded in [certificates.json](certificates.json).
 
-Run `python3 verify.py ruet-12.json` to check the known upper-bound witness by evaluating every state and every local graph. The current certified interval is $10\leq d_\wedge\leq12$.
+Run `python3 verify.py ruet-12.json` to check the known upper-bound witness by evaluating every state and every local graph. The current certified interval is $11\leq d_\wedge\leq12$.
 
 The anchored search uses the internally local negative-cycle theorem stated in Ruet's Theorem 1(4), along with a reduction lemma for uniform outgoing signs. The proof of the reduction and the case partition appears in [encoding.md](encoding.md). The `anchor-search.py` driver searches individual cases, and `certify-anchors.py` replays their LRAT certificates with the same independent checker.
 
@@ -33,12 +33,18 @@ The [first resumed campaign](https://github.com/pragyaangaur/computational-biolo
 
 The [Ruet fixed-point theorem](RuetFixedPoint.lean) checks the twelve-coordinate witness equations directly in Lean. It eliminates the eight auxiliary equations and proves that the four remaining Boolean equations have no solution. The separate [local-cycle proof](RuetLocalCycles.lean) now proves that no simple negative local cycle can occur in this network. Its finite search completeness theorem uses the simultaneous literal requirements of each edge and its computed exclusion is checked by Lean kernel reduction. The additional theorem `ruet_no_negative_cycle` derives the maximum walk length from the distinct vertices of the walk itself. The independent Python derivative checker still evaluates every state.
 
-The remaining cases are the two internally local negative triangles $(3,1)$ and $(3,2)$. The unary-external-vertex subcases of both triangles have been refuted, with independent certificates in [certificates-10-triangle-subcases.json](certificates-10-triangle-subcases.json). The nonunary case at distance one has additionally been refuted when the external vertex has a positive input.
+The last whole dimension-ten cases were the two internally local negative triangles $(3,1)$ and $(3,2)$. The unary-external-vertex subcases of both triangles have been refuted, with independent certificates in [certificates-10-triangle-subcases.json](certificates-10-triangle-subcases.json). The nonunary case at distance one has additionally been refuted when the external vertex has a positive input.
 
-The [nonunary sign-partition campaign](https://github.com/pragyaangaur/computational-biology/actions/runs/50466484433) independently refuted the positive-input alternative of $(3,1)$ with 5,590,870 LRAT actions. The other three alternatives reached their time limits. The unresolved cases are therefore $(3,1)$ with negative-only external input and both nonunary input alternatives of $(3,2)$. Dimension eleven also remains unresolved.
+The [nonunary sign-partition campaign](https://github.com/pragyaangaur/computational-biology/actions/runs/50466484433) independently refuted the positive-input alternative of $(3,1)$ with 5,590,870 LRAT actions. The other three alternatives reached their time limits. At that stage, the unresolved cases were $(3,1)$ with negative-only external input and both nonunary input alternatives of $(3,2)$.
 
 ## Extended dimension-ten and eleven campaigns
 
-Longer proof runs are active on the [three unresolved triangle input-kind subcases](https://github.com/pragyaangaur/computational-biology/actions/runs/50468619948), and a [six-case independent partition by input count](https://github.com/pragyaangaur/computational-biology/actions/runs/50468771427) also searches their refinements. The existing case audit accepts either the original subcase or its complete finer partition.
+Longer proof runs were launched for the [three unresolved triangle input-kind subcases](https://github.com/pragyaangaur/computational-biology/actions/runs/50468619948), and a [six-case independent partition by input count](https://github.com/pragyaangaur/computational-biology/actions/runs/50468771427) also searched their refinements. The existing case audit accepts either the original subcase or its complete finer partition.
 
 All 45 dimension-eleven anchor cases are now covered by active search campaigns for lengths [two through six](https://github.com/pragyaangaur/computational-biology/actions/runs/50469825928), [seven and eight](https://github.com/pragyaangaur/computational-biology/actions/runs/50469806522), and [nine and ten](https://github.com/pragyaangaur/computational-biology/actions/runs/50468666387). The first three length-nine certificates passed the independent Lean checker and were reproduced locally. The [partial dimension-eleven manifest](certificates-11-partial.json) records their proof and CNF checksums. These cases exclude minimum counterexamples of that size with the specified anchors, conditional on the absence of any smaller counterexample.
+
+### Dimension ten excluded
+
+The longer input-kind campaign independently refuted both nonunary alternatives of triangle $(3,2)$. The degree-refinement campaign independently refuted the negative-only alternatives of $(3,1)$ with exactly two inputs and at least three inputs. The positive-input and unary alternatives were already excluded. The coverage audit now confirms all 36 dimension-ten cases. All newly checked CNF hashes were reproduced locally. Consequently, the certified interval is $11\leq d_\wedge\leq12$.
+
+Dimension eleven is the remaining decision. Seventeen length-nine and length-ten anchors and the length-two case have independent LRAT refutations. Several shorter partial cycle formulas were satisfiable, so their exact local-cycle property is being searched by the [incremental witness campaign](https://github.com/pragyaangaur/computational-biology/actions/runs/50471543277). A satisfying partial formula is only an exploratory candidate until the exact derivative verifier accepts it.

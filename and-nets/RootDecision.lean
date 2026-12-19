@@ -341,6 +341,85 @@ theorem root_face_assertions_valid (G : Network (Fin n)) (roots : Nat)
 def faceRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
   exactRootAssertions n roots maxCycle fuel faces ++ rootFaceAssertions n roots
 
+def otherRootCoordinates (n roots : Nat) (v : Fin n) : List (Fin n) :=
+  (List.finRange n).filter fun i => decide (i.val < roots ∧ i ≠ v)
+
+theorem other_root_mem (v i : Fin n) (roots : Nat) :
+    i ∈ otherRootCoordinates n roots v ↔ i.val < roots ∧ i ≠ v := by
+  simp [otherRootCoordinates]
+
+/-- When every positive root other than v is pinned to zero, a fixed point
+of that face must activate v. Otherwise all vertices would be zero, but
+v's negative-only conjunction would evaluate to true. -/
+theorem singleton_root_face_true (G : Network (Fin n)) (roots : Nat) (v : Fin n)
+    (vRoot : v.val < roots) (nonempty : otherRootCoordinates n roots v ≠ [])
+    (order : ∀ i j, G.positive i j → i.val < j.val)
+    (root : ∀ i, (∀ u, ¬ G.positive u i) ↔ i.val < roots)
+    (noCycle : NoDerivativeNegativeCycle G)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x) :
+    (faceAtom ((otherRootCoordinates n roots v).map fun i => (i,false)) v).evaluate
+      (assignmentOfNetwork G) = true := by
+  classical
+  let coordinates := otherRootCoordinates n roots v
+  let data := coordinates.map fun i => (i,false)
+  let state := selectedFace G data
+  have selected := selected_face_valid G coordinates (fun _ => false) nonempty noCycle smaller
+  have zero : ∀ i, i ∈ coordinates → ¬ state i := by
+    intro i member trueI
+    have impossible := (selected.1 i false (List.mem_map.mpr ⟨i,member,rfl⟩)).mp trueI
+    contradiction
+  have free : ∀ i, i ∉ coordinates → (output G state i ↔ state i) := by
+    intro i absent
+    apply selected.2 i
+    rintro ⟨b,member⟩
+    obtain ⟨j,belongs,eq⟩ := List.mem_map.mp member
+    cases eq
+    exact absent belongs
+  apply (face_atom_iff G data v).mpr
+  by_contra absentV
+  have allZero : ∀ i, ¬ state i := by
+    intro i
+    obtain ⟨u,uRoot,reach⟩ := ordered_root_reaches G roots order root i
+    have zeroU : ¬ state u := by
+      by_cases eq : u = v
+      · simpa [eq] using absentV
+      · exact zero u ((other_root_mem v u roots).mpr ⟨uRoot,eq⟩)
+    exact zero_face_descendant_state G (fun j => j ∈ coordinates) state u i zero free zeroU reach
+  have vFree : v ∉ coordinates := by
+    intro h
+    exact ((other_root_mem v v roots).mp h).2 rfl
+  have out : output G state v :=
+    ⟨fun j positive => False.elim ((root v).mpr vRoot j positive), fun j _ => allZero j⟩
+  exact absentV ((free v vFree).mp out)
+
+def singletonRootAssertions (n roots : Nat) : List (Expr (InputAtom (Fin n))) :=
+  ((List.finRange n).filter fun v => v.val < roots).flatMap fun v =>
+    let coordinates := otherRootCoordinates n roots v
+    if coordinates = [] then [] else
+      symbolicFace n coordinates (fun _ => false) ++ zeroFacePropagation n coordinates ++
+        [faceAtom (coordinates.map fun i => (i,false)) v]
+
+theorem singleton_root_assertions_valid (G : Network (Fin n)) (roots : Nat)
+    (order : ∀ i j, G.positive i j → i.val < j.val)
+    (root : ∀ i, (∀ u, ¬ G.positive u i) ↔ i.val < roots)
+    (noCycle : NoDerivativeNegativeCycle G) (noFixed : ∀ x, ¬ fixed G x)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x) :
+    ∀ e ∈ singletonRootAssertions n roots, e.evaluate (assignmentOfNetwork G) = true := by
+  intro e member
+  obtain ⟨v,vMember,rest⟩ := List.mem_flatMap.mp member
+  have vRoot := of_decide_eq_true (List.mem_filter.mp vMember).2
+  by_cases empty : otherRootCoordinates n roots v = []
+  · simp [empty] at rest
+  · simp only [empty,ite_false,List.mem_append,List.mem_singleton] at rest
+    rcases rest with (face | zero) | eq
+    · exact symbolic_face_valid G _ _ empty noCycle noFixed smaller e face
+    · exact zero_face_propagation_valid G _ empty noCycle smaller e zero
+    · subst e
+      exact singleton_root_face_true G roots v vRoot empty order root noCycle smaller
+
+def singletonFaceRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
+  exactRootAssertions n roots maxCycle fuel faces ++ singletonRootAssertions n roots
+
 /-- Refuting every possible positive root count proves the dimension theorem
 directly, without any internal anchor-existence premise. -/
 theorem root_partition_formula_sound_nonempty (n maxCycle fuel faces : Nat) (nonempty : 0 < n)
@@ -564,7 +643,8 @@ def rootMain (args : List String) : IO UInt32 := do
   let counter := rest.head? == some "--counter"
   let exactReach := rest.head? == some "--exact"
   let rootFaces := rest.head? == some "--root-faces"
-  let rest := if strong || ordered || degree || pair || lex || compact || counter || exactReach || rootFaces then rest.drop 1 else rest
+  let singletonFaces := rest.head? == some "--singleton-faces"
+  let rest := if strong || ordered || degree || pair || lex || compact || counter || exactReach || rootFaces || singletonFaces then rest.drop 1 else rest
   match rest with
   | [dimension, rootCount, maxCycle, fuel, faces, path] =>
     let some n := dimension.toNat? | throw (IO.userError "Expected dimension")
@@ -578,7 +658,8 @@ def rootMain (args : List String) : IO UInt32 := do
       else if strong || ordered then
         pure (refinedRootAssertions ordered n roots k depth faceDepth (← readCycleRefinement n file))
       else throw (IO.userError "Refinement requires --strong, --ordered or --compact")
-    else pure (if rootFaces then faceRootAssertions n roots k depth faceDepth
+    else pure (if singletonFaces then singletonFaceRootAssertions n roots k depth faceDepth
+      else if rootFaces then faceRootAssertions n roots k depth faceDepth
       else if exactReach then exactRootAssertions n roots k depth faceDepth
       else if counter then counterRootAssertions n roots k depth faceDepth
       else if compact then compactRootAssertions n roots k depth faceDepth
@@ -602,7 +683,7 @@ def rootMain (args : List String) : IO UInt32 := do
     IO.println s!"{formula.numLiterals} variables, {formula.clauses.size} clauses"
     return 0
   | _ =>
-    IO.eprintln "Usage: root_decision [--check|--map] [--refine FILE] [--strong|--ordered|--degree|--pair|--lex|--compact|--counter|--exact|--root-faces] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
+    IO.eprintln "Usage: root_decision [--check|--map] [--refine FILE] [--strong|--ordered|--degree|--pair|--lex|--compact|--counter|--exact|--root-faces|--singleton-faces] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
     return 2
 
 #print axioms degree_root_partition_formula_sound

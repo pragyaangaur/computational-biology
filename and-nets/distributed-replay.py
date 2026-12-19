@@ -18,7 +18,7 @@ BINS = ROOT / '.lake/build/bin'
 ROOT_FLAGS = {
     'root': [], 'strong-root': ['--strong'], 'ordered-root': ['--ordered'],
     'degree-root': ['--degree'], 'pair-root': ['--pair'], 'lex-root': ['--lex'],
-    'compact-root': ['--compact'], 'counter-root': ['--counter'], 'exact-root': ['--exact'], 'face-root': ['--root-faces'],
+    'compact-root': ['--compact'], 'counter-root': ['--counter'], 'exact-root': ['--exact'], 'face-root': ['--root-faces'], 'singleton-root': ['--singleton-faces'],
     'refined-strong-root': ['--strong'], 'refined-ordered-root': ['--ordered'],
     'refined-compact-root': ['--compact'],
 }

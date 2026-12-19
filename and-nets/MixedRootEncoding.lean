@@ -17,6 +17,7 @@ inductive RootCaseVariant (n : Nat) where
   | counter
   | exactReach
   | rootFaces
+  | singletonFaces
   | refinedStrong (refinement : CycleRefinement n)
   | refinedOrdered (refinement : CycleRefinement n)
   | refinedCompact (refinement : CycleRefinement n)
@@ -39,6 +40,7 @@ def rootCaseAssertions (n roots : Nat) (config : RootCaseConfig n) : List (Expr 
   | .counter => counterRootAssertions n roots config.maxCycle config.fuel config.faces
   | .exactReach => exactRootAssertions n roots config.maxCycle config.fuel config.faces
   | .rootFaces => faceRootAssertions n roots config.maxCycle config.fuel config.faces
+  | .singletonFaces => singletonFaceRootAssertions n roots config.maxCycle config.fuel config.faces
   | .refinedStrong refinement => refinedRootAssertions false n roots config.maxCycle config.fuel config.faces refinement
   | .refinedOrdered refinement => refinedRootAssertions true n roots config.maxCycle config.fuel config.faces refinement
   | .refinedCompact refinement => refinedCompactRootAssertions n roots config.maxCycle config.fuel config.faces refinement
@@ -158,6 +160,11 @@ theorem root_case_assertions_valid (G : Network (Fin n)) (roots : Nat) (config :
     rcases List.mem_append.mp member with base | extra
     · exact exactValid e base
     · exact root_face_assertions_valid G roots disjoint noCycle noFixed smaller e extra
+  | singletonFaces =>
+    simp only [h, singletonFaceRootAssertions] at member
+    rcases List.mem_append.mp member with base | extra
+    · exact exactValid e base
+    · exact singleton_root_assertions_valid G roots order root noCycle noFixed smaller e extra
   | refinedStrong refinement =>
     simp only [h, refinedRootAssertions, Bool.false_eq_true, ite_false] at member
     rcases List.mem_append.mp member with strong | extra

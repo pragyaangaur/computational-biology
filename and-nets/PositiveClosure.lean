@@ -654,6 +654,138 @@ inductive SignedWalk (positive negative : V → V → Prop) : V → V → Bool �
   | neg {u v w : V} {parity : Bool} : negative u v →
       SignedWalk positive negative v w parity → SignedWalk positive negative u w (!parity)
 
+/-- A signed walk with its successive source vertices retained. -/
+inductive MarkedWalk (positive negative : V → V → Prop) : V → V → List V → Bool → Prop where
+  | nil (u : V) : MarkedWalk positive negative u u [] false
+  | pos {u v w : V} {vertices : List V} {parity : Bool} : positive u v →
+      MarkedWalk positive negative v w vertices parity → MarkedWalk positive negative u w (u :: vertices) parity
+  | neg {u v w : V} {vertices : List V} {parity : Bool} : negative u v →
+      MarkedWalk positive negative v w vertices parity → MarkedWalk positive negative u w (u :: vertices) (!parity)
+
+theorem SignedWalk.marked {positive negative : V → V → Prop} {u v : V} {parity : Bool}
+    (walk : SignedWalk positive negative u v parity) :
+    ∃ vertices, MarkedWalk positive negative u v vertices parity := by
+  induction walk with
+  | nil u => exact ⟨[], MarkedWalk.nil u⟩
+  | pos edge tail ih =>
+    obtain ⟨vertices, marked⟩ := ih
+    exact ⟨_, MarkedWalk.pos edge marked⟩
+  | neg edge tail ih =>
+    obtain ⟨vertices, marked⟩ := ih
+    exact ⟨_, MarkedWalk.neg edge marked⟩
+
+/-- Split a walk at an occurrence of a source vertex. -/
+theorem MarkedWalk.split_at_source {positive negative : V → V → Prop} {u v : V}
+    {vertices : List V} {parity : Bool}
+    (walk : MarkedWalk positive negative u v vertices parity) (middle : V) (member : middle ∈ vertices) :
+    ∃ left right p q, vertices = left ++ right ∧ right ≠ [] ∧
+      MarkedWalk positive negative u middle left p ∧ MarkedWalk positive negative middle v right q ∧
+      parity = (p ^^ q) := by
+  induction walk with
+  | nil u => simp at member
+  | @pos a b c vertices parity edge tail ih =>
+    rcases List.mem_cons.mp member with eq | rest
+    · subst middle
+      exact ⟨[], a :: vertices, false, parity, rfl, by simp, MarkedWalk.nil a,
+        MarkedWalk.pos edge tail, by simp⟩
+    · obtain ⟨left, right, p, q, same, nonempty, firstPart, suffix, sign⟩ := ih rest
+      exact ⟨a :: left, right, p, q, by simp [same], nonempty, MarkedWalk.pos edge firstPart, suffix, sign⟩
+  | @neg a b c vertices parity edge tail ih =>
+    rcases List.mem_cons.mp member with eq | rest
+    · subst middle
+      exact ⟨[], a :: vertices, false, !parity, rfl, by simp, MarkedWalk.nil a,
+        MarkedWalk.neg edge tail, by simp⟩
+    · obtain ⟨left, right, p, q, same, nonempty, firstPart, suffix, sign⟩ := ih rest
+      refine ⟨a :: left, right, !p, q, by simp [same], nonempty, MarkedWalk.neg edge firstPart, suffix, ?_⟩
+      rw [sign]
+      cases p <;> cases q <;> rfl
+
+/-- A repeated vertex splits a walk into a nonempty closed walk and a shorter
+    walk with the original endpoints. The two signs multiply to the old sign. -/
+theorem MarkedWalk.split_repetition {positive negative : V → V → Prop} {u v : V}
+    {vertices : List V} {parity : Bool}
+    (walk : MarkedWalk positive negative u v vertices parity) (repeatedSources : ¬ vertices.Nodup) :
+    ∃ middle cycle rest p q, 0 < cycle.length ∧ 0 < rest.length ∧
+      cycle.length + rest.length = vertices.length ∧
+      MarkedWalk positive negative middle middle cycle p ∧ MarkedWalk positive negative u v rest q ∧
+      parity = (p ^^ q) := by
+  classical
+  induction walk with
+  | nil u => simp at repeatedSources
+  | @pos a b c vertices parity edge tail ih =>
+    by_cases appears : a ∈ vertices
+    · obtain ⟨left, right, p, q, same, nonempty, firstPart, suffix, sign⟩ := tail.split_at_source a appears
+      refine ⟨a, a :: left, right, p, q, by simp, List.length_pos_iff.mpr nonempty,
+        ?_, MarkedWalk.pos edge firstPart, suffix, sign⟩
+      simp [same]
+      omega
+    · have repeated : ¬ vertices.Nodup := fun h => repeatedSources (List.nodup_cons.mpr ⟨appears, h⟩)
+      obtain ⟨middle, cycle, rest, p, q, hc, hr, size, closed, remainder, sign⟩ := ih repeated
+      exact ⟨middle, cycle, a :: rest, p, q, hc, by simp, by simp; omega,
+        closed, MarkedWalk.pos edge remainder, sign⟩
+  | @neg a b c vertices parity edge tail ih =>
+    by_cases appears : a ∈ vertices
+    · obtain ⟨left, right, p, q, same, nonempty, firstPart, suffix, sign⟩ := tail.split_at_source a appears
+      refine ⟨a, a :: left, right, !p, q, by simp, List.length_pos_iff.mpr nonempty,
+        ?_, MarkedWalk.neg edge firstPart, suffix, ?_⟩
+      · simp [same]
+        omega
+      · rw [sign]
+        cases p <;> cases q <;> rfl
+    · have repeated : ¬ vertices.Nodup := fun h => repeatedSources (List.nodup_cons.mpr ⟨appears, h⟩)
+      obtain ⟨middle, cycle, rest, p, q, hc, hr, size, closed, remainder, sign⟩ := ih repeated
+      refine ⟨middle, cycle, a :: rest, p, !q, hc, by simp, by simp; omega,
+        closed, MarkedWalk.neg edge remainder, ?_⟩
+      rw [sign]
+      cases p <;> cases q <;> rfl
+
+/-- A negative closed walk always contains a negative simple cycle. -/
+theorem negative_walk_has_simple_cycle {positive negative : V → V → Prop} {u : V}
+    (walk : SignedWalk positive negative u u true) :
+    ∃ start vertices, vertices.Nodup ∧ MarkedWalk positive negative start start vertices true := by
+  classical
+  obtain ⟨vertices, marked⟩ := walk.marked
+  suffices h : ∀ n, ∀ (start : V) (vertices : List V), vertices.length = n →
+      MarkedWalk positive negative start start vertices true →
+      ∃ start' vertices', vertices'.Nodup ∧ MarkedWalk positive negative start' start' vertices' true from
+    h vertices.length u vertices rfl marked
+  intro n
+  induction n using Nat.strongRecOn with
+  | ind n ih =>
+    intro start vertices length marked
+    by_cases simple : vertices.Nodup
+    · exact ⟨start, vertices, simple, marked⟩
+    · obtain ⟨middle, cycle, rest, p, q, hc, hr, size, closed, remainder, sign⟩ := marked.split_repetition simple
+      cases p <;> cases q
+      · contradiction
+      · exact ih rest.length (by omega) start rest rfl remainder
+      · exact ih cycle.length (by omega) middle cycle rfl closed
+      · contradiction
+
+/-- A marked walk of negative sign is necessarily nonempty. -/
+theorem MarkedWalk.negative_nonempty {positive negative : V → V → Prop} {u v : V}
+    {vertices : List V} (walk : MarkedWalk positive negative u v vertices true) : vertices ≠ [] := by
+  intro empty
+  have sign : ∀ (p : Bool), MarkedWalk positive negative u v vertices p → vertices = [] → p = false := by
+    intro p path empty'
+    cases path with
+    | nil => rfl
+    | pos => simp at empty'
+    | neg => simp at empty'
+  exact Bool.noConfusion (sign true walk empty)
+
+/-- Absence of simple local negative cycles in the conjunction local graph. -/
+def NoNegativeCycle (G : Network V) : Prop :=
+  ∀ (x : V → Prop) (start : V) (vertices : List V), vertices.Nodup →
+    ¬ MarkedWalk (positiveLocal G x) (negativeLocal G x) start start vertices true
+
+theorem no_negative_closed_walk (G : Network V) (noCycle : NoNegativeCycle G)
+    (x : V → Prop) (start : V) :
+    ¬ SignedWalk (positiveLocal G x) (negativeLocal G x) start start true := by
+  intro walk
+  obtain ⟨u, vertices, distinct, cycle⟩ := negative_walk_has_simple_cycle walk
+  exact noCycle x u vertices distinct cycle
+
 /-- The local lift preserves the sign and endpoints of every signed walk through
     nonconflicting reduced input literals. Contradictory rows have no actual
     local derivative, so they cannot contribute an opposing literal pair. -/
@@ -771,6 +903,19 @@ theorem expanded_fixed_iff (G : Network V) (wf : WellFounded G.positive) (x : V 
         exact expanded j k (Reach.trans path (Reach.cons edge (Reach.refl i))) neg
       · intro j neg
         exact expanded j i (Reach.refl i) neg
+
+/-- A positive path is a signed walk with positive parity. -/
+theorem Reach.signed_positive {positive negative : V → V → Prop} {u v : V}
+    (path : Reach positive u v) : SignedWalk positive negative u v false := by
+  induction path with
+  | refl u => exact SignedWalk.nil u
+  | cons edge rest ih => exact SignedWalk.pos edge ih
+
+theorem no_negative_positive_return (G : Network V) (noCycle : NoNegativeCycle G)
+    (x : V → Prop) (u v : V) (edge : negativeLocal G x u v) :
+    ¬ Reach (positiveLocal G x) v u := by
+  intro path
+  exact no_negative_closed_walk G noCycle x u (SignedWalk.neg edge path.signed_positive)
 
 def acyclic (edge : V → V → Prop) : Prop :=
   ∀ u v, edge u v → ¬ Reach edge v u
@@ -925,7 +1070,20 @@ theorem no_single_negative_cycle (G : Network V) (j i : V)
     (path : Reach G.positive i j) : ¬ G.negative j i :=
   positive_closure_minimal G j j i faceFixed noFixed noNegative (Reach.refl j) path
 
+/-- The common-positive-ancestor exclusion follows from the actual simple-cycle
+    condition, rather than a separate closed-walk assumption. -/
+theorem positive_closure_of_no_negative_cycle (G : Network V) (v j i : V)
+    (faceFixed : ZeroFacesFixed G) (noFixed : ∀ x, ¬ fixed G x)
+    (noCycle : NoNegativeCycle G)
+    (source : Reach G.positive j v) (target : Reach G.positive i v) :
+    ¬ G.negative j i :=
+  positive_closure_minimal G v j i faceFixed noFixed
+    (fun x a b edge => no_negative_positive_return G noCycle x a b edge) source target
+
 #print axioms expanded_fixed_iff
+#print axioms positive_closure_of_no_negative_cycle
+#print axioms no_negative_positive_return
+#print axioms negative_walk_has_simple_cycle
 #print axioms unary_substitution_signed_walk
 #print axioms unary_substitution_fixed_iff
 #print axioms substitution_signed_walk

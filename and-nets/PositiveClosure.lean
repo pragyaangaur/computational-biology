@@ -127,6 +127,123 @@ theorem negative_local_flip (G : Network V) (x : V → Prop) (j i : V)
       fun k ne arc => by simpa [flip, ne] using localEdge.2.2 k ne arc⟩
   simpa [flip] using negative_local_output G (flip x j) j i disjoint active
 
+/-- If flipping a source changes the target, at least one signed input from
+    that source is present and every other required literal is satisfied. -/
+theorem changed_output_local (G : Network V) (x : V → Prop) (j i : V)
+    (changed : ¬ (output G x i ↔ output G (flip x j) i)) :
+    positiveLocal G x j i ∨ negativeLocal G x j i := by
+  classical
+  have input : G.positive j i ∨ G.negative j i := by
+    by_cases input : G.positive j i ∨ G.negative j i
+    · exact input
+    exfalso
+    apply changed
+    have absent : ¬ G.positive j i ∧ ¬ G.negative j i :=
+      ⟨fun p => input (Or.inl p), fun n => input (Or.inr n)⟩
+    constructor <;> intro out <;> constructor
+    · intro k edge
+      have ne : k ≠ j := fun eq => absent.1 (eq ▸ edge)
+      simpa [flip, ne] using out.1 k edge
+    · intro k edge
+      have ne : k ≠ j := fun eq => absent.2 (eq ▸ edge)
+      simpa [flip, ne] using out.2 k edge
+    · intro k edge
+      have ne : k ≠ j := fun eq => absent.1 (eq ▸ edge)
+      simpa [flip, ne] using out.1 k edge
+    · intro k edge
+      have ne : k ≠ j := fun eq => absent.2 (eq ▸ edge)
+      simpa [flip, ne] using out.2 k edge
+  have satisfied : output G x i ∨ output G (flip x j) i := by
+    by_cases h : output G x i ∨ output G (flip x j) i
+    · exact h
+    exfalso
+    exact changed ⟨fun out => False.elim (h (Or.inl out)), fun out => False.elim (h (Or.inr out))⟩
+  have positiveOther : ∀ k, k ≠ j → G.positive k i → x k := by
+    intro k ne edge
+    rcases satisfied with out | out
+    · exact out.1 k edge
+    · simpa [flip, ne] using out.1 k edge
+  have negativeOther : ∀ k, k ≠ j → G.negative k i → ¬ x k := by
+    intro k ne edge
+    rcases satisfied with out | out
+    · exact out.2 k edge
+    · simpa [flip, ne] using out.2 k edge
+  rcases input with p | n
+  · exact Or.inl ⟨p, positiveOther, negativeOther⟩
+  · exact Or.inr ⟨n, positiveOther, negativeOther⟩
+
+/-- Under disjoint signs, the conjunction-based local-edge predicate agrees
+    exactly with the discrete derivative being nonzero. -/
+theorem local_iff_changed_output (G : Network V) (x : V → Prop) (j i : V)
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b) :
+    (positiveLocal G x j i ∨ negativeLocal G x j i) ↔
+      ¬ (output G x i ↔ output G (flip x j) i) := by
+  constructor
+  · intro active eq
+    rcases active with p | n
+    · have impossible := (positive_local_output G x j i disjoint p).symm.trans
+        (eq.trans (positive_local_flip G x j i disjoint p))
+      exact (fun h : x j => (impossible.mp h) h) (impossible.mpr (fun h => (impossible.mp h) h))
+    · have impossible := (negative_local_flip G x j i disjoint n).symm.trans
+        (eq.symm.trans (negative_local_output G x j i disjoint n))
+      exact (fun h : x j => (impossible.mp h) h) (impossible.mpr (fun h => (impossible.mp h) h))
+  · exact changed_output_local G x j i
+
+/-- Extend free coordinates on the complement of a fixed face to a full state. -/
+noncomputable def faceState (S : V → Prop) (values : V → Prop)
+    (x : {v : V // ¬ S v} → Prop) : V → Prop := by
+  classical
+  exact fun v => if h : S v then values v else x ⟨v, h⟩
+
+/-- The restricted row is a conjunction of free literals, gated by a constant
+    recording whether all its fixed literals are satisfied. -/
+theorem face_output_iff (G : Network V) (S values : V → Prop)
+    (x : {v : V // ¬ S v} → Prop) (i : {v : V // ¬ S v}) :
+    output G (faceState S values x) i.val ↔
+      ((∀ j, S j → G.positive j i.val → values j) ∧
+       (∀ j, S j → G.negative j i.val → ¬ values j)) ∧
+      ((∀ j : {v : V // ¬ S v}, G.positive j.val i.val → x j) ∧
+       (∀ j : {v : V // ¬ S v}, G.negative j.val i.val → ¬ x j)) := by
+  classical
+  constructor
+  · intro out
+    constructor <;> constructor
+    · intro j fixed edge
+      simpa [faceState, fixed] using out.1 j edge
+    · intro j fixed edge
+      simpa [faceState, fixed] using out.2 j edge
+    · intro j edge
+      simpa [faceState, j.property] using out.1 j.val edge
+    · intro j edge
+      simpa [faceState, j.property] using out.2 j.val edge
+  · rintro ⟨⟨positiveFixed, negativeFixed⟩, ⟨positiveFree, negativeFree⟩⟩
+    constructor
+    · intro j edge
+      by_cases fixed : S j
+      · simpa [faceState, fixed] using positiveFixed j fixed edge
+      · simpa [faceState, fixed] using positiveFree ⟨j, fixed⟩ edge
+    · intro j edge
+      by_cases fixed : S j
+      · simpa [faceState, fixed] using negativeFixed j fixed edge
+      · simpa [faceState, fixed] using negativeFree ⟨j, fixed⟩ edge
+
+/-- Flipping a free coordinate of a face commutes with lifting to the original
+    state, which preserves the signed discrete derivatives on free vertices. -/
+theorem faceState_flip (S values : V → Prop) (x : {v : V // ¬ S v} → Prop)
+    (j : {v : V // ¬ S v}) :
+    faceState S values (flip x j) = flip (faceState S values x) j.val := by
+  classical
+  funext k
+  by_cases fixed : S k
+  · have ne : k ≠ j.val := fun eq => j.property (eq ▸ fixed)
+    simp [faceState, flip, fixed, ne]
+  · by_cases eq : k = j.val
+    · subst k
+      simp [faceState, flip, fixed]
+    · have ne : (⟨k, fixed⟩ : {v : V // ¬ S v}) ≠ j :=
+        fun h => eq (congrArg Subtype.val h)
+      simp [faceState, flip, fixed, eq, ne]
+
 inductive Reach (edge : V → V → Prop) : V → V → Prop where
   | refl (v : V) : Reach edge v v
   | cons {u v w : V} : edge u v → Reach edge v w → Reach edge u w
@@ -352,6 +469,9 @@ theorem no_single_negative_cycle (G : Network V) (j i : V)
   positive_closure_minimal G j j i faceFixed noFixed noNegative (Reach.refl j) path
 
 #print axioms expanded_fixed_iff
+#print axioms face_output_iff
+#print axioms faceState_flip
+#print axioms local_iff_changed_output
 #print axioms simultaneous_localization_iff
 #print axioms zero_face_ancestor_state
 #print axioms zero_face_descendant_state

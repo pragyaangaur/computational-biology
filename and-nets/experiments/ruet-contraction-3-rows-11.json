@@ -72,6 +72,50 @@
         "20": 120
       },
       "max_refinement_rounds": 139
+    },
+    {
+      "merged": [
+        0,
+        8
+      ],
+      "subsets": 120,
+      "solver_status_counts": {
+        "20": 120
+      },
+      "max_refinement_rounds": 139
+    },
+    {
+      "merged": [
+        0,
+        9
+      ],
+      "subsets": 120,
+      "solver_status_counts": {
+        "20": 120
+      },
+      "max_refinement_rounds": 127
+    },
+    {
+      "merged": [
+        0,
+        10
+      ],
+      "subsets": 120,
+      "solver_status_counts": {
+        "20": 120
+      },
+      "max_refinement_rounds": 116
+    },
+    {
+      "merged": [
+        0,
+        11
+      ],
+      "subsets": 120,
+      "solver_status_counts": {
+        "20": 120
+      },
+      "max_refinement_rounds": 108
     }
   ]
 }

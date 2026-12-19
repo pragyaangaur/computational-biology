@@ -7,6 +7,7 @@ public import SharedCircuit
 public import StrongEncoding
 public import AncestorOrderEncoding
 public import RankedEncoding
+public import CycleRefinement
 
 @[expose] public section
 
@@ -238,10 +239,65 @@ theorem root_partition_formula_sound (n maxCycle fuel faces : Nat)
     subst n
     exact ⟨fun _ => False, fun i => Fin.elim0 i⟩
 
+def refinedRootAssertions (ordered : Bool) (n roots maxCycle fuel faces : Nat) (refinement : CycleRefinement n) :
+    List (Expr (InputAtom (Fin n))) :=
+  (if ordered then orderedRootAssertions n roots maxCycle fuel faces else strongRootAssertions n roots maxCycle fuel faces) ++
+    refinementAssertions refinement
+
+def refinedRootFormula (ordered : Bool) (n roots maxCycle fuel faces : Nat) (refinement : CycleRefinement n) :
+    Std.Sat.CNF Nat :=
+  numberFormula (compileSharedAssertions (refinedRootAssertions ordered n roots maxCycle fuel faces refinement))
+
+theorem refined_root_partition_formula_sound (ordered : Bool) (n maxCycle fuel faces : Nat)
+    (nonempty : 0 < n) (refinements : Nat → CycleRefinement n)
+    (unsat : ∀ roots, 2 ≤ roots → roots ≤ n →
+      (refinedRootFormula ordered n roots maxCycle fuel faces (refinements roots)).Unsat)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x)
+    (G : Network (Fin n)) (noCycle : NoDerivativeNegativeCycle G) : ∃ x, fixed G x := by
+  classical
+  apply finite_fixed_of_disjoint n smaller _ G noCycle
+  intro original disjoint originalNoCycle
+  by_cases found : ∃ x, fixed original x
+  · exact found
+  · have noFixed : ∀ x, ¬ fixed original x := fun x h => found ⟨x,h⟩
+    have conditions := finite_minimal_conditions original disjoint originalNoCycle noFixed smaller
+    obtain ⟨normal,normalDisjoint,normalNoCycle,normalNoFixed,normalized⟩ :=
+      normalized_minimum_counterexample original conditions disjoint originalNoCycle noFixed
+    have normalConditions := finite_minimal_conditions normal normalDisjoint normalNoCycle normalNoFixed smaller
+    obtain ⟨r,roots,bound,order,root,sorted⟩ := positive_sorted_root_partition_exists normal normalConditions.positiveAcyclic
+    let H := relabelNetwork normal r
+    have hDisjoint : ∀ a b, H.positive a b → ¬ H.negative a b := fun a b => normalDisjoint _ _
+    have hNoCycle := relabel_no_negative_cycle normal r normalNoCycle
+    have hNoFixed : ∀ x, ¬ fixed H x := fun x fixed => normalNoFixed _ (relabel_fixed normal r x fixed)
+    have hConditions := finite_minimal_conditions H hDisjoint hNoCycle hNoFixed smaller
+    have hNormalized := relabel_normalized_unary normal r normalized
+    have rootLower := minimum_two_positive_roots H nonempty roots order root hConditions hDisjoint hNoCycle hNoFixed
+    have satisfied : ∀ e ∈ refinedRootAssertions ordered n roots maxCycle fuel faces (refinements roots),
+        e.evaluate (assignmentOfNetwork H) = true := by
+      intro e member
+      rcases List.mem_append.mp member with base | extra
+      · cases ordered with
+        | false =>
+          simp only [Bool.false_eq_true,ite_false,strongRootAssertions,List.mem_append] at base
+          rcases base with structural | orderMember
+          · exact strong_assertions_valid H maxCycle fuel faces hConditions hNormalized hDisjoint hNoCycle hNoFixed smaller e structural
+          · exact positive_order_assertions_valid H roots order root e orderMember
+        | true =>
+          simp only [ite_true,orderedRootAssertions,List.mem_append] at base
+          rcases base with (structural | orderMember) | ancestors
+          · exact ranked_assertions_valid H maxCycle fuel faces hConditions hNormalized hDisjoint hNoCycle hNoFixed smaller e structural
+          · exact positive_order_assertions_valid H roots order root e orderMember
+          · exact ancestor_count_order_assertions_valid H sorted e ancestors
+      · exact refinement_assertions_valid H _ hDisjoint hNoCycle e extra
+    exact False.elim (unsat_compilation_refutes _ (shared_unsat_refutes _
+      ((numberFormula_unsat_iff _).mp (unsat roots rootLower bound))) ⟨_,satisfied⟩)
+
 def rootMain (args : List String) : IO UInt32 := do
   let checkOnly := args.head? == some "--check"
   let mapOnly := args.head? == some "--map"
   let rest := if checkOnly || mapOnly then args.drop 1 else args
+  let refinementPath : Option String := if rest.head? == some "--refine" then rest[1]? else none
+  let rest := if refinementPath.isSome then rest.drop 2 else rest
   let strong := rest.head? == some "--strong"
   let ordered := rest.head? == some "--ordered"
   let rest := if strong || ordered then rest.drop 1 else rest
@@ -252,8 +308,12 @@ def rootMain (args : List String) : IO UInt32 := do
     let some k := maxCycle.toNat? | throw (IO.userError "Expected maximum cycle length")
     let some depth := fuel.toNat? | throw (IO.userError "Expected positive reachability depth")
     let some faceDepth := faces.toNat? | throw (IO.userError "Expected face depth")
-    let assertions := if ordered then orderedRootAssertions n roots k depth faceDepth
-      else if strong then strongRootAssertions n roots k depth faceDepth else rootAssertions n roots k depth faceDepth
+    let assertions ← if let some file := refinementPath then
+      if strong || ordered then
+        pure (refinedRootAssertions ordered n roots k depth faceDepth (← readCycleRefinement n file))
+      else throw (IO.userError "Refinement requires --strong or --ordered")
+    else pure (if ordered then orderedRootAssertions n roots k depth faceDepth
+      else if strong then strongRootAssertions n roots k depth faceDepth else rootAssertions n roots k depth faceDepth)
     let raw := compileSharedAssertions assertions
     if mapOnly then
       exportNetworkMap n raw path
@@ -269,9 +329,10 @@ def rootMain (args : List String) : IO UInt32 := do
     IO.println s!"{formula.numLiterals} variables, {formula.clauses.size} clauses"
     return 0
   | _ =>
-    IO.eprintln "Usage: root_decision [--check|--map] [--strong|--ordered] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
+    IO.eprintln "Usage: root_decision [--check|--map] [--refine FILE] [--strong|--ordered] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
     return 2
 
+#print axioms refined_root_partition_formula_sound
 #print axioms ordered_root_partition_formula_sound
 #print axioms strong_root_partition_formula_sound
 #print axioms root_partition_formula_sound_nonempty

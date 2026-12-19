@@ -182,6 +182,28 @@
         "20": 120
       },
       "max_refinement_rounds": 147
+    },
+    {
+      "merged": [
+        5,
+        7
+      ],
+      "subsets": 120,
+      "solver_status_counts": {
+        "20": 120
+      },
+      "max_refinement_rounds": 151
+    },
+    {
+      "merged": [
+        5,
+        9
+      ],
+      "subsets": 120,
+      "solver_status_counts": {
+        "20": 120
+      },
+      "max_refinement_rounds": 135
     }
   ]
 }

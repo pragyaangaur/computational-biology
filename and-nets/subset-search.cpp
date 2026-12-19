@@ -55,7 +55,7 @@ void initialize(Solver& s, const Network& seed, Mask freeRows) {
 }
 
 int main(int argc, char** argv) {
-    if (argc != 6) return 2;
+    if (argc != 6 && argc != 9) return 2;
     Network seed{};
     std::ifstream in(argv[1]);
     if (!(in >> seed.n) || seed.n < 1 || seed.n > 12) return 2;
@@ -65,6 +65,11 @@ int main(int argc, char** argv) {
     const int seconds = std::stoi(argv[3]);
     const int randomSeed = std::stoi(argv[4]);
     std::string output = argv[5];
+    const int shardIndex = argc == 9 ? std::stoi(argv[6]) : 0;
+    const int shardCount = argc == 9 ? std::stoi(argv[7]) : 1;
+    const bool minimumClosure = argc == 9 && std::string(argv[8]) == "minimum-closure";
+    if (shardCount < 1 || shardIndex < 0 || shardIndex >= shardCount) return 2;
+    if (argc == 9 && !minimumClosure && std::string(argv[8]) != "plain") return 2;
     std::vector<Mask> subsets;
     Scorer original(seed);
     original.bad_cycles();
@@ -80,10 +85,17 @@ int main(int argc, char** argv) {
     }
     std::mt19937 rng(randomSeed);
     std::shuffle(subsets.begin(), subsets.end(), rng);
-    for (Mask rows : subsets) {
+    std::cout << "Eligible subsets=" << subsets.size() << " shard=" << shardIndex
+              << "/" << shardCount << " minimum-closure=" << minimumClosure << std::endl;
+    for (std::size_t index = shardIndex; index < subsets.size(); index += shardCount) {
+        const Mask rows = subsets[index];
         Solver s(seed.n);
         s.sat.set("seed", randomSeed);
         initialize(s, seed, rows);
+        if (minimumClosure) {
+            add_minimum_closure(s);
+            add_minimum_source_constraints(s);
+        }
         for (const auto& cycle : original.paths) s.cycle(cycle);
         Timeout timer;
         timer.end = std::chrono::steady_clock::now() + std::chrono::seconds(seconds);

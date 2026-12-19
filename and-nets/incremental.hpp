@@ -165,3 +165,60 @@ struct Solver {
     }
 };
 
+
+// Necessary for any minimum counterexample: the positive graph is acyclic
+// and two vertices with a common positive descendant cannot have a negative arc.
+inline void add_minimum_closure(Solver& solver) {
+    const int n = solver.n;
+    std::vector<std::vector<int>> reachable(n, std::vector<int>(n));
+    for (int i = 0; i < n; ++i)
+        for (int j = 0; j < n; ++j)
+            reachable[i][j] = ++solver.variables;
+    for (int i = 0; i < n; ++i) {
+        solver.add({reachable[i][i]});
+        for (int j = 0; j < n; ++j) {
+            if (i != j) {
+                solver.add({-solver.p(j, i), reachable[i][j]});
+                solver.add({-reachable[i][j], -reachable[j][i]});
+            }
+            for (int k = 0; k < n; ++k) {
+                solver.add({-reachable[i][j], -reachable[j][k], reachable[i][k]});
+                solver.add({-reachable[i][j], -reachable[k][j], -solver.m(k, i)});
+            }
+        }
+    }
+}
+
+// Require at least two true literals by excluding each possible singleton.
+inline void require_two(Solver& solver, const std::vector<int>& literals) {
+    for (std::size_t excluded = 0; excluded < literals.size(); ++excluded) {
+        std::vector<int> other;
+        for (std::size_t i = 0; i < literals.size(); ++i)
+            if (i != excluded) other.push_back(literals[i]);
+        solver.add(other);
+    }
+}
+
+// The verified positive-sink and omitted-source theorems apply to every
+// minimum counterexample, including one in a restricted repair neighborhood.
+inline void add_minimum_source_constraints(Solver& solver) {
+    const int n = solver.n;
+    std::vector<int> sources, sinks;
+    for (int j = 0; j < n; ++j) {
+        std::vector<int> outgoing, incoming;
+        for (int i = 0; i < n; ++i) {
+            outgoing.push_back(solver.p(i, j));
+            incoming.push_back(solver.p(j, i));
+        }
+        const int source = solver.either(outgoing);
+        sources.push_back(source);
+        sinks.push_back(solver.both({solver.either(incoming), -source}));
+    }
+    require_two(solver, sinks);
+    for (int v = 0; v < n; ++v) {
+        std::vector<int> omitted;
+        for (int j = 0; j < n; ++j)
+            omitted.push_back(solver.both({sources[j], -solver.p(v, j)}));
+        require_two(solver, omitted);
+    }
+}

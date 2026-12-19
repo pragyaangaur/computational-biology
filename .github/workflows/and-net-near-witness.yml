@@ -11,6 +11,14 @@ on:
         description: JSON list of exact subset sizes or tabu search
         type: string
         default: '["subset-2","subset-3","tabu"]'
+      shards:
+        description: Consecutive JSON shard indices for independent searches
+        type: string
+        default: '[0]'
+      minimum_closure:
+        description: Use verified minimum-counterexample closure and source constraints
+        type: boolean
+        default: false
       seconds_per_subset:
         description: Solver time for each exact row subset
         type: number
@@ -29,6 +37,7 @@ jobs:
       fail-fast: false
       matrix:
         mode: ${{ fromJSON(inputs.modes) }}
+        shard: ${{ fromJSON(inputs.shards) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Build search program
@@ -57,12 +66,19 @@ jobs:
           SUBSET_SECONDS: ${{ inputs.seconds_per_subset }}
           TABU_SECONDS: ${{ inputs.tabu_seconds }}
           MODE: ${{ matrix.mode }}
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ inputs.shards }}
+          MINIMUM_CLOSURE: ${{ inputs.minimum_closure }}
         run: |
           mkdir -p "$RUNNER_TEMP/result"
           python3 - <<'PYCODE'
           import json, os, re
           from pathlib import Path
           name = os.environ['SEED_FILE']
+          shards = json.loads(os.environ["SHARDS"])
+          assert shards == list(range(len(shards))) and 1 <= len(shards) <= 16
+          assert int(os.environ["SHARD"]) in shards
+          (Path(os.environ["RUNNER_TEMP"]) / "shard-count.txt").write_text(str(len(shards)))
           assert re.fullmatch(r'near-11[-a-z0-9]*\.json', name)
           obj = json.loads((Path('experiments') / name).read_text())
           assert obj['dimension'] == len(obj['rows']) == 11
@@ -80,13 +96,16 @@ jobs:
           if [ "$seed_status" = 0 ]; then
             cp "experiments/$SEED_FILE" "$RUNNER_TEMP/result/witness.json"
           else
+            shard_count=$(cat "$RUNNER_TEMP/shard-count.txt")
+            closure=plain
+            if [ "$MINIMUM_CLOSURE" = true ]; then closure=minimum-closure; fi
             python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); assert r["dimension"] == 11 and r["states_checked"] == 2048' "$RUNNER_TEMP/result/seed-verification.json"
             set +e
             if [ "$MODE" = tabu ]; then
-              "$RUNNER_TEMP/search" "$RUNNER_TEMP/seed.txt" "$TABU_SECONDS" 571 "$RUNNER_TEMP/result/witness.json" | tee "$RUNNER_TEMP/result/search.log"
+              "$RUNNER_TEMP/search" "$RUNNER_TEMP/seed.txt" "$TABU_SECONDS" "$((571 + SHARD))" "$RUNNER_TEMP/result/witness.json" | tee "$RUNNER_TEMP/result/search.log"
               code=${PIPESTATUS[0]}
             else
-              "$RUNNER_TEMP/search" "$RUNNER_TEMP/seed.txt" "${MODE#subset-}" "$SUBSET_SECONDS" 571 "$RUNNER_TEMP/result/witness.json" | tee "$RUNNER_TEMP/result/search.log"
+              "$RUNNER_TEMP/search" "$RUNNER_TEMP/seed.txt" "${MODE#subset-}" "$SUBSET_SECONDS" 571 "$RUNNER_TEMP/result/witness.json" "$SHARD" "$shard_count" "$closure" | tee "$RUNNER_TEMP/result/search.log"
               code=${PIPESTATUS[0]}
             fi
             set -e
@@ -100,6 +119,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: near-witness-${{ matrix.mode }}
+          name: ${{ inputs.shards == '[0]' && format('near-witness-{0}', matrix.mode) || format('near-witness-{0}-shard-{1}', matrix.mode, matrix.shard) }}
           path: ${{ runner.temp }}/result/
           if-no-files-found: warn

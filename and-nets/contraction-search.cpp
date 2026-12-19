@@ -67,29 +67,6 @@ void initialize(Solver& solver, const Network& seed, int merged, Mask extraRows)
     }
 }
 
-// Necessary for any minimum counterexample: the positive graph is acyclic
-// and two vertices with a common positive descendant cannot have a negative arc.
-void add_minimum_closure(Solver& solver) {
-    const int n = solver.n;
-    std::vector<std::vector<int>> reachable(n, std::vector<int>(n));
-    for (int i = 0; i < n; ++i)
-        for (int j = 0; j < n; ++j)
-            reachable[i][j] = ++solver.variables;
-    for (int i = 0; i < n; ++i) {
-        solver.add({reachable[i][i]});
-        for (int j = 0; j < n; ++j) {
-            if (i != j) {
-                solver.add({-solver.p(j, i), reachable[i][j]});
-                solver.add({-reachable[i][j], -reachable[j][i]});
-            }
-            for (int k = 0; k < n; ++k) {
-                solver.add({-reachable[i][j], -reachable[j][k], reachable[i][k]});
-                solver.add({-reachable[i][j], -reachable[k][j], -solver.m(k, i)});
-            }
-        }
-    }
-}
-
 int main(int argc, char** argv) {
     if (argc < 5 || argc == 8 || argc > 9) return 2;
     Network original{};

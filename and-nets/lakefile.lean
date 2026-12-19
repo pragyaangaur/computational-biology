@@ -18,3 +18,6 @@ lean_exe anchored_decision where
 
 lean_exe shared_decision where
   root := `SharedDecision
+
+lean_exe internal_anchor_decision where
+  root := `InternalAnchorDecision

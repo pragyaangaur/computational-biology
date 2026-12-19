@@ -110,7 +110,8 @@ def anchoredFormula (p : AnchorParameters n) (states : List (Fin n → Bool))
     In the original literature, this is Richard and Ruet's kernel theorem. -/
 def InternalAnchorPrinciple (n : Nat) : Prop :=
   ∀ G : Network (Fin n), (∀ a b, G.positive a b → ¬ G.negative a b) →
-    (∀ x, ¬ fixed G x) → ∃ u vertices, InternalLocalNegativeCycle G u vertices
+    NoDerivativeNegativeCycle G → (∀ x, ¬ fixed G x) →
+    (∀ i j s, UnaryRow G i j s → s = false) → ∃ u vertices, InternalLocalNegativeCycle G u vertices
 
 /-- An anchored formula refutation for every parameter proves the fixed-point
     theorem at that dimension, conditional on the internal anchor principle
@@ -136,7 +137,7 @@ theorem anchored_formula_sound_with_extra (n : Nat) (states : List (Fin n → Bo
       normalized_minimum_counterexample original conditions disjoint origNoCycle origNoFixed
     have normalConditions := finite_minimal_conditions normal normalDisjoint normalNoCycle normalNoFixed small
     obtain ⟨anchor⟩ := labeled_anchor_exists normal normalDisjoint normalNoCycle normalConditions.noPositiveLoop
-      normalConditions.noNegativeLoop (anchorPrinciple normal normalDisjoint normalNoFixed)
+      normalConditions.noNegativeLoop (anchorPrinciple normal normalDisjoint normalNoCycle normalNoFixed normalized)
     let H := relabelNetwork normal anchor.relabel
     have hDisjoint : ∀ a b, H.positive a b → ¬ H.negative a b := fun a b => normalDisjoint _ _
     have hNoCycle := relabel_no_negative_cycle normal anchor.relabel normalNoCycle

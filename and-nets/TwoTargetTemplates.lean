@@ -19,7 +19,8 @@ def targetFrontRelabel (n roots : Nat) (count : roots+2 = n) : VertexRelabel (Fi
   leftInverse i := by
     apply Fin.ext
     by_cases first : i.val < 2
-    · simp [targetFront, targetBack, first] <;> omega
+    · have notBelow : ¬ roots+i.val < roots := by omega
+      simp [targetFront, targetBack, first, notBelow] <;> omega
     · have below : i.val - 2 < roots := by have := i.isLt; omega
       simp [targetFront, targetBack, first, below] <;> omega
   rightInverse i := by
@@ -124,7 +125,10 @@ theorem sorted_target_cuts (n : Nat) (size : 2 ≤ n) (key : Fin n → Nat)
         · omega
         · exact Nat.lt_of_le_of_lt (sorted i j (by omega) ordered) small)
     have lower : 2 ≤ k := by
-      have before := (initial ⟨1,by omega⟩).mp (Or.inl (by decide))
+      let one : Fin n := ⟨1,by omega⟩
+      have present : one.val < 2 := by change 1 < 2; decide
+      have before := (initial one).mp (Or.inl present)
+      change 1 < k at before
       omega
     refine ⟨k,bound,lower,fun i after => ?_⟩
     simpa [show ¬ i.val < 2 by omega] using initial i
@@ -315,7 +319,9 @@ theorem target_template_mem (n : Nat) (template : TargetTemplate) :
   rcases template with ⟨first,second,third⟩
   constructor
   · intro member
-    exact of_decide_eq_true (List.mem_filter.mp member).2
+    have checked := (List.mem_filter.mp member).2
+    change decide (2 ≤ first ∧ first+2 ≤ second ∧ second+2 ≤ third ∧ third ≤ n) = true at checked
+    exact of_decide_eq_true checked
   · intro valid
     change 2 ≤ first ∧ first+2 ≤ second ∧ second+2 ≤ third ∧ third ≤ n at valid
     obtain ⟨lower,FS,ST,upper⟩ := valid
@@ -323,6 +329,7 @@ theorem target_template_mem (n : Nat) (template : TargetTemplate) :
     refine ⟨List.mem_flatMap.mpr ⟨first,List.mem_range.mpr (by omega),
       List.mem_flatMap.mpr ⟨second,List.mem_range.mpr (by omega),
         List.mem_map.mpr ⟨third,List.mem_range.mpr (by omega),rfl⟩⟩⟩,?_⟩
+    change decide (2 ≤ first ∧ first+2 ≤ second ∧ second+2 ≤ third ∧ third ≤ n) = true
     exact decide_eq_true ⟨lower,FS,ST,upper⟩
 
 theorem template_positive_shape (template : TargetTemplate) (j i : Fin n)
@@ -338,7 +345,7 @@ theorem template_positive_shape (template : TargetTemplate) (j i : Fin n)
       by_cases before : j.val < 2 <;> simp [TargetTemplate.positive,before,notZero,notOne] at edge
 
 theorem template_positive_reach_iff (G : Network (Fin n)) (template : TargetTemplate)
-    (matches : ∀ j i, G.positive j i ↔ template.positive j i = true) (j i : Fin n) :
+    (templateMatches : ∀ j i, G.positive j i ↔ template.positive j i = true) (j i : Fin n) :
     Reach G.positive j i ↔ j = i ∨ G.positive j i := by
   constructor
   · intro path
@@ -347,8 +354,8 @@ theorem template_positive_reach_iff (G : Network (Fin n)) (template : TargetTemp
     · rcases Reach.last_or_same pre with equal | ⟨t,_,previous⟩
       · subst k
         exact Or.inr edge
-      · have first := (template_positive_shape template k i ((matches k i).mp edge)).1
-        have second := (template_positive_shape template t k ((matches t k).mp previous)).2
+      · have first := (template_positive_shape template k i ((templateMatches k i).mp edge)).1
+        have second := (template_positive_shape template t k ((templateMatches t k).mp previous)).2
         omega
   · rintro (rfl | edge)
     · exact Reach.refl _
@@ -362,7 +369,7 @@ def targetTemplateKnownValue (template : TargetTemplate) : InputAtom (Fin n) →
   | _ => none
 
 theorem target_template_known_value_valid (G : Network (Fin n)) (template : TargetTemplate)
-    (matches : ∀ j i, G.positive j i ↔ template.positive j i = true)
+    (templateMatches : ∀ j i, G.positive j i ↔ template.positive j i = true)
     (conditions : FiniteMinimalConditions G) :
     ∀ atom value, targetTemplateKnownValue template atom = some value → assignmentOfNetwork G atom = value := by
   classical
@@ -372,7 +379,7 @@ theorem target_template_known_value_valid (G : Network (Fin n)) (template : Targ
     simp only [targetTemplateKnownValue,Option.some.injEq] at known
     subst value
     apply Bool.eq_iff_iff.mpr
-    simpa [assignmentOfNetwork] using matches j i
+    simpa [assignmentOfNetwork] using templateMatches j i
   | neg j i =>
     simp only [targetTemplateKnownValue] at known
     split at known
@@ -387,7 +394,7 @@ theorem target_template_known_value_valid (G : Network (Fin n)) (template : Targ
     simp only [targetTemplateKnownValue,Option.some.injEq] at known
     subst value
     apply Bool.eq_iff_iff.mpr
-    simp [assignmentOfNetwork, template_positive_reach_iff G template matches, matches j i]
+    simp [assignmentOfNetwork, template_positive_reach_iff G template templateMatches, templateMatches j i]
   | _ => contradiction
 
 def targetTemplateLiterals (n : Nat) (template : TargetTemplate) : List (Expr (InputAtom (Fin n))) :=
@@ -396,7 +403,7 @@ def targetTemplateLiterals (n : Nat) (template : TargetTemplate) : List (Expr (I
     ((List.finRange n).map fun i => .not (negativeAtom i i))
 
 theorem target_template_literals_valid (G : Network (Fin n)) (template : TargetTemplate)
-    (matches : ∀ j i, G.positive j i ↔ template.positive j i = true)
+    (templateMatches : ∀ j i, G.positive j i ↔ template.positive j i = true)
     (conditions : FiniteMinimalConditions G) :
     ∀ e ∈ targetTemplateLiterals n template, e.evaluate (assignmentOfNetwork G) = true := by
   intro e member
@@ -404,7 +411,7 @@ theorem target_template_literals_valid (G : Network (Fin n)) (template : TargetT
   · obtain ⟨i,_,rest⟩ := List.mem_flatMap.mp fixed
     obtain ⟨j,_,rfl⟩ := List.mem_map.mp rest
     apply split_literal_valid
-    have value := target_template_known_value_valid G template matches conditions (.pos j i)
+    have value := target_template_known_value_valid G template templateMatches conditions (.pos j i)
       (template.positive j i) rfl
     exact value
   · obtain ⟨i,_,rfl⟩ := List.mem_map.mp loops
@@ -416,7 +423,7 @@ theorem target_template_literals_valid (G : Network (Fin n)) (template : TargetT
 positive inputs in this template. -/
 def targetActivationKeys (n : Nat) (template : TargetTemplate) : List (Fin n × Option (Fin n)) :=
   ((List.finRange n).filter fun i => i.val < 2).flatMap fun i =>
-    (none :: (((List.finRange n).filter fun j => template.positive j i).map some)).map fun omit => (i,omit)
+    (none :: (((List.finRange n).filter fun j => template.positive j i).map some)).map fun predecessor => (i,predecessor)
 
 def targetActivationData (n : Nat) (template : TargetTemplate) : List (List (Fin n × Option (Fin n))) :=
   let keys := targetActivationKeys n template
@@ -467,7 +474,7 @@ def targetTemplateFormula (n maxCycle fuel faces : Nat) (template : TargetTempla
   numberFormula (compileNaryAssertions (targetTemplateAssertions n maxCycle fuel faces template))
 
 theorem target_template_assertions_valid (G : Network (Fin n)) (maxCycle fuel faces : Nat) (template : TargetTemplate)
-    (matches : ∀ j i, G.positive j i ↔ template.positive j i = true)
+    (templateMatches : ∀ j i, G.positive j i ↔ template.positive j i = true)
     (conditions : FiniteMinimalConditions G) (normalized : ∀ i j s, UnaryRow G i j s → s = false)
     (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
     (noCycle : NoDerivativeNegativeCycle G) (noFixed : ∀ x, ¬ fixed G x)
@@ -476,9 +483,9 @@ theorem target_template_assertions_valid (G : Network (Fin n)) (maxCycle fuel fa
   intro e member
   rcases List.mem_append.mp member with simplified | fixed
   · obtain ⟨original,belongs,rfl⟩ := List.mem_map.mp (List.mem_filter.mp simplified).1
-    rw [Expr.simplify_with_eval _ _ (target_template_known_value_valid G template matches conditions)]
+    rw [Expr.simplify_with_eval _ _ (target_template_known_value_valid G template templateMatches conditions)]
     exact target_template_base_valid G maxCycle fuel faces template conditions normalized disjoint noCycle noFixed smaller original belongs
-  · exact target_template_literals_valid G template matches conditions e fixed
+  · exact target_template_literals_valid G template templateMatches conditions e fixed
 
 /-- A checked refutation may use its own cycle and face depth. -/
 structure TargetTemplateCase (n : Nat) (template : TargetTemplate) where
@@ -510,10 +517,10 @@ theorem two_target_template_refutations_sound (G : Network (Fin n)) (roots : Nat
   have kNoFixed : ∀ x, ¬ fixed K x := fun x fixed => hNoFixed _ (relabel_fixed H second x fixed)
   have kNormalized := relabel_normalized_unary H second hNormalized
   have kConditions := finite_minimal_conditions K kDisjoint kNoCycle kNoFixed smaller
-  obtain ⟨template,valid,matches⟩ := sorted_two_target_template_exists K (by omega) shape sorted kDisjoint kNoCycle kNoFixed smaller
+  obtain ⟨template,valid,templateMatches⟩ := sorted_two_target_template_exists K (by omega) shape sorted kDisjoint kNoCycle kNoFixed smaller
   let certificate := certificates template valid
   have satisfies := target_template_assertions_valid K certificate.maxCycle certificate.fuel certificate.faces template
-    matches kConditions kNormalized kDisjoint kNoCycle kNoFixed smaller
+    templateMatches kConditions kNormalized kDisjoint kNoCycle kNoFixed smaller
   exact nary_unsat_refutes _ ((numberFormula_unsat_iff _).mp certificate.unsat) ⟨_,satisfies⟩
 
 /-- Compose the ordinary root partitions with the complete set of fixed

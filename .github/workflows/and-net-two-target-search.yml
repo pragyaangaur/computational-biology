@@ -1,0 +1,76 @@
+name: Fixed two-target graph witness search
+on:
+  workflow_dispatch:
+    inputs:
+      dimension:
+        description: Number of coordinates
+        type: number
+        default: 11
+      shards:
+        description: Consecutive JSON shard indices
+        type: string
+        default: '[0,1,2,3]'
+      seconds_per_template:
+        description: Solver time per fixed positive graph
+        type: number
+        default: 180
+      faces:
+        description: Maximum number of coordinates clamped in a face
+        type: number
+        default: 2
+permissions:
+  contents: read
+jobs:
+  search:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        shard: ${{ fromJSON(inputs.shards) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Build incremental SAT solver
+        run: |
+          git clone --depth 1 --branch rel-3.0.1 https://github.com/arminbiere/cadical.git "$RUNNER_TEMP/cadical"
+          cd "$RUNNER_TEMP/cadical"
+          test "$(git rev-parse HEAD)" = c60730422e758ef1cebe7aeddf2dda31c996bf04
+          ./configure
+          make -j2
+          cd "$GITHUB_WORKSPACE"
+          c++ -std=c++20 -O3 -I"$RUNNER_TEMP/cadical/src" and-nets/two-target-search.cpp "$RUNNER_TEMP/cadical/build/libcadical.a" -o "$RUNNER_TEMP/search"
+      - name: Search the fixed positive-edge templates
+        working-directory: and-nets
+        env:
+          DIMENSION: ${{ inputs.dimension }}
+          SECONDS_PER_TEMPLATE: ${{ inputs.seconds_per_template }}
+          SHARDS: ${{ inputs.shards }}
+          SHARD: ${{ matrix.shard }}
+          FACES: ${{ inputs.faces }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/result"
+          shard_count=$(python3 - <<'PYCODE'
+          import json, os
+          shards = json.loads(os.environ['SHARDS'])
+          assert shards == list(range(len(shards))) and 1 <= len(shards) <= 16
+          assert int(os.environ['SHARD']) in shards
+          print(len(shards))
+          PYCODE
+          )
+          set +e
+          "$RUNNER_TEMP/search" "$DIMENSION" "$SECONDS_PER_TEMPLATE" 571 "$SHARD" "$shard_count" "$FACES" "$RUNNER_TEMP/result/witness.json" | tee "$RUNNER_TEMP/result/search.log"
+          code=${PIPESTATUS[0]}
+          set -e
+          echo "$code" > "$RUNNER_TEMP/result/status.txt"
+          if [ "$code" != 0 ] && [ "$code" != 1 ]; then exit "$code"; fi
+          if [ -f "$RUNNER_TEMP/result/witness.json" ]; then
+            set -o pipefail
+            python3 verify.py "$RUNNER_TEMP/result/witness.json" | tee "$RUNNER_TEMP/result/verification.json"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: two-target-witness-shard-${{ matrix.shard }}
+          path: ${{ runner.temp }}/result/
+          if-no-files-found: warn

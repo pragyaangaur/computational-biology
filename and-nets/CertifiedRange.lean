@@ -3,6 +3,7 @@ module
 public import SharedDecision
 public import InternalAnchorDecision
 public import MixedRootEncoding
+public import RuetWitness
 
 @[expose] public section
 
@@ -11,6 +12,22 @@ namespace AndNet
 /-- Evidence that the fixed-point property holds in every dimension through n. -/
 structure FixedRange (n : Nat) : Type where
   sound : ∀ m, m ≤ n → ∀ G : Network (Fin m), NoDerivativeNegativeCycle G → ∃ x, fixed G x
+
+/-- Certified exclusions below a concrete counterexample give the exact
+minimum dimension, in the derivative formulation of the conjecture. -/
+def IsMinimumCounterexampleDimension (n : Nat) : Prop :=
+  FixedPointCounterexample n ∧ ∀ m, FixedPointCounterexample m → n ≤ m
+
+theorem exact_minimum_from_range (lower : FixedRange n) (upper : FixedPointCounterexample (n+1)) :
+    IsMinimumCounterexampleDimension (n+1) := by
+  refine ⟨upper,?_⟩
+  intro m ⟨G,noCycle,noFixed⟩
+  by_contra smaller
+  obtain ⟨x,h⟩ := lower.sound m (by omega) G noCycle
+  exact noFixed x h
+
+theorem ruet_is_minimum_of_range (lower : FixedRange 11) : IsMinimumCounterexampleDimension 12 :=
+  exact_minimum_from_range lower ruet_counterexample
 
 def FixedRange.extend (lower : FixedRange n)
     (next : ∀ G : Network (Fin (n+1)), NoDerivativeNegativeCycle G → ∃ x, fixed G x) :
@@ -290,12 +307,17 @@ def rangeMain (args : List String) : IO UInt32 := do
     return 2
   let cases := (args.map fun arg => arg.splitOn "|").toArray
   let n := cases.size - 1
-  if let some _ ← replayRange cases n then
+  if let some lower ← replayRange cases n then
     IO.println s!"Full fixed-point property verified in every dimension through {n}"
+    if h : n = 11 then
+      let _minimum : IsMinimumCounterexampleDimension 12 := ruet_is_minimum_of_range (h ▸ lower)
+      IO.println "Exact minimum counterexample dimension verified: 12"
     return 0
   IO.eprintln "Certificate range verification failed"
   return 1
 
+#print axioms exact_minimum_from_range
+#print axioms ruet_is_minimum_of_range
 #print axioms directRangeStep
 #print axioms minimumRangeStep
 #print axioms expandedRangeStep

@@ -10,7 +10,7 @@ on:
       variant:
         description: Lean-generated root encoding to refine
         type: choice
-        options: [compact, sink, source-three, sink-union, parity-closure, missing-sources, missing-parity, cooccurring-sources]
+        options: [compact, sink, source-three, sink-union, parity-closure, missing-sources, missing-parity, cooccurring-sources, nary-missing-sources, nary-omitted-blockers]
         default: compact
       search_seconds:
         type: number

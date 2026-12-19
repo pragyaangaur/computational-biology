@@ -47,6 +47,8 @@ inductive RootCaseVariant (n : Nat) where
   | refinedMissing (refinement : CycleRefinement n)
   | refinedMissingParity (refinement : CycleRefinement n)
   | refinedCooccurring (refinement : CycleRefinement n)
+  | refinedNaryMissing (refinement : CycleRefinement n)
+  | refinedNaryBlockers (refinement : CycleRefinement n)
 
 structure RootCaseConfig (n : Nat) where
   variant : RootCaseVariant n
@@ -98,13 +100,15 @@ def rootCaseAssertions (n roots : Nat) (config : RootCaseConfig n) : List (Expr 
   | .refinedMissing refinement => missingRootAssertions n roots config.maxCycle config.fuel config.faces ++ refinementAssertions refinement
   | .refinedMissingParity refinement => missingParityRootAssertions n roots config.maxCycle config.fuel config.faces ++ refinementAssertions refinement
   | .refinedCooccurring refinement => cooccurringRootAssertions n roots config.maxCycle config.fuel config.faces ++ refinementAssertions refinement
+  | .refinedNaryMissing refinement => missingRootAssertions n roots config.maxCycle config.fuel config.faces ++ refinementAssertions refinement
+  | .refinedNaryBlockers refinement => blockerRootAssertions n roots config.maxCycle config.fuel config.faces ++ refinementAssertions refinement
 
 def RootCaseVariant.usesFlatCompiler : RootCaseVariant n → Bool
   | .flatMissing | .flatBlockers => true
   | _ => false
 
 def RootCaseVariant.usesNaryCompiler : RootCaseVariant n → Bool
-  | .naryMissing | .naryBlockers => true
+  | .naryMissing | .naryBlockers | .refinedNaryMissing _ | .refinedNaryBlockers _ => true
   | _ => false
 
 def rootCaseFormula (n roots : Nat) (config : RootCaseConfig n) : Std.Sat.CNF Nat :=
@@ -469,6 +473,16 @@ theorem root_case_assertions_valid (G : Network (Fin n)) (roots : Nat) (config :
     simp only [h] at member
     rcases List.mem_append.mp member with base | extra
     · exact cooccurringValid e base
+    · exact refinement_assertions_valid G refinement disjoint noCycle e extra
+  | refinedNaryMissing refinement =>
+    simp only [h] at member
+    rcases List.mem_append.mp member with base | extra
+    · exact missingValid e base
+    · exact refinement_assertions_valid G refinement disjoint noCycle e extra
+  | refinedNaryBlockers refinement =>
+    simp only [h] at member
+    rcases List.mem_append.mp member with base | extra
+    · exact blockerValid e base
     · exact refinement_assertions_valid G refinement disjoint noCycle e extra
 
 /-- Different root counts may be refuted by independently chosen native

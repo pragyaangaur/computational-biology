@@ -7,8 +7,13 @@ on:
         type: number
         required: true
         default: 8
+      reuse_run:
+        description: Optional successful prior range replay run ID
+        type: string
+        default: ""
 permissions:
   contents: read
+  actions: read
 jobs:
   plan:
     runs-on: ubuntu-24.04
@@ -20,14 +25,39 @@ jobs:
         id: plan
         env:
           LIMIT: ${{ inputs.limit }}
+          REUSE_RUN: ${{ inputs.reuse_run }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           python3 and-nets/distributed-replay.py plan "$LIMIT" "$RUNNER_TEMP/plan.json"
           python3 - <<'PYCODE'
-          import json, os
+          import json, os, subprocess
           from pathlib import Path
-          plan = json.loads((Path(os.environ['RUNNER_TEMP']) / 'plan.json').read_text())
+          directory = Path(os.environ['RUNNER_TEMP'])
+          plan_path = directory / 'plan.json'
+          plan = json.loads(plan_path.read_text())
+          source = os.environ['REUSE_RUN'].strip()
+          previous = {}
+          if source:
+              assert source.isdecimal()
+              repo = os.environ['GITHUB_REPOSITORY']
+              run = json.loads(subprocess.check_output(['gh', 'run', 'view', source, '--repo', repo,
+                                                        '--json', 'status,conclusion'], text=True))
+              assert run == {'status': 'completed', 'conclusion': 'success'}
+              subprocess.run(['gh', 'run', 'download', source, '--repo', repo, '--name', 'range-plan',
+                              '--dir', str(directory / 'previous')], check=True)
+              previous = json.loads((directory / 'previous/plan.json').read_text())['cases']
+          def fingerprint(case):
+              return (case['generator'], case['arguments'], case['record']['cnf_sha256'],
+                      case['record'].get('refinement'))
+          matrix = []
+          for key, case in plan['cases'].items():
+              reuse = source if key in previous and fingerprint(case) == fingerprint(previous[key]) else ''
+              matrix.append({'id': key, 'source': reuse})
+              if reuse:
+                  case['reused_from'] = source
+          plan_path.write_text(json.dumps(plan, indent=2) + '\n')
           with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
-              f.write('cases=' + json.dumps(list(plan['cases'])) + '\n')
+              f.write('cases=' + json.dumps(matrix) + '\n')
           PYCODE
       - uses: actions/upload-artifact@v4
         with:
@@ -50,11 +80,13 @@ jobs:
           name: range-plan
           path: ${{ runner.temp }}/plan
       - name: Install Lean
+        if: matrix.case.source == ''
         run: |
           curl --fail --silent --show-error --location https://raw.githubusercontent.com/leanprover/elan/v4.2.4/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
           sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Build proof solver
+        if: matrix.case.source == ''
         run: |
           git clone --depth 1 --branch rel-3.0.1 https://github.com/arminbiere/cadical.git "$RUNNER_TEMP/cadical"
           cd "$RUNNER_TEMP/cadical"
@@ -63,12 +95,20 @@ jobs:
           make -j2
           echo "$RUNNER_TEMP/cadical/build" >> "$GITHUB_PATH"
       - name: Regenerate and check proof
+        if: matrix.case.source == ''
         env:
-          CASE: ${{ matrix.case }}
+          CASE: ${{ matrix.case.id }}
         run: python3 and-nets/distributed-replay.py case "$RUNNER_TEMP/plan/plan.json" "$CASE" "$RUNNER_TEMP/checked"
+      - uses: actions/download-artifact@v4
+        if: matrix.case.source != ''
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ matrix.case.source }}
+          name: proof-${{ matrix.case.id }}
+          path: ${{ runner.temp }}/checked
       - uses: actions/upload-artifact@v4
         with:
-          name: proof-${{ matrix.case }}
+          name: proof-${{ matrix.case.id }}
           path: ${{ runner.temp }}/checked/proof.lrat
           retention-days: 7
           compression-level: 1

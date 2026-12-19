@@ -1,0 +1,4 @@
+Dimension 0: 1 checked actions
+Dimension 1: 38 checked actions
+Dimension 2: 142 checked actions
+Full fixed-point property verified in every dimension through 3

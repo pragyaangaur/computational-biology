@@ -34,6 +34,18 @@
     {
       "merged": [
         0,
+        4
+      ],
+      "subsets": 210,
+      "solver_status_counts": {
+        "0": 146,
+        "20": 64
+      },
+      "max_refinement_rounds": 451
+    },
+    {
+      "merged": [
+        0,
         5
       ],
       "subsets": 210,

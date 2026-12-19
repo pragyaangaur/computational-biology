@@ -46,4 +46,4 @@ The conjecture is listed on [Left to Solve](https://lefttosolve.com/biology/p/lu
 
 ## Palomar
 
-The public submission snapshot is commit `e395dfbca4cadcac43c59142d4d235935a62bdcb`. The [official mechanical preflight](https://github.com/pragyaangaur/computational-biology/actions/runs/50460751903) passed. Registry intake is pending due to the submission rate limit.
+The public submission snapshot is commit `e395dfbca4cadcac43c59142d4d235935a62bdcb`. The [official mechanical preflight](https://github.com/pragyaangaur/computational-biology/actions/runs/50460751903) passed. Registry intake was accepted after the submission rate limit expired. Editorial review and public registration are pending confirmation.

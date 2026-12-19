@@ -783,6 +783,57 @@ def lastNonrootPositiveInput (n roots : Nat) : Expr (InputAtom (Fin n)) :=
   Expr.any (((List.finRange n).filter fun i => i.val + 1 == n).flatMap fun i =>
     ((List.finRange n).filter fun j => roots ≤ j.val ∧ j.val < i.val).map fun j => positiveAtom j i)
 
+/-- With exactly two nonroot coordinates, a positive edge between them
+would make the final coordinate the unique positive sink. -/
+theorem two_target_no_nonroot_positive (G : Network (Fin n)) (roots : Nat) (count : roots+2 = n)
+    (order : ∀ j i, G.positive j i → j.val < i.val)
+    (root : ∀ i, (∀ u, ¬ G.positive u i) ↔ i.val < roots)
+    (conditions : FiniteMinimalConditions G)
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G) (noFixed : ∀ x, ¬ fixed G x)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x) :
+    ∀ j i, roots ≤ j.val → ¬ G.positive j i := by
+  intro j i nonroot positive
+  have before := order j i positive
+  have jValue : j.val = roots := by have := i.isLt; omega
+  have iValue : i.val = roots+1 := by have := i.isLt; omega
+  have single : ∀ a b, G.positive a b → Reach G.positive b i := by
+    intro a b edge
+    have after : roots ≤ b.val := by
+      by_cases earlier : b.val < roots
+      · exact False.elim ((root b).mpr earlier a edge)
+      · omega
+    by_cases equal : b = i
+    · subst b
+      exact Reach.refl i
+    · have different : b.val ≠ i.val := fun h => equal (Fin.ext h)
+      have same : b = j := by
+        apply Fin.ext
+        have := b.isLt
+        omega
+      subst b
+      exact Reach.cons positive (Reach.refl i)
+  obtain ⟨x,h⟩ := single_positive_sink_fixed G i single conditions.positiveAcyclic disjoint noCycle smaller
+  exact noFixed x h
+
+theorem last_nonroot_positive_input_false (G : Network (Fin n)) (roots : Nat) (count : roots+2 = n)
+    (order : ∀ j i, G.positive j i → j.val < i.val)
+    (root : ∀ i, (∀ u, ¬ G.positive u i) ↔ i.val < roots)
+    (conditions : FiniteMinimalConditions G)
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G) (noFixed : ∀ x, ¬ fixed G x)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x) :
+    (lastNonrootPositiveInput n roots).evaluate (assignmentOfNetwork G) = false := by
+  apply Bool.eq_false_iff.mpr
+  intro present
+  rw [lastNonrootPositiveInput,Expr.any_evaluate] at present
+  obtain ⟨e,member,active⟩ := List.any_eq_true.mp present
+  obtain ⟨i,_,rest⟩ := List.mem_flatMap.mp member
+  obtain ⟨j,jMember,rfl⟩ := List.mem_map.mp rest
+  have nonroot := (of_decide_eq_true (List.mem_filter.mp jMember).2).1
+  exact two_target_no_nonroot_positive G roots count order root conditions disjoint noCycle noFixed smaller
+    j i nonroot ((positive_atom_iff G j i).mp active)
+
 def splitLiteral (e : Expr A) (value : Bool) : Expr A :=
   if value then e else .not e
 

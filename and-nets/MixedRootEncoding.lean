@@ -24,6 +24,7 @@ inductive RootCaseVariant (n : Nat) where
   | unionRanks
   | sink
   | sinkUnion
+  | twoTargetSource
   | refinedStrong (refinement : CycleRefinement n)
   | refinedOrdered (refinement : CycleRefinement n)
   | refinedCompact (refinement : CycleRefinement n)
@@ -53,6 +54,8 @@ def rootCaseAssertions (n roots : Nat) (config : RootCaseConfig n) : List (Expr 
   | .unionRanks => unionRootAssertions n roots config.maxCycle config.fuel config.faces
   | .sink => sinkRootAssertions n roots config.maxCycle config.fuel config.faces
   | .sinkUnion => sinkUnionRootAssertions n roots config.maxCycle config.fuel config.faces
+  | .twoTargetSource => sourceRootAssertions n roots config.maxCycle config.fuel config.faces ++
+      (if roots+2 = n then [.not (lastNonrootPositiveInput n roots)] else [])
   | .refinedStrong refinement => refinedRootAssertions false n roots config.maxCycle config.fuel config.faces refinement
   | .refinedOrdered refinement => refinedRootAssertions true n roots config.maxCycle config.fuel config.faces refinement
   | .refinedCompact refinement => refinedCompactRootAssertions n roots config.maxCycle config.fuel config.faces refinement
@@ -82,6 +85,35 @@ def RootCaseCertificate.ofSplit (config : RootCaseConfig n)
   refine ⟨assignment,fun e member => ?_⟩
   rcases List.mem_append.mp member with base | extra
   · exact satisfied e base
+  · exact split e extra
+
+/-- The second split predicate is forced false by the positive-sink theorem
+when only two vertices receive positive inputs. Only masks zero and one
+then need SAT refutations. -/
+def RootCaseCertificate.ofTwoTargetSplit (count : roots+2 = n) (maxCycle fuel faces : Nat)
+    (unsat : ∀ mask, mask < 2 →
+      (splitRootCaseFormula n roots ⟨.source,maxCycle,fuel,faces⟩ mask).Unsat) :
+    RootCaseCertificate n roots := by
+  refine ⟨⟨.twoTargetSource,maxCycle,fuel,faces⟩,?_⟩
+  rintro ⟨assignment,satisfied⟩
+  have satisfied' : ∀ e ∈ sourceRootAssertions n roots maxCycle fuel faces ++
+      [.not (lastNonrootPositiveInput n roots)], e.evaluate assignment = true := by
+    simpa [rootCaseAssertions,count] using satisfied
+  have absent : (lastNonrootPositiveInput n roots).evaluate assignment = false := by
+    have h := satisfied' (.not (lastNonrootPositiveInput n roots)) (List.mem_append_right _ (by simp))
+    simpa [Expr.evaluate] using h
+  obtain ⟨mask,bound,split⟩ := root_split_covers n roots assignment
+  have maskBound : mask < 2 := by
+    by_cases small : mask < 2
+    · exact small
+    · have one : mask / 2 = 1 := by omega
+      have h := split (splitLiteral (lastNonrootPositiveInput n roots) (mask / 2 == 1))
+        (by simp [rootSplitAssertions])
+      simp [splitLiteral,one,absent] at h
+  apply unsat_compilation_refutes _ (shared_unsat_refutes _ ((numberFormula_unsat_iff _).mp (unsat mask maskBound)))
+  refine ⟨assignment,fun e member => ?_⟩
+  rcases List.mem_append.mp member with base | extra
+  · exact satisfied' e (List.mem_append_left _ base)
   · exact split e extra
 
 theorem root_case_assertions_valid (G : Network (Fin n)) (roots : Nat) (config : RootCaseConfig n)
@@ -237,6 +269,17 @@ theorem root_case_assertions_valid (G : Network (Fin n)) (roots : Nat) (config :
     rcases List.mem_append.mp member with base | extra
     · exact unionValid e base
     · exact two_positive_sink_assertions_valid G roots root conditions disjoint noCycle noFixed smaller e extra
+  | twoTargetSource =>
+    simp only [h] at member
+    rcases List.mem_append.mp member with base | extra
+    · exact sourceValid e base
+    · by_cases count : roots+2 = n
+      · simp only [count,ite_true,List.mem_singleton] at extra
+        subst e
+        simp only [Expr.evaluate]
+        rw [last_nonroot_positive_input_false G roots count order root conditions disjoint noCycle noFixed smaller]
+        rfl
+      · simp [count] at extra
   | refinedStrong refinement =>
     simp only [h, refinedRootAssertions, Bool.false_eq_true, ite_false] at member
     rcases List.mem_append.mp member with strong | extra
@@ -293,6 +336,7 @@ theorem mixed_root_partition_sound (n : Nat) (nonempty : 0 < n)
     (fun roots low high => certificates roots low (by omega)) smaller G noCycle
 
 #print axioms RootCaseCertificate.ofSplit
+#print axioms RootCaseCertificate.ofTwoTargetSplit
 #print axioms mixed_root_partition_strict_sound
 #print axioms mixed_root_partition_sound
 

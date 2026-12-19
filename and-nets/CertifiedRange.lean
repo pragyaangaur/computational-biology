@@ -174,6 +174,23 @@ structure MixedRootBatch (n : Nat) (cases : List Nat) : Type where
   sound : ∀ roots ∈ cases, RootCaseCertificate n roots
 
 def replayRootCase (n roots : Nat) (parts : List String) : IO (Option (RootCaseCertificate n roots)) := do
+  if let ["split-two-target-source-root",maxCycle,fuel,faces,p0,p1] := parts then
+    if count : roots+2 = n then
+      let k ← parseNat maxCycle
+      let depth ← parseNat fuel
+      let faceDepth ← parseNat faces
+      let config : RootCaseConfig n := ⟨.source,k,depth,faceDepth⟩
+      let .proved a0 h0 ← StreamingLRAT.checkCertificate (splitRootCaseFormula n roots config 0) p0 | return none
+      let .proved a1 h1 ← StreamingLRAT.checkCertificate (splitRootCaseFormula n roots config 1) p1 | return none
+      IO.println s!"Positive roots {roots} (split-two-target-source-root): {a0}, {a1} checked actions across two necessary cases"
+      return some (RootCaseCertificate.ofTwoTargetSplit count k depth faceDepth (fun mask bound => by
+        by_cases zero : mask = 0
+        · subst mask
+          exact h0
+        · have one : mask = 1 := by omega
+          subst mask
+          exact h1))
+    else return none
   if let [mode,maxCycle,fuel,faces,p0,p1,p2,p3] := parts then
     let variant : Option (RootCaseVariant n) :=
       if mode == "split-source-root" then some .source

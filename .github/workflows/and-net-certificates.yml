@@ -16,6 +16,11 @@ on:
         description: Maximum cycle anchor length
         type: number
         default: 10
+      max_cycle:
+        description: Maximum cycle length constrained in the initial CNF
+        type: number
+        required: true
+        default: 6
       seconds:
         description: Solver time per anchor in seconds
         type: number
@@ -134,7 +139,7 @@ jobs:
           if [ "${{ inputs.triangle_input_split }}" = true ] || [ "${{ inputs.triangle_count_split }}" = true ] || [ "${{ inputs.triangle_large_count_split }}" = true ]; then
             flags+=(--anchor-complement-faces --triangle-min-degree --external-lex-leader --anchor-external-inputs "${{ matrix.input_kind }}")
           fi
-          python3 certify-anchors.py ${{ inputs.dimension }} --workers 1 --length-min ${{ matrix.length }} --length-max ${{ matrix.length }} --distance ${{ matrix.distance }} --timeout ${{ inputs.seconds }} --solver-seed ${{ inputs.solver_seed }} --reduce --signature --switch-unary --shortest-anchor --positive-closure --context-reduce --symbolic-faces --faces 2 --max-cycle 6 --binary "${flags[@]}" --output "$RUNNER_TEMP/result.json"
+          python3 certify-anchors.py ${{ inputs.dimension }} --workers 1 --length-min ${{ matrix.length }} --length-max ${{ matrix.length }} --distance ${{ matrix.distance }} --timeout ${{ inputs.seconds }} --solver-seed ${{ inputs.solver_seed }} --reduce --signature --switch-unary --shortest-anchor --positive-closure --context-reduce --symbolic-faces --faces 2 --max-cycle ${{ inputs.max_cycle }} --binary "${flags[@]}" --output "$RUNNER_TEMP/result.json"
       - name: Preserve case result
         if: always()
         uses: actions/upload-artifact@v4

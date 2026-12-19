@@ -558,5 +558,20 @@
     "cnf_sha256": "d564d9eeca53ab3f3069a6b4d2c8139af7c311f5308027f54b8a8c2021931961",
     "lrat_sha256": "c63c425ca326bc968df506625edbe12f6a92b60a08662a3b80cb1b546361ec7b",
     "lean_checker": "Root partition formal formula LRAT verified (2363058 clauses, 3908550 actions)"
+  },
+  {
+    "arguments": [
+      "lex-root",
+      "9",
+      "4",
+      "5",
+      "0",
+      "2"
+    ],
+    "variables": 463496,
+    "clauses": 1379385,
+    "cnf_sha256": "61cc744ea74350727a62313e599f9517ffc18572ccb4e9d1f253e55bf16f1164",
+    "lrat_sha256": "bb926fed6e1f2817ba113dcbfa86dcd85319862a93e6d7ddb600a73e8387f4af",
+    "lean_checker": "Root partition formal formula LRAT verified (1379385 clauses, 3357207 actions)"
   }
 ]

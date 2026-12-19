@@ -1,0 +1,50 @@
+name: Exact eleven-variable structured witness search
+on:
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: Search time per template
+        type: number
+        default: 3600
+permissions:
+  contents: read
+jobs:
+  witness:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        kind: [base, feedback]
+        core: [3, 4, 5, 6]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Build incremental solver
+        run: |
+          git clone --depth 1 --branch rel-3.0.1 https://github.com/arminbiere/cadical.git "$RUNNER_TEMP/cadical"
+          cd "$RUNNER_TEMP/cadical"
+          test "$(git rev-parse HEAD)" = c60730422e758ef1cebe7aeddf2dda31c996bf04
+          ./configure
+          make -j2
+          cd "$GITHUB_WORKSPACE"
+          g++ -std=c++20 -O3 -I"$RUNNER_TEMP/cadical/src" and-nets/incremental.cpp "$RUNNER_TEMP/cadical/build/libcadical.a" -o "$RUNNER_TEMP/incremental"
+      - name: Search structured network
+        working-directory: and-nets
+        run: |
+          mkdir -p "$RUNNER_TEMP/result"
+          python3 cnf.py 11 "$RUNNER_TEMP/problem.cnf" --${{ matrix.kind }} ${{ matrix.core }} --max-cycle 6 --reduce --context-reduce --positive-closure
+          set +e
+          "$RUNNER_TEMP/incremental" 11 "$RUNNER_TEMP/problem.cnf" ${{ inputs.seconds }} 53 "$RUNNER_TEMP/result/witness.json" direct | tee "$RUNNER_TEMP/result/search.log"
+          code=${PIPESTATUS[0]}
+          set -e
+          echo "$code" > "$RUNNER_TEMP/result/status.txt"
+          if [ -f "$RUNNER_TEMP/result/witness.json" ]; then
+            python3 verify.py "$RUNNER_TEMP/result/witness.json" | tee "$RUNNER_TEMP/result/verification.json"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: template-${{ matrix.kind }}-${{ matrix.core }}
+          path: ${{ runner.temp }}/result/
+          if-no-files-found: warn

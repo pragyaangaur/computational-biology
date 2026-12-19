@@ -11,16 +11,17 @@ from duplicate import read_model
 from verify import inspect, masks
 
 
-def solve_case(n, k, d, deadline, timeout, root, faces, reduced, signature, max_cycle, bad_anchor, switch_unary, shortest_anchor, positive_closure, context_reduce, symbolic_faces):
+def solve_case(n, k, d, deadline, timeout, root, faces, reduced, signature, max_cycle, bad_anchor, switch_unary, shortest_anchor, positive_closure, context_reduce, symbolic_faces, face_closure, solver):
     prefix = root / f'{n}-{k}-{d}'
     filename = prefix.with_suffix('.cnf')
     logfile = prefix.with_suffix('.log')
     started = time.monotonic()
-    cnf = build(n, True, faces, True, max_cycle=max_cycle, reduce=reduced, anchor=(k,d), signature=signature, bad_anchor=bad_anchor, switch_unary=switch_unary, shortest_anchor=shortest_anchor, positive_closure=positive_closure, context_reduce=context_reduce, symbolic_faces=symbolic_faces)
+    cnf = build(n, True, faces, True, max_cycle=max_cycle, reduce=reduced, anchor=(k,d), signature=signature, bad_anchor=bad_anchor, switch_unary=switch_unary, shortest_anchor=shortest_anchor, positive_closure=positive_closure, context_reduce=context_reduce, symbolic_faces=symbolic_faces, face_closure=face_closure)
     cnf.write(filename)
     remaining = min(timeout, max(1, int(deadline-time.monotonic())))
     with logfile.open('w') as stream:
-        result = subprocess.run(['cadical','-t',str(remaining),str(filename)], stdout=stream, stderr=subprocess.STDOUT)
+        command = [solver, f'--time={remaining}', str(filename)] if 'kissat' in Path(solver).name else [solver, '-t', str(remaining), str(filename)]
+        result = subprocess.run(command, stdout=stream, stderr=subprocess.STDOUT)
     if result.returncode == 10:
         rows, _ = read_model(n, logfile)
         fixed, cycles = inspect(masks(rows))
@@ -28,7 +29,7 @@ def solve_case(n, k, d, deadline, timeout, root, faces, reduced, signature, max_
             (root / f'witness-{n}-{k}-{d}.json').write_text(json.dumps({'dimension':n,'rows':rows},indent=2)+'\n')
         elif max_cycle is None:
             raise ValueError('Invalid SAT model for the full cycle encoding')
-    return {'length':k,'distance':d,'status':result.returncode,'seconds':round(time.monotonic()-started,2),'faces':faces,'reduce':reduced,'signature':signature,'max_cycle':max_cycle,'bad_anchor':bad_anchor,'switch_unary':switch_unary,'shortest_anchor':shortest_anchor,'positive_closure':positive_closure,'context_reduce':context_reduce,'symbolic_faces':symbolic_faces}
+    return {'length':k,'distance':d,'status':result.returncode,'seconds':round(time.monotonic()-started,2),'faces':faces,'reduce':reduced,'signature':signature,'max_cycle':max_cycle,'bad_anchor':bad_anchor,'switch_unary':switch_unary,'shortest_anchor':shortest_anchor,'positive_closure':positive_closure,'context_reduce':context_reduce,'symbolic_faces':symbolic_faces,'face_closure':face_closure,'solver':Path(solver).name}
 
 
 if __name__ == '__main__':
@@ -50,16 +51,18 @@ if __name__ == '__main__':
     parser.add_argument('--positive-closure',action='store_true')
     parser.add_argument('--context-reduce',action='store_true')
     parser.add_argument('--symbolic-faces',action='store_true')
+    parser.add_argument('--face-closure',action='store_true')
+    parser.add_argument('--solver',default='cadical')
     parser.add_argument('--output',type=Path,required=True)
     args=parser.parse_args()
     args.output.mkdir(parents=True,exist_ok=True)
     deadline=time.monotonic()+args.time_budget
     cases=[(k,d) for k in range(args.length_min,min(args.n,(args.length_max or args.n-1)+1)) for d in range(1,k)]
     if args.skip_results and args.skip_results.exists():
-        done={(r['length'],r['distance']) for r in json.loads(args.skip_results.read_text()) if r['status']==20}
+        done={(r['length'],r['distance']) for r in json.loads(args.skip_results.read_text()) if r.get('status')==20 or 'lean_checker' in r}
         cases=[c for c in cases if c not in done]
     with concurrent.futures.ProcessPoolExecutor(max_workers=args.workers) as executor:
-        futures={executor.submit(solve_case,args.n,k,d,deadline,args.timeout,args.output,args.faces,args.reduce,args.signature,args.max_cycle,args.bad_anchor,args.switch_unary,args.shortest_anchor,args.positive_closure,args.context_reduce,args.symbolic_faces):(k,d) for k,d in cases}
+        futures={executor.submit(solve_case,args.n,k,d,deadline,args.timeout,args.output,args.faces,args.reduce,args.signature,args.max_cycle,args.bad_anchor,args.switch_unary,args.shortest_anchor,args.positive_closure,args.context_reduce,args.symbolic_faces,args.face_closure,args.solver):(k,d) for k,d in cases}
         results=[]
         for future in concurrent.futures.as_completed(futures):
             result=future.result();results.append(result)

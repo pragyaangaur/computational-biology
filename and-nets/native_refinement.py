@@ -63,6 +63,6 @@ if __name__ == '__main__':
     parser.add_argument('faces', type=int)
     parser.add_argument('trace', type=Path)
     parser.add_argument('output', type=Path)
-    parser.add_argument('--mode', choices=['strong', 'ordered', 'compact', 'sink', 'source-three', 'sink-union', 'parity-closure'], default='ordered')
+    parser.add_argument('--mode', choices=['strong', 'ordered', 'compact', 'sink', 'source-three', 'sink-union', 'parity-closure', 'missing-sources', 'missing-parity'], default='ordered')
     parser.add_argument('--seconds', type=int, default=5400)
     raise SystemExit(certify(parser.parse_args()))

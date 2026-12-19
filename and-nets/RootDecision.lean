@@ -1202,7 +1202,7 @@ def rootMain (args : List String) : IO UInt32 := do
       else if ordered then orderedRootAssertions n roots k depth faceDepth
       else if strong then strongRootAssertions n roots k depth faceDepth else rootAssertions n roots k depth faceDepth
     let assertions ← if let some file := refinementPath then
-      if strong || ordered || compact || sink || sourceThree || sinkUnion || parity then
+      if strong || ordered || compact || sink || sourceThree || sinkUnion || parity || missing || missingParity then
         pure (assertions ++ refinementAssertions (← readCycleRefinement n file))
       else throw (IO.userError "Refinement is unavailable for this formula variant")
     else pure assertions

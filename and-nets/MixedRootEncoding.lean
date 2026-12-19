@@ -38,6 +38,8 @@ inductive RootCaseVariant (n : Nat) where
   | refinedSourceThree (refinement : CycleRefinement n)
   | refinedSinkUnion (refinement : CycleRefinement n)
   | refinedParity (refinement : CycleRefinement n)
+  | refinedMissing (refinement : CycleRefinement n)
+  | refinedMissingParity (refinement : CycleRefinement n)
 
 structure RootCaseConfig (n : Nat) where
   variant : RootCaseVariant n
@@ -80,6 +82,8 @@ def rootCaseAssertions (n roots : Nat) (config : RootCaseConfig n) : List (Expr 
   | .refinedSourceThree refinement => sourceThreeRootAssertions n roots config.maxCycle config.fuel config.faces ++ refinementAssertions refinement
   | .refinedSinkUnion refinement => sinkUnionRootAssertions n roots config.maxCycle config.fuel config.faces ++ refinementAssertions refinement
   | .refinedParity refinement => parityRootAssertions n roots config.maxCycle config.fuel config.faces ++ refinementAssertions refinement
+  | .refinedMissing refinement => missingRootAssertions n roots config.maxCycle config.fuel config.faces ++ refinementAssertions refinement
+  | .refinedMissingParity refinement => missingParityRootAssertions n roots config.maxCycle config.fuel config.faces ++ refinementAssertions refinement
 
 def rootCaseFormula (n roots : Nat) (config : RootCaseConfig n) : Std.Sat.CNF Nat :=
   numberFormula (compileSharedAssertions (rootCaseAssertions n roots config))
@@ -280,6 +284,18 @@ theorem root_case_assertions_valid (G : Network (Fin n)) (roots : Nat) (config :
     rcases List.mem_append.mp belongs with base | extra
     · exact threeValid expression base
     · exact compactValid _ (root_parity_assertions_valid G roots disjoint noCycle) expression extra
+  have missingValid : ∀ expression ∈ missingRootAssertions n roots config.maxCycle config.fuel config.faces,
+      expression.evaluate (assignmentOfNetwork G) = true := by
+    intro expression belongs
+    rcases List.mem_append.mp belongs with base | extra
+    · exact threeValid expression base
+    · exact two_missing_positive_row_assertions_valid G disjoint noCycle noFixed smaller expression extra
+  have missingParityValid : ∀ expression ∈ missingParityRootAssertions n roots config.maxCycle config.fuel config.faces,
+      expression.evaluate (assignmentOfNetwork G) = true := by
+    intro expression belongs
+    rcases List.mem_append.mp belongs with base | extra
+    · exact parityValid expression base
+    · exact two_missing_positive_row_assertions_valid G disjoint noCycle noFixed smaller expression extra
   intro e member
   unfold rootCaseAssertions at member
   cases h : config.variant with
@@ -321,16 +337,8 @@ theorem root_case_assertions_valid (G : Network (Fin n)) (roots : Nat) (config :
   | sinkUnion => exact sinkUnionValid e (by simpa [h] using member)
   | sourceThree => exact threeValid e (by simpa [h] using member)
   | parityClosure => exact parityValid e (by simpa [h] using member)
-  | missing =>
-    simp only [h,missingRootAssertions] at member
-    rcases List.mem_append.mp member with base | extra
-    · exact threeValid e base
-    · exact two_missing_positive_row_assertions_valid G disjoint noCycle noFixed smaller e extra
-  | missingParity =>
-    simp only [h,missingParityRootAssertions] at member
-    rcases List.mem_append.mp member with base | extra
-    · exact parityValid e base
-    · exact two_missing_positive_row_assertions_valid G disjoint noCycle noFixed smaller e extra
+  | missing => exact missingValid e (by simpa [h] using member)
+  | missingParity => exact missingParityValid e (by simpa [h] using member)
   | sourceThreeUnion =>
     simp only [h,sourceThreeUnionRootAssertions,List.mem_append] at member
     rcases member with (base | three) | universal
@@ -394,6 +402,17 @@ theorem root_case_assertions_valid (G : Network (Fin n)) (roots : Nat) (config :
     simp only [h] at member
     rcases List.mem_append.mp member with base | extra
     · exact parityValid e base
+    · exact refinement_assertions_valid G refinement disjoint noCycle e extra
+
+  | refinedMissing refinement =>
+    simp only [h] at member
+    rcases List.mem_append.mp member with base | extra
+    · exact missingValid e base
+    · exact refinement_assertions_valid G refinement disjoint noCycle e extra
+  | refinedMissingParity refinement =>
+    simp only [h] at member
+    rcases List.mem_append.mp member with base | extra
+    · exact missingParityValid e base
     · exact refinement_assertions_valid G refinement disjoint noCycle e extra
 
 /-- Different root counts may be refuted by independently chosen native

@@ -272,6 +272,10 @@ def replayRootCase (n roots : Nat) (parts : List String) : IO (Option (RootCaseC
           pure (some (.refinedSinkUnion (← readCycleRefinement n refinementPath)))
         else if mode == "refined-parity-closure-root" then
           pure (some (.refinedParity (← readCycleRefinement n refinementPath)))
+        else if mode == "refined-missing-sources-root" then
+          pure (some (.refinedMissing (← readCycleRefinement n refinementPath)))
+        else if mode == "refined-missing-parity-root" then
+          pure (some (.refinedMissingParity (← readCycleRefinement n refinementPath)))
         else pure none
       pure (mode,maxCycle,fuel,faces,path,variant)
     | _ => pure ("","","","","",none)

@@ -17,6 +17,11 @@ on:
         type: boolean
         required: true
         default: false
+      triangle_input_split:
+        description: Search the nonunary triangle subcases split by positive inputs
+        type: boolean
+        required: true
+        default: false
 permissions:
   contents: read
 jobs:
@@ -34,11 +39,13 @@ jobs:
           with open('and-nets/certificates-10-partial.json') as f:
               completed = {(r['length'], r['distance']) for r in json.load(f)
                            if 'lean_checker' in r}
-          split = '${{ inputs.triangle_split }}' == 'true'
-          cases = [{'length': k, 'distance': d, 'degree': degree}
+          input_split = '${{ inputs.triangle_input_split }}' == 'true'
+          split = '${{ inputs.triangle_split }}' == 'true' or input_split
+          cases = [{'length': k, 'distance': d, 'degree': degree, 'input_kind': kind}
                    for k in ([3] if split else range(2, 10))
                    for d in range(1, k) if (k, d) not in completed
-                   for degree in (['unary', 'multiple'] if split else ['whole'])]
+                   for degree in (['multiple'] if input_split else (['unary', 'multiple'] if split else ['whole']))
+                   for kind in (['negative-only', 'has-positive'] if input_split else ['whole'])]
           with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
               f.write('cases=' + json.dumps(cases) + '\n')
           PYCODE
@@ -76,14 +83,17 @@ jobs:
           if [ "${{ inputs.strong_zero_faces }}" = true ]; then
             flags+=(--face-closure --multi-zero-closure --descendant-closure --zero-face-order)
           fi
-          if [ "${{ inputs.triangle_split }}" = true ]; then
+          if [ "${{ inputs.triangle_split }}" = true ] || [ "${{ inputs.triangle_input_split }}" = true ]; then
             flags+=(--anchor-sign 7 --anchor-external-order --anchor-faces --anchor-external-degree "${{ matrix.degree }}")
+          fi
+          if [ "${{ inputs.triangle_input_split }}" = true ]; then
+            flags+=(--anchor-complement-faces --triangle-min-degree --external-lex-leader --anchor-external-inputs "${{ matrix.input_kind }}")
           fi
           python3 certify-anchors.py 10 --workers 1 --length-min ${{ matrix.length }} --length-max ${{ matrix.length }} --distance ${{ matrix.distance }} --timeout ${{ inputs.seconds }} --reduce --signature --switch-unary --shortest-anchor --positive-closure --context-reduce --symbolic-faces --faces 2 --max-cycle 6 --binary "${flags[@]}" --output "$RUNNER_TEMP/result.json"
       - name: Preserve case result
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: result-${{ matrix.length }}-${{ matrix.distance }}-${{ matrix.degree }}
+          name: result-${{ matrix.length }}-${{ matrix.distance }}-${{ matrix.degree }}-${{ matrix.input_kind }}
           path: ${{ runner.temp }}/result.json
           if-no-files-found: warn

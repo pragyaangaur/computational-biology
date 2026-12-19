@@ -330,13 +330,12 @@ theorem root_face_assertions_valid (G : Network (Fin n)) (roots : Nat)
     (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x) :
     ∀ e ∈ rootFaceAssertions n roots, e.evaluate (assignmentOfNetwork G) = true := by
   intro e member
-  unfold rootFaceAssertions at member
-  split at member
-  · exact False.elim (List.not_mem_nil member)
-  · rename_i nonempty
+  by_cases empty : (List.finRange n).take roots = []
+  · simp [rootFaceAssertions,empty] at member
+  · simp only [rootFaceAssertions,empty,ite_false] at member
     obtain ⟨bits,_,rest⟩ := List.mem_flatMap.mp member
     rcases List.mem_append.mp rest with face | ranks
-    · exact symbolic_face_valid G _ _ nonempty noCycle noFixed smaller e face
+    · exact symbolic_face_valid G _ _ empty noCycle noFixed smaller e face
     · exact face_ranking_assertions_valid G _ disjoint noCycle e ranks
 
 def faceRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=

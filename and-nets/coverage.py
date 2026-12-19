@@ -47,6 +47,14 @@ def covered_cases(dimension=10):
             assert seen <= masks
             if seen == masks:
                 complete.add((k,d))
+    rootRecords = checked(ROOT / f'certificates-{dimension}-root-subcases.json', dimension)
+    requiredRoots = set(range(2, dimension))
+    for k in range(2, dimension):
+        for d in range(1, k):
+            seen = {r['positive_root_count'] for r in rootRecords if (r['length'], r['distance']) == (k,d)}
+            assert seen <= requiredRoots
+            if seen == requiredRoots:
+                complete.add((k,d))
     return complete
 
 
@@ -55,6 +63,7 @@ def whole_case_coverage(dimension):
     for record in checked(ROOT / f'certificates-{dimension}-partial.json', dimension):
         assert record.get('anchor_external_degree') is None
         assert record.get('anchor_external_inputs') is None
+        assert record.get('positive_root_count') is None
         assert record.get('anchor_sign') is None or (record['length'] == 3 and record['anchor_sign'] == 7 and record.get('positive_closure'))
         complete.add((record['length'], record['distance']))
     return complete

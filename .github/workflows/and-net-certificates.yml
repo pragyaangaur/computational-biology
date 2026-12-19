@@ -43,6 +43,15 @@ on:
         type: boolean
         required: true
         default: true
+      root_count_split:
+        description: Partition each anchor by number of vertices with no positive inputs
+        type: boolean
+        required: true
+        default: false
+      root_counts:
+        description: Optional JSON list of positive root counts to search
+        type: string
+        default: '[]'
       anchor_sign_split:
         description: Split each anchor by every feasible odd cycle sign mask
         type: boolean
@@ -84,6 +93,7 @@ jobs:
         id: remaining
         env:
           REQUESTED_PAIRS: ${{ inputs.anchor_pairs }}
+          REQUESTED_ROOTS: ${{ inputs.root_counts }}
         run: |
           python3 - <<'PYCODE'
           import json, os
@@ -97,7 +107,8 @@ jobs:
           input_split = '${{ inputs.triangle_input_split }}' == 'true' or count_split
           split = '${{ inputs.triangle_split }}' == 'true' or input_split
           sign_split = '${{ inputs.anchor_sign_split }}' == 'true'
-          assert not (split and sign_split)
+          root_split = '${{ inputs.root_count_split }}' == 'true'
+          assert sum((split, sign_split, root_split)) <= 1
           if split:
               import sys
               sys.path.insert(0, 'and-nets')
@@ -127,6 +138,17 @@ jobs:
                        and (case['length'],case['distance'],mask) not in finished]
           else:
               cases = [dict(case, sign='whole') for case in cases]
+          if root_split:
+              root_manifest = Path(f'and-nets/certificates-{dimension}-root-subcases.json')
+              records = json.loads(root_manifest.read_text()) if root_manifest.exists() else []
+              finished = {(r['length'],r['distance'],r['positive_root_count']) for r in records
+                          if 'lean_checker' in r}
+              counts = json.loads(os.environ['REQUESTED_ROOTS']) or list(range(2,dimension))
+              assert all(type(r) is int and 2 <= r < dimension for r in counts)
+              cases = [dict(case, roots=r) for case in cases for r in counts
+                       if (case['length'],case['distance'],r) not in finished]
+          else:
+              cases = [dict(case, roots='whole') for case in cases]
           requested_pairs = json.loads(os.environ['REQUESTED_PAIRS'])
           assert all(type(k) is int and type(d) is int and 2 <= k < dimension and 1 <= d < k for k,d in requested_pairs)
           if requested_pairs:
@@ -175,6 +197,12 @@ jobs:
           if [ "${{ inputs.face_rank }}" = true ]; then
             flags+=(--face-rank)
           fi
+          if [ "${{ inputs.root_count_split }}" = true ]; then
+            flags+=(--positive-root-count "${{ matrix.roots }}")
+            if [ "${{ matrix.length }}" = 3 ]; then
+              flags+=(--anchor-sign 7 --anchor-external-order --anchor-faces --triangle-min-degree --external-lex-leader)
+            fi
+          fi
           if [ "${{ inputs.anchor_sign_split }}" = true ]; then
             flags+=(--anchor-sign "${{ matrix.sign }}")
           fi
@@ -189,6 +217,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: result-${{ matrix.length }}-${{ matrix.distance }}-${{ matrix.degree }}-${{ matrix.input_kind }}-${{ matrix.sign }}
+          name: result-${{ matrix.length }}-${{ matrix.distance }}-${{ matrix.degree }}-${{ matrix.input_kind }}-${{ matrix.sign }}-${{ matrix.roots }}
           path: ${{ runner.temp }}/result.json
           if-no-files-found: warn

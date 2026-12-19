@@ -27,4 +27,4 @@ def build_record(record):
                   triangle_min_degree=record.get('triangle_min_degree',False),
                   anchor_external_inputs=record.get('anchor_external_inputs'),
                   external_lex_leader=record.get('external_lex_leader',False),
-                  refinement_cycles=refinement.get('cycles'), refinement_states=refinement.get('states'))
+                  refinement_cycles=refinement.get('cycles'), refinement_states=refinement.get('states'),positive_root_count=record.get('positive_root_count'))

@@ -101,7 +101,7 @@ def structured_cycles(n, base, max_cycle=None, signed=False):
         yield from visit([start])
 
 
-def build(n, minimal=True, faces=0, enhanced=False, max_cycle=None, copies=None, reduce=False, anchor=None, near=None, distance=0, local_rank=False, base=None, anchor_sign=None, signature=False, feedback=None, bad_anchor=False, switch_unary=False, shortest_anchor=False, context_reduce=False, positive_closure=False, positive_order=False, collapsed=False, ancestor_order=False, positive_roots=None, positive_classes=None, symbolic_faces=False, face_closure=False, anchored_collapsed=False, face_rank=False, multi_zero_closure=False, all_zero_faces=False, descendant_closure=False, zero_face_order=False, collapsed_zero_faces=False, anchor_external_order=False, anchor_external_degree=None, anchor_faces=False, anchor_complement_faces=False, triangle_min_degree=False, anchor_external_inputs=None, external_lex_leader=False, refinement_cycles=None, refinement_states=None, internal_cycles=False):
+def build(n, minimal=True, faces=0, enhanced=False, max_cycle=None, copies=None, reduce=False, anchor=None, near=None, distance=0, local_rank=False, base=None, anchor_sign=None, signature=False, feedback=None, bad_anchor=False, switch_unary=False, shortest_anchor=False, context_reduce=False, positive_closure=False, positive_order=False, collapsed=False, ancestor_order=False, positive_roots=None, positive_classes=None, symbolic_faces=False, face_closure=False, anchored_collapsed=False, face_rank=False, multi_zero_closure=False, all_zero_faces=False, descendant_closure=False, zero_face_order=False, collapsed_zero_faces=False, anchor_external_order=False, anchor_external_degree=None, anchor_faces=False, anchor_complement_faces=False, triangle_min_degree=False, anchor_external_inputs=None, external_lex_leader=False, refinement_cycles=None, refinement_states=None, internal_cycles=False, positive_root_count=None):
     cnf = CNF()
     p = [[cnf.var() for _ in range(n)] for _ in range(n)]
     m = [[cnf.var() for _ in range(n)] for _ in range(n)]
@@ -262,6 +262,13 @@ def build(n, minimal=True, faces=0, enhanced=False, max_cycle=None, copies=None,
                     cnf.add(-p[i][j])
             else:
                 cnf.add(*p[i])
+    if positive_root_count is not None:
+        assert minimal and 0 <= positive_root_count <= n
+        roots = cnf.unary_count([-cnf.either(row) for row in p])
+        if positive_root_count:
+            cnf.add(roots[positive_root_count-1])
+        if positive_root_count < n:
+            cnf.add(-roots[positive_root_count])
     if ancestor_order:
         assert positive_order and positive_closure
     if anchored_collapsed:
@@ -596,6 +603,7 @@ if __name__ == '__main__':
     parser.add_argument('--collapsed',action='store_true')
     parser.add_argument('--ancestor-order',action='store_true')
     parser.add_argument('--positive-roots',type=int)
+    parser.add_argument('--positive-root-count',type=int)
     parser.add_argument('--positive-classes',type=int,nargs='+')
     parser.add_argument('--symbolic-faces',action='store_true')
     parser.add_argument('--face-closure',action='store_true')
@@ -618,6 +626,6 @@ if __name__ == '__main__':
     args=parser.parse_args()
     refinement = json.loads(args.refinement_trace.read_text()) if args.refinement_trace else {}
 
-    cnf=build(args.n,not args.general,args.faces,args.enhanced,args.max_cycle,args.copies,args.reduce,args.anchor,json.loads(args.near.read_text())['rows'] if args.near else None,args.distance,args.local_rank,args.base,args.anchor_sign,args.signature,args.feedback,args.bad_anchor,args.switch_unary,args.shortest_anchor,args.context_reduce,args.positive_closure,args.positive_order,args.collapsed,args.ancestor_order,args.positive_roots,args.positive_classes,args.symbolic_faces,args.face_closure,args.anchored_collapsed,args.face_rank,args.multi_zero_closure,args.all_zero_faces,args.descendant_closure,args.zero_face_order,args.collapsed_zero_faces,args.anchor_external_order,args.anchor_external_degree,args.anchor_faces,args.anchor_complement_faces,args.triangle_min_degree,args.anchor_external_inputs,args.external_lex_leader,refinement.get('cycles'),refinement.get('states'),args.internal_cycles)
+    cnf=build(args.n,not args.general,args.faces,args.enhanced,args.max_cycle,args.copies,args.reduce,args.anchor,json.loads(args.near.read_text())['rows'] if args.near else None,args.distance,args.local_rank,args.base,args.anchor_sign,args.signature,args.feedback,args.bad_anchor,args.switch_unary,args.shortest_anchor,args.context_reduce,args.positive_closure,args.positive_order,args.collapsed,args.ancestor_order,args.positive_roots,args.positive_classes,args.symbolic_faces,args.face_closure,args.anchored_collapsed,args.face_rank,args.multi_zero_closure,args.all_zero_faces,args.descendant_closure,args.zero_face_order,args.collapsed_zero_faces,args.anchor_external_order,args.anchor_external_degree,args.anchor_faces,args.anchor_complement_faces,args.triangle_min_degree,args.anchor_external_inputs,args.external_lex_leader,refinement.get('cycles'),refinement.get('states'),args.internal_cycles,args.positive_root_count)
     cnf.write(args.output)
     print(f'{args.n}: {cnf.variables} variables, {len(cnf.clauses)} clauses')

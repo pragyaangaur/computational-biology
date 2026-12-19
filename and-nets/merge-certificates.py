@@ -15,6 +15,12 @@ def manifest_name(record):
     assert dimension in (10, 11)
     assert 2 <= record['length'] < dimension
     assert 1 <= record['distance'] < record['length']
+    if record.get('positive_root_count') is not None:
+        assert 2 <= record['positive_root_count'] < dimension
+        assert record.get('anchor_external_degree') is None
+        assert record.get('anchor_external_inputs') is None
+        assert record.get('anchor_sign') is None or (record['length'] == 3 and record['anchor_sign'] == 7)
+        return f'certificates-{dimension}-root-subcases.json'
     if record.get('anchor_external_degree') is not None:
         assert record['length'] == 3
         assert record['anchor_sign'] == 7 and record['positive_closure']

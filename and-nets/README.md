@@ -91,3 +91,9 @@ The [remote control](https://github.com/pragyaangaur/computational-biology/actio
 ### Sparse-state local graph ranks
 
 The `state-root` variant extends the positive-source encoding with rank and parity constraints at the all-zero state and all states with exactly one active coordinate. At each of these states, every local signed cycle is constrained, including cycles longer than the explicit cycle limit. The [remote control](https://github.com/pragyaangaur/computational-biology/actions/runs/50493417195/job/155800902908) checked the dimension-three formula and compiled its soundness within the mixed range checker. The larger searches target high positive-root counts in dimensions ten and eleven.
+
+### Unified witness and optimality theorem
+
+[RuetWitness.lean](RuetWitness.lean) interprets the finite row representation in the same `Network (Fin n)` type used by the lower-bound certificates. Its general bridge turns the verified fixed-point and local-walk checkers into proofs of `¬ fixed` and `NoDerivativeNegativeCycle`. Lean therefore proves `ruet_counterexample : FixedPointCounterexample 12` directly in the derivative formulation of the conjecture.
+
+[CertifiedRange.lean](CertifiedRange.lean) now defines `IsMinimumCounterexampleDimension` and proves that a completely certified lower range together with the next-dimensional counterexample establishes the exact minimum. The special theorem `ruet_is_minimum_of_range` requires a `FixedRange 11`; the executable reports the exact minimum of twelve only after obtaining that proof from the complete certificate replay. The [remote structural control](https://github.com/pragyaangaur/computational-biology/actions/runs/50494046869) compiled the witness, bridge and optimality theorem using only the standard Lean axioms, with a successful small range replay. The [relevant transcript](experiments/unified-witness-control.txt) records these checks. The premise `FixedRange 11` remains unresolved.

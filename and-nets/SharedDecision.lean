@@ -5,6 +5,7 @@ public import FaceEncoding
 public import AnchoredEncoding
 public import SharedCircuit
 public import StrongEncoding
+public import ExpandedEncoding
 
 @[expose] public section
 
@@ -88,6 +89,12 @@ def sharedFormulaArgs (args : List String) : IO (CNF Nat × String) := do
     let depth ← parseNat fuel
     let faceDepth ← parseNat faces
     return (strongFormula n k depth faceDepth,path)
+  | ["expanded", dimension, maxCycle, fuel, faces, path] =>
+    let n ← parseNat dimension
+    let k ← parseNat maxCycle
+    let depth ← parseNat fuel
+    let faceDepth ← parseNat faces
+    return (expandedFormula n k depth faceDepth,path)
   | ["anchor", dimension, length, distance, maxCycle, fuel, faces, path] =>
     let n ← parseNat dimension
     let k ← parseNat length
@@ -99,7 +106,7 @@ def sharedFormulaArgs (args : List String) : IO (CNF Nat × String) := do
       let p : AnchorParameters n := ⟨k,d,h.1,h.2.1,h.2.2.1,h.2.2.2⟩
       return (sharedAnchoredFormula p limit depth faceDepth,path)
     else throw (IO.userError "Invalid anchor dimensions")
-  | _ => throw (IO.userError "Usage: shared_decision [--check] {base N|minimum N MAX_CYCLE REACH_DEPTH FACES|strong N MAX_CYCLE REACH_DEPTH FACES|anchor N K D MAX_CYCLE REACH_DEPTH FACES} FILE")
+  | _ => throw (IO.userError "Usage: shared_decision [--check] {base N|minimum N MAX_CYCLE REACH_DEPTH FACES|strong N MAX_CYCLE REACH_DEPTH FACES|expanded N MAX_CYCLE REACH_DEPTH FACES|anchor N K D MAX_CYCLE REACH_DEPTH FACES} FILE")
 
 def sharedMain (args : List String) : IO UInt32 := do
   let checkOnly := args.head? == some "--check"
@@ -121,4 +128,3 @@ def sharedMain (args : List String) : IO UInt32 := do
 
 end AndNet
 
-def main (args : List String) : IO UInt32 := AndNet.sharedMain args

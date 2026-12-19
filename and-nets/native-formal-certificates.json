@@ -1,0 +1,30 @@
+[
+  {
+    "arguments": [
+      "minimum",
+      "7",
+      "6",
+      "1",
+      "1"
+    ],
+    "variables": 71410,
+    "clauses": 214552,
+    "cnf_sha256": "66d7221ddd708dd782bc2fcc8e940d532763b8c9a21f2d44c818cf15902346d7",
+    "lrat_sha256": "41c9cce1fb043c4b1e8657d2ea8b95eee0a9eb85d9a1e4517a5e949e2d62ecc9",
+    "lean_checker": "Shared formal formula LRAT verified (214552 clauses, 3805857 actions)"
+  },
+  {
+    "arguments": [
+      "strong",
+      "7",
+      "6",
+      "0",
+      "2"
+    ],
+    "variables": 94778,
+    "clauses": 283424,
+    "cnf_sha256": "d5157dfcb8770cb5dd8a54b0418c6f44331a5393cc7a5c25c91947a986be3bdf",
+    "lrat_sha256": "cdd8b1b5ad34204ade5e6a985497ac47bbffc5b3fb5ccd0adf32364be4190f61",
+    "lean_checker": "Shared formal formula LRAT verified (283424 clauses, 1687608 actions)"
+  }
+]

@@ -99,6 +99,9 @@ def rankedAnchorRangeStep (lower : FixedRange n) (ordered compact : Bool) (maxCy
 def rootParameters (n : Nat) : List Nat :=
   (List.range n).filter (fun roots => 2 ≤ roots)
 
+def strictRootParameters (n : Nat) : List Nat :=
+  (List.range (n-1)).filter (fun roots => 2 ≤ roots)
+
 inductive RootVariant where
   | basic
   | strong
@@ -204,6 +207,13 @@ def mixedRootRangeStep (lower : FixedRange n)
       (List.mem_filter.mpr ⟨List.mem_range.mpr high, decide_eq_true low⟩))
     (fun m less => lower.sound m (by omega)))
 
+def mixedRootStrictRangeStep (lower : FixedRange n)
+    (batch : MixedRootBatch (n+1) (strictRootParameters (n+1))) : FixedRange (n+1) :=
+  lower.extend (mixed_root_partition_strict_sound (n+1) (by omega)
+    (fun roots low high => batch.sound roots
+      (List.mem_filter.mpr ⟨List.mem_range.mpr (by omega), decide_eq_true low⟩))
+    (fun m less => lower.sound m (by omega)))
+
 /-- Replay and compose the actual certificate proofs in dimensional order.
 The successful result contains a proof of the full mathematical statement. -/
 def replayRange (cases : Array (List String)) : (n : Nat) → IO (Option (FixedRange n))
@@ -220,6 +230,9 @@ def replayRange (cases : Array (List String)) : (n : Nat) → IO (Option (FixedR
   | n+1 => do
     let some lower ← replayRange cases n | return none
     match cases[n+1]! with
+    | ["mixed-root-strict", path] =>
+      let some batch ← replayMixedRootBatch (n+1) path (strictRootParameters (n+1)) | return none
+      return some (mixedRootStrictRangeStep lower batch)
     | ["mixed-root", path] =>
       let some batch ← replayMixedRootBatch (n+1) path (rootParameters (n+1)) | return none
       return some (mixedRootRangeStep lower batch)
@@ -287,6 +300,7 @@ def rangeMain (args : List String) : IO UInt32 := do
 #print axioms rankedAnchorRangeStep
 #print axioms rootRangeStep
 #print axioms mixedRootRangeStep
+#print axioms mixedRootStrictRangeStep
 
 end AndNet
 

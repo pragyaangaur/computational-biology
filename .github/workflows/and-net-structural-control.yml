@@ -1,0 +1,44 @@
+name: Structural root-bound Lean control
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Install Lean and compile range checker
+        working-directory: and-nets
+        run: |
+          curl --fail --silent --show-error --location https://raw.githubusercontent.com/leanprover/elan/v4.2.4/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          lake build finite_decision certified_range
+      - name: Build proof solver
+        run: |
+          git clone --depth 1 --branch rel-3.0.1 https://github.com/arminbiere/cadical.git "$RUNNER_TEMP/cadical"
+          cd "$RUNNER_TEMP/cadical"
+          test "$(git rev-parse HEAD)" = c60730422e758ef1cebe7aeddf2dda31c996bf04
+          ./configure
+          make -j2
+          echo "$RUNNER_TEMP/cadical/build" >> "$GITHUB_PATH"
+      - name: Verify dimensions zero through three with no dimension-three certificate
+        working-directory: and-nets
+        run: |
+          mkdir "$RUNNER_TEMP/empty-root-batch"
+          for n in 0 1 2; do
+            .lake/build/bin/finite_decision "$n" "$RUNNER_TEMP/$n.cnf"
+            set +e
+            cadical --lrat --binary "$RUNNER_TEMP/$n.cnf" "$RUNNER_TEMP/$n.lrat"
+            code=$?
+            set -e
+            test "$code" = 20
+          done
+          set -o pipefail
+          .lake/build/bin/certified_range "direct|$RUNNER_TEMP/0.lrat" "direct|$RUNNER_TEMP/1.lrat" "direct|$RUNNER_TEMP/2.lrat" "mixed-root-strict|$RUNNER_TEMP/empty-root-batch" | tee "$RUNNER_TEMP/structural-control.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: structural-root-bound-transcript
+          path: ${{ runner.temp }}/structural-control.txt

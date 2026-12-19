@@ -127,6 +127,31 @@ theorem minimum_root_count_upper (G : Network (Fin n)) (roots : Nat) (bound : ro
     have rootI := (root i).mpr (by rw [equal]; exact i.isLt)
     exact False.elim (rootI j positive)
 
+/-- A minimum counterexample needs at least two coordinates with positive
+inputs, by the single-positive-target fixed-point theorem. -/
+theorem minimum_root_count_strict_upper (G : Network (Fin n)) (roots : Nat) (bound : roots ≤ n)
+    (root : ∀ i, (∀ u, ¬ G.positive u i) ↔ i.val < roots)
+    (conditions : FiniteMinimalConditions G)
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G) (noFixed : ∀ x, ¬ fixed G x)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x) :
+    roots + 1 < n := by
+  have upper := minimum_root_count_upper G roots bound root conditions disjoint noCycle noFixed
+  by_cases strict : roots + 1 < n
+  · exact strict
+  · exfalso
+    have equal : roots + 1 = n := by omega
+    let v : Fin n := ⟨roots,upper⟩
+    have single : ∀ j i, G.positive j i → i = v := by
+      intro j i positive
+      have notRoot : ¬ i.val < roots := fun before => (root i).mpr before j positive
+      apply Fin.ext
+      change i.val = roots
+      have := i.isLt
+      omega
+    obtain ⟨x,h⟩ := single_positive_target_fixed G v single disjoint noCycle smaller
+    exact noFixed x h
+
 def rootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
   minimalAssertions (List.finRange n) (finiteStates n) (boundedCycles n maxCycle) fuel ++
     finiteFaceAssertions n faces ++ positiveOrderAssertions n roots

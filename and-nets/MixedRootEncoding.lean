@@ -185,8 +185,8 @@ theorem root_case_assertions_valid (G : Network (Fin n)) (roots : Nat) (config :
 /-- Different root counts may be refuted by independently chosen native
 formula variants and cycle limits. The common degree-sorted representative
 satisfies every supported encoding. -/
-theorem mixed_root_partition_sound (n : Nat) (nonempty : 0 < n)
-    (certificates : ∀ roots, 2 ≤ roots → roots < n → RootCaseCertificate n roots)
+theorem mixed_root_partition_strict_sound (n : Nat) (nonempty : 0 < n)
+    (certificates : ∀ roots, 2 ≤ roots → roots + 1 < n → RootCaseCertificate n roots)
     (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x)
     (G : Network (Fin n)) (noCycle : NoDerivativeNegativeCycle G) : ∃ x, fixed G x := by
   classical
@@ -207,13 +207,21 @@ theorem mixed_root_partition_sound (n : Nat) (nonempty : 0 < n)
     have hConditions := finite_minimal_conditions H hDisjoint hNoCycle hNoFixed smaller
     have hNormalized := relabel_normalized_unary normal r normalized
     have rootLower := minimum_two_positive_roots H nonempty roots order root hConditions hDisjoint hNoCycle hNoFixed
-    have rootUpper := minimum_root_count_upper H roots bound root hConditions hDisjoint hNoCycle hNoFixed
+    have rootUpper := minimum_root_count_strict_upper H roots bound root hConditions hDisjoint hNoCycle hNoFixed smaller
     let certificate := certificates roots rootLower rootUpper
     have satisfied := root_case_assertions_valid H roots certificate.config hConditions hNormalized hDisjoint
       hNoCycle hNoFixed smaller order root sorted lex
     exact False.elim (unsat_compilation_refutes _ (shared_unsat_refutes _
       ((numberFormula_unsat_iff _).mp certificate.sound)) ⟨_,satisfied⟩)
 
+theorem mixed_root_partition_sound (n : Nat) (nonempty : 0 < n)
+    (certificates : ∀ roots, 2 ≤ roots → roots < n → RootCaseCertificate n roots)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x)
+    (G : Network (Fin n)) (noCycle : NoDerivativeNegativeCycle G) : ∃ x, fixed G x :=
+  mixed_root_partition_strict_sound n nonempty
+    (fun roots low high => certificates roots low (by omega)) smaller G noCycle
+
+#print axioms mixed_root_partition_strict_sound
 #print axioms mixed_root_partition_sound
 
 end AndNet

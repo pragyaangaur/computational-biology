@@ -92,13 +92,13 @@ def replay(limit):
                     previous = mixed_roots.get(count)
                     if previous is None or record['clauses'] < previous['clauses']:
                         mixed_roots[count] = record
-            if set(range(2, dimension)) <= set(mixed_roots):
+            if set(range(2, dimension-1)) <= set(mixed_roots):
                 prefix.mkdir()
                 flags = {'root': [], 'strong-root': ['--strong'],
                          'ordered-root': ['--ordered'], 'degree-root': ['--degree'],
                          'pair-root': ['--pair'], 'lex-root': ['--lex'], 'compact-root': ['--compact'], 'counter-root': ['--counter'], 'exact-root': ['--exact'], 'face-root': ['--root-faces'], 'singleton-root': ['--singleton-faces'],
                          'refined-strong-root': ['--strong'], 'refined-ordered-root': ['--ordered'], 'refined-compact-root': ['--compact']}
-                for count in range(2, dimension):
+                for count in range(2, dimension-1):
                     record = mixed_roots[count]
                     mode, n, roots_count, *parameters = record['arguments']
                     args = [*flags[mode], n, roots_count, *parameters]
@@ -110,7 +110,7 @@ def replay(limit):
                         extra.append(str(trace))
                     proof = regenerate(binpath / 'root_decision', args, record, prefix / f'root-{count}')
                     (prefix / f'root-{count}.txt').write_text('|'.join([mode, *parameters, *extra, str(proof)]))
-                cases.append(f'mixed-root|{prefix}')
+                cases.append(f'mixed-root-strict|{prefix}')
                 continue
             complete_anchors = [(key, batch) for key, batch in anchors.items()
                                if key[0] == dimension and (key[0], key[2]) in internal

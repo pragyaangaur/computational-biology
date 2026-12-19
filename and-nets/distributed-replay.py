@@ -53,15 +53,15 @@ def make_plan(limit):
             for count, record in batch.items():
                 if count not in mixed or record['clauses'] < mixed[count]['clauses']:
                     mixed[count] = record
-        if set(range(2, n)) <= set(mixed):
+        if set(range(2, n-1)) <= set(mixed):
             items = []
-            for count in range(2, n):
+            for count in range(2, n-1):
                 record = mixed[count]
                 mode, _, _, *parameters = record['arguments']
                 case_id = f'{n}-root-{count}'
                 add(case_id, 'root_decision', [*ROOT_FLAGS[mode], dimension, str(count), *parameters], record)
                 items.append({'case': case_id, 'count': count, 'mode': mode, 'parameters': parameters})
-            groups.append({'mode': 'mixed-root', 'dimension': n, 'items': items})
+            groups.append({'mode': 'mixed-root-strict', 'dimension': n, 'items': items})
             continue
         complete = [(key, batch) for key, batch in anchors.items()
                     if key[0] == n and (n, key[2]) in internal
@@ -118,7 +118,7 @@ def compose(plan, root):
             continue
         directory = root / f'dimension-{group["dimension"]}'
         directory.mkdir(exist_ok=True)
-        if mode == 'mixed-root':
+        if mode in ('mixed-root', 'mixed-root-strict'):
             for item in group['items']:
                 record = plan['cases'][item['case']]['record']
                 extra = []
@@ -128,7 +128,7 @@ def compose(plan, root):
                     extra.append(str(trace))
                 (directory / f'root-{item["count"]}.txt').write_text(
                     '|'.join([item['mode'], *item['parameters'], *extra, str(proof(item['case']))]))
-            descriptions.append(f'mixed-root|{directory}')
+            descriptions.append(f'{mode}|{directory}')
         else:
             (directory / 'internal.lrat').hardlink_to(proof(group['internal']))
             for item in group['items']:

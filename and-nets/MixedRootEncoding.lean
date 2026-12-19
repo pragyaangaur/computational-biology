@@ -11,6 +11,7 @@ inductive RootCaseVariant (n : Nat) where
   | strong
   | ordered
   | degree
+  | pair
   | refinedStrong (refinement : CycleRefinement n)
   | refinedOrdered (refinement : CycleRefinement n)
 
@@ -26,6 +27,7 @@ def rootCaseAssertions (n roots : Nat) (config : RootCaseConfig n) : List (Expr 
   | .strong => strongRootAssertions n roots config.maxCycle config.fuel config.faces
   | .ordered => orderedRootAssertions n roots config.maxCycle config.fuel config.faces
   | .degree => degreeRootAssertions n roots config.maxCycle config.fuel config.faces
+  | .pair => pairRootAssertions n roots config.maxCycle config.fuel config.faces
   | .refinedStrong refinement => refinedRootAssertions false n roots config.maxCycle config.fuel config.faces refinement
   | .refinedOrdered refinement => refinedRootAssertions true n roots config.maxCycle config.fuel config.faces refinement
 
@@ -72,6 +74,12 @@ theorem root_case_assertions_valid (G : Network (Fin n)) (roots : Nat) (config :
     · exact ranked_assertions_valid G config.maxCycle config.fuel config.faces conditions normalized disjoint noCycle noFixed smaller e ranked
     · exact positive_order_assertions_valid G roots order root e topo
     · exact ancestor_count_order_assertions_valid G (fun i j before => (sorted i j before).1) e ancestor
+  have degreeValid : ∀ e ∈ degreeRootAssertions n roots config.maxCycle config.fuel config.faces,
+      e.evaluate (assignmentOfNetwork G) = true := by
+    intro e member
+    rcases List.mem_append.mp member with ordered | degree
+    · exact orderedValid e ordered
+    · exact ancestor_degree_order_assertions_valid G sorted e degree
   intro e member
   unfold rootCaseAssertions at member
   cases h : config.variant with
@@ -79,10 +87,12 @@ theorem root_case_assertions_valid (G : Network (Fin n)) (roots : Nat) (config :
   | strong => exact strongValid e (by simpa [h] using member)
   | ordered => exact orderedValid e (by simpa [h] using member)
   | degree =>
-    simp only [h, degreeRootAssertions] at member
-    rcases List.mem_append.mp member with ordered | degree
-    · exact orderedValid e ordered
-    · exact ancestor_degree_order_assertions_valid G sorted e degree
+    exact degreeValid e (by simpa [h] using member)
+  | pair =>
+    simp only [h, pairRootAssertions] at member
+    rcases List.mem_append.mp member with degree | pair
+    · exact degreeValid e degree
+    · exact root_pair_ranking_assertions_valid G roots disjoint noCycle e pair
   | refinedStrong refinement =>
     simp only [h, refinedRootAssertions, Bool.false_eq_true, ite_false] at member
     rcases List.mem_append.mp member with strong | extra

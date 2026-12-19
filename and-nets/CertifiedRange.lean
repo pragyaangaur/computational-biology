@@ -161,6 +161,7 @@ def replayMixedRootBatch (n : Nat) (directory : System.FilePath) :
       | "strong-root" => some .strong
       | "ordered-root" => some .ordered
       | "degree-root" => some .degree
+      | "pair-root" => some .pair
       | _ => none
     let some variant := variantOption | return none
     let config : RootCaseConfig n := ⟨variant, ← parseNat maxCycle, ← parseNat fuel, ← parseNat faces⟩

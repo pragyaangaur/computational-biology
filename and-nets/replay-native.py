@@ -36,7 +36,7 @@ def native_cases(records):
             existing = single.get(n)
             if existing is None or record['clauses'] < existing['clauses']:
                 single[n] = record
-        elif mode in ('root', 'strong-root', 'ordered-root', 'degree-root'):
+        elif mode in ('root', 'strong-root', 'ordered-root', 'degree-root', 'pair-root'):
             count, *args = parameters
             roots.setdefault((n, mode, tuple(args)), {})[int(count)] = record
         elif mode in ('ranked-anchor', 'ordered-anchor'):
@@ -70,7 +70,8 @@ def replay(limit):
                 cases.append('|'.join([mode, *parameters, str(proof)]))
                 continue
             complete_roots = [(key, batch) for key, batch in roots.items()
-                              if key[0] == dimension and set(range(2, dimension)) <= set(batch)]
+                              if key[0] == dimension and key[1] != 'pair-root'
+                              and set(range(2, dimension)) <= set(batch)]
             if complete_roots:
                 (_, mode, parameters), batch = min(complete_roots, key=lambda item: sum(r['clauses'] for r in item[1].values()))
                 prefix.mkdir()
@@ -92,7 +93,8 @@ def replay(limit):
             if set(range(2, dimension)) <= set(mixed_roots):
                 prefix.mkdir()
                 flags = {'root': [], 'strong-root': ['--strong'],
-                         'ordered-root': ['--ordered'], 'degree-root': ['--degree']}
+                         'ordered-root': ['--ordered'], 'degree-root': ['--degree'],
+                         'pair-root': ['--pair']}
                 for count in range(2, dimension):
                     record = mixed_roots[count]
                     mode, n, roots_count, *parameters = record['arguments']

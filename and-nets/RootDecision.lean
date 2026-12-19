@@ -148,6 +148,26 @@ def degreeRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (Input
 def degreeRootFormula (n roots maxCycle fuel faces : Nat) : Std.Sat.CNF Nat :=
   numberFormula (compileSharedAssertions (degreeRootAssertions n roots maxCycle fuel faces))
 
+/-- Require local SCC rankings at the proper faces where two positive
+roots are held at zero. These witnesses are already constrained by the
+symbolic face equations when face depth is two. -/
+def rootPairRankingAssertions (n roots : Nat) : List (Expr (InputAtom (Fin n))) :=
+  ((List.finRange n).filter fun i => i.val < roots).flatMap fun i =>
+    ((List.finRange n).filter fun j => i.val < j.val && j.val < roots).flatMap fun j =>
+      faceRankingAssertions n [(i,false),(j,false)]
+
+theorem root_pair_ranking_assertions_valid (G : Network (Fin n)) (roots : Nat)
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G) :
+    ∀ e ∈ rootPairRankingAssertions n roots, e.evaluate (assignmentOfNetwork G) = true := by
+  intro e member
+  obtain ⟨i,_,remaining⟩ := List.mem_flatMap.mp member
+  obtain ⟨j,_,found⟩ := List.mem_flatMap.mp remaining
+  exact face_ranking_assertions_valid G [(i,false),(j,false)] disjoint noCycle e found
+
+def pairRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
+  degreeRootAssertions n roots maxCycle fuel faces ++ rootPairRankingAssertions n roots
+
 /-- Refuting every possible positive root count proves the dimension theorem
 directly, without any internal anchor-existence premise. -/
 theorem root_partition_formula_sound_nonempty (n maxCycle fuel faces : Nat) (nonempty : 0 < n)
@@ -361,7 +381,8 @@ def rootMain (args : List String) : IO UInt32 := do
   let strong := rest.head? == some "--strong"
   let ordered := rest.head? == some "--ordered"
   let degree := rest.head? == some "--degree"
-  let rest := if strong || ordered || degree then rest.drop 1 else rest
+  let pair := rest.head? == some "--pair"
+  let rest := if strong || ordered || degree || pair then rest.drop 1 else rest
   match rest with
   | [dimension, rootCount, maxCycle, fuel, faces, path] =>
     let some n := dimension.toNat? | throw (IO.userError "Expected dimension")
@@ -373,7 +394,8 @@ def rootMain (args : List String) : IO UInt32 := do
       if strong || ordered then
         pure (refinedRootAssertions ordered n roots k depth faceDepth (← readCycleRefinement n file))
       else throw (IO.userError "Refinement requires --strong or --ordered")
-    else pure (if degree then degreeRootAssertions n roots k depth faceDepth
+    else pure (if pair then pairRootAssertions n roots k depth faceDepth
+      else if degree then degreeRootAssertions n roots k depth faceDepth
       else if ordered then orderedRootAssertions n roots k depth faceDepth
       else if strong then strongRootAssertions n roots k depth faceDepth else rootAssertions n roots k depth faceDepth)
     let raw := compileSharedAssertions assertions
@@ -391,7 +413,7 @@ def rootMain (args : List String) : IO UInt32 := do
     IO.println s!"{formula.numLiterals} variables, {formula.clauses.size} clauses"
     return 0
   | _ =>
-    IO.eprintln "Usage: root_decision [--check|--map] [--refine FILE] [--strong|--ordered|--degree] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
+    IO.eprintln "Usage: root_decision [--check|--map] [--refine FILE] [--strong|--ordered|--degree|--pair] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
     return 2
 
 #print axioms degree_root_partition_formula_sound

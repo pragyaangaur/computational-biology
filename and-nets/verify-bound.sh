@@ -12,9 +12,10 @@ lean RuetLocalCycles.lean
 lean_build=$(mktemp -d)
 trap 'rm -rf "$lean_build"' EXIT
 lean -o "$lean_build/PositiveClosure.olean" PositiveClosure.lean
-LEAN_PATH="$lean_build" lean FiniteReduction.lean
+LEAN_PATH="$lean_build" lean -o "$lean_build/FiniteReduction.olean" FiniteReduction.lean
 LEAN_PATH="$lean_build" lean KernelReduction.lean
 LEAN_PATH="$lean_build" lean ContextReduction.lean
-LEAN_PATH="$lean_build" lean Switching.lean
+LEAN_PATH="$lean_build" lean -o "$lean_build/Switching.olean" Switching.lean
+LEAN_PATH="$lean_build" lean UnaryNormalization.lean
 lean SatEncoding.lean
 printf '{"interval": ["10", "12"]}\n'

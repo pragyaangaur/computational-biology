@@ -5,6 +5,7 @@ public import FiniteDecision
 public import FaceEncoding
 public import SharedCircuit
 public import FlatAssertions
+public import NaryCircuit
 public import StrongEncoding
 public import AncestorOrderEncoding
 public import RankedEncoding
@@ -1307,12 +1308,14 @@ def rootMain (args : List String) : IO UInt32 := do
   let sourceThree := rest.head? == some "--source-three"
   let sourceThreeUnion := rest.head? == some "--source-three-union"
   let parity := rest.head? == some "--parity-closure"
+  let naryMissing := rest.head? == some "--nary-missing-sources"
   let flatMissing := rest.head? == some "--flat-missing-sources"
-  let missing := rest.head? == some "--missing-sources" || flatMissing
+  let missing := rest.head? == some "--missing-sources" || flatMissing || naryMissing
   let missingParity := rest.head? == some "--missing-parity"
   let cooccurring := rest.head? == some "--cooccurring-sources"
+  let naryBlockers := rest.head? == some "--nary-omitted-blockers"
   let flatBlockers := rest.head? == some "--flat-omitted-blockers"
-  let blockers := rest.head? == some "--omitted-blockers" || flatBlockers
+  let blockers := rest.head? == some "--omitted-blockers" || flatBlockers || naryBlockers
   let rest := if strong || ordered || degree || pair || lex || compact || counter || exactReach || rootFaces || singletonFaces || source || state || activation || union || sink || sinkUnion || sourceThree || sourceThreeUnion || parity || missing || missingParity || cooccurring || blockers then rest.drop 1 else rest
   match rest with
   | [dimension, rootCount, maxCycle, fuel, faces, path] =>
@@ -1352,7 +1355,8 @@ def rootMain (args : List String) : IO UInt32 := do
     let assertions := match split with
       | some mask => assertions ++ rootSplitAssertions n roots mask
       | none => assertions
-    let raw := if flatMissing || flatBlockers then compileFlatAssertions assertions else compileSharedAssertions assertions
+    let raw := if naryMissing || naryBlockers then compileNaryAssertions assertions
+      else if flatMissing || flatBlockers then compileFlatAssertions assertions else compileSharedAssertions assertions
     if mapOnly then
       exportNetworkMap n raw path
       return 0
@@ -1367,7 +1371,7 @@ def rootMain (args : List String) : IO UInt32 := do
     IO.println s!"{formula.numLiterals} variables, {formula.clauses.size} clauses"
     return 0
   | _ =>
-    IO.eprintln "Usage: root_decision [--check|--map] [--refine FILE] [--split MASK] [--strong|--ordered|--degree|--pair|--lex|--compact|--counter|--exact|--root-faces|--singleton-faces|--source|--state-ranks|--activation-ranks|--union-ranks|--sink|--sink-union|--source-three|--source-three-union|--parity-closure|--missing-sources|--missing-parity|--cooccurring-sources|--omitted-blockers|--flat-missing-sources|--flat-omitted-blockers] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
+    IO.eprintln "Usage: root_decision [--check|--map] [--refine FILE] [--split MASK] [--strong|--ordered|--degree|--pair|--lex|--compact|--counter|--exact|--root-faces|--singleton-faces|--source|--state-ranks|--activation-ranks|--union-ranks|--sink|--sink-union|--source-three|--source-three-union|--parity-closure|--missing-sources|--missing-parity|--cooccurring-sources|--omitted-blockers|--flat-missing-sources|--flat-omitted-blockers|--nary-missing-sources|--nary-omitted-blockers] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
     return 2
 
 #print axioms degree_root_partition_formula_sound

@@ -33,6 +33,8 @@ inductive RootCaseVariant (n : Nat) where
   | blockers
   | flatMissing
   | flatBlockers
+  | naryMissing
+  | naryBlockers
   | twoTargetSource
   | twoTargetOneMask
   | refinedStrong (refinement : CycleRefinement n)
@@ -80,6 +82,8 @@ def rootCaseAssertions (n roots : Nat) (config : RootCaseConfig n) : List (Expr 
   | .blockers => blockerRootAssertions n roots config.maxCycle config.fuel config.faces
   | .flatMissing => missingRootAssertions n roots config.maxCycle config.fuel config.faces
   | .flatBlockers => blockerRootAssertions n roots config.maxCycle config.fuel config.faces
+  | .naryMissing => missingRootAssertions n roots config.maxCycle config.fuel config.faces
+  | .naryBlockers => blockerRootAssertions n roots config.maxCycle config.fuel config.faces
   | .twoTargetSource => sourceRootAssertions n roots config.maxCycle config.fuel config.faces ++
       (if roots+2 = n then [.not (lastNonrootPositiveInput n roots)] else [])
   | .twoTargetOneMask => sourceRootAssertions n roots config.maxCycle config.fuel config.faces ++
@@ -99,8 +103,13 @@ def RootCaseVariant.usesFlatCompiler : RootCaseVariant n → Bool
   | .flatMissing | .flatBlockers => true
   | _ => false
 
+def RootCaseVariant.usesNaryCompiler : RootCaseVariant n → Bool
+  | .naryMissing | .naryBlockers => true
+  | _ => false
+
 def rootCaseFormula (n roots : Nat) (config : RootCaseConfig n) : Std.Sat.CNF Nat :=
-  if config.variant.usesFlatCompiler then numberFormula (compileFlatAssertions (rootCaseAssertions n roots config))
+  if config.variant.usesNaryCompiler then numberFormula (compileNaryAssertions (rootCaseAssertions n roots config))
+  else if config.variant.usesFlatCompiler then numberFormula (compileFlatAssertions (rootCaseAssertions n roots config))
   else numberFormula (compileSharedAssertions (rootCaseAssertions n roots config))
 
 structure RootCaseCertificate (n roots : Nat) : Type where
@@ -113,8 +122,10 @@ def RootCaseCertificate.ofUnsat (config : RootCaseConfig n)
   refine ⟨config,?_⟩
   unfold rootCaseFormula at unsat
   split at unsat
-  · exact flat_unsat_refutes _ ((numberFormula_unsat_iff _).mp unsat)
-  · exact unsat_compilation_refutes _ (shared_unsat_refutes _ ((numberFormula_unsat_iff _).mp unsat))
+  · exact nary_unsat_refutes _ ((numberFormula_unsat_iff _).mp unsat)
+  · split at unsat
+    · exact flat_unsat_refutes _ ((numberFormula_unsat_iff _).mp unsat)
+    · exact unsat_compilation_refutes _ (shared_unsat_refutes _ ((numberFormula_unsat_iff _).mp unsat))
 
 def splitRootCaseFormula (n roots : Nat) (config : RootCaseConfig n) (mask : Nat) : Std.Sat.CNF Nat :=
   numberFormula (compileSharedAssertions (rootCaseAssertions n roots config ++ rootSplitAssertions n roots mask))
@@ -377,6 +388,8 @@ theorem root_case_assertions_valid (G : Network (Fin n)) (roots : Nat) (config :
   | blockers => exact blockerValid e (by simpa [h] using member)
   | flatMissing => exact missingValid e (by simpa [h] using member)
   | flatBlockers => exact blockerValid e (by simpa [h] using member)
+  | naryMissing => exact missingValid e (by simpa [h] using member)
+  | naryBlockers => exact blockerValid e (by simpa [h] using member)
   | sourceThreeUnion =>
     simp only [h,sourceThreeUnionRootAssertions,List.mem_append] at member
     rcases member with (base | three) | universal

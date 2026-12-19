@@ -44,7 +44,9 @@ def replay(record):
             raise RuntimeError(f'CNF checksum mismatch for {n},{k},{d}')
         binary=record.get('proof_format','text')=='binary'
         with (root/'solver.log').open('w') as log:
-            status=subprocess.run(['cadical','--lrat','--binary' if binary else '--no-binary',str(cnf),str(proof)],stdout=log,stderr=subprocess.STDOUT).returncode
+            flags=['--lrat','--binary' if binary else '--no-binary']
+            if record.get('solver_seed') is not None:flags.append(f'--seed={record["solver_seed"]}')
+            status=subprocess.run(['cadical',*flags,str(cnf),str(proof)],stdout=log,stderr=subprocess.STDOUT).returncode
         if status!=20:raise RuntimeError(f'Wrong solver status for {n},{k},{d}: {status}')
         result=subprocess.run(['lean','--run',str(Path(__file__).resolve().parent/'CheckLRAT.lean'),str(cnf),str(proof)],capture_output=True,text=True,check=True)
         return f'{n},{k},{d}: {result.stdout.strip()}'

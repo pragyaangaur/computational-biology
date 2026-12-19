@@ -641,6 +641,24 @@
       "rounds": 12,
       "cycles": 19,
       "status": 0
+    },
+    {
+      "dimension": 11,
+      "template": "triangle anchor distance one, hybrid incremental local-cycle refinement",
+      "seed": 79,
+      "timeout_seconds": 1800,
+      "status": 0,
+      "rounds": 1,
+      "best_local_negative_cycles": 14
+    },
+    {
+      "dimension": 11,
+      "template": "triangle anchor distance two, hybrid incremental local-cycle refinement",
+      "seed": 157,
+      "timeout_seconds": 1800,
+      "status": 0,
+      "rounds": 1,
+      "best_local_negative_cycles": 16
     }
   ],
   "remote_campaigns": [
@@ -714,9 +732,34 @@
       "run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50469825928",
       "variant": "dimension eleven anchor lengths two through six",
       "timeout_seconds": 3600
+    },
+    {
+      "run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50471886192",
+      "variant": "redundant further triangle refinement; canceled after all dimension-ten cases passed verification",
+      "timeout_seconds": 5400
+    },
+    {
+      "run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50472559902",
+      "variant": "dimension eleven short anchors with cycles of lengths through seven",
+      "timeout_seconds": 5400
+    },
+    {
+      "run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50471543277",
+      "variant": "exact cycle and hybrid incremental witness searches for initial satisfiable relaxed short anchors",
+      "timeout_seconds": 5400
+    },
+    {
+      "run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50473072644",
+      "variant": "exact cycle and hybrid incremental witness searches for remaining satisfiable relaxed anchors three-one and five-three",
+      "timeout_seconds": 5400
+    },
+    {
+      "run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50473119660",
+      "variant": "direct-state exact refinement of seven satisfiable relaxed short anchors",
+      "timeout_seconds": 5400
     }
   ],
-  "note": "Only records with independently checked LRAT certificates contribute to the lower bound.",
+  "note": "Only records with independently checked LRAT certificates contribute to the lower bound. Dimension ten has now been entirely excluded.",
   "redundant_length4_sign_case": [
     {
       "dimension": 10,

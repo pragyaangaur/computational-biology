@@ -277,6 +277,8 @@ def replayRootCase (n roots : Nat) (parts : List String) : IO (Option (RootCaseC
           pure (some (.refinedMissing (← readCycleRefinement n refinementPath)))
         else if mode == "refined-missing-parity-root" then
           pure (some (.refinedMissingParity (← readCycleRefinement n refinementPath)))
+        else if mode == "refined-cooccurring-sources-root" then
+          pure (some (.refinedCooccurring (← readCycleRefinement n refinementPath)))
         else pure none
       pure (mode,maxCycle,fuel,faces,path,variant)
     | _ => pure ("","","","","",none)

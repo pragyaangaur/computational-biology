@@ -41,6 +41,7 @@ inductive RootCaseVariant (n : Nat) where
   | refinedParity (refinement : CycleRefinement n)
   | refinedMissing (refinement : CycleRefinement n)
   | refinedMissingParity (refinement : CycleRefinement n)
+  | refinedCooccurring (refinement : CycleRefinement n)
 
 structure RootCaseConfig (n : Nat) where
   variant : RootCaseVariant n
@@ -86,6 +87,7 @@ def rootCaseAssertions (n roots : Nat) (config : RootCaseConfig n) : List (Expr 
   | .refinedParity refinement => parityRootAssertions n roots config.maxCycle config.fuel config.faces ++ refinementAssertions refinement
   | .refinedMissing refinement => missingRootAssertions n roots config.maxCycle config.fuel config.faces ++ refinementAssertions refinement
   | .refinedMissingParity refinement => missingParityRootAssertions n roots config.maxCycle config.fuel config.faces ++ refinementAssertions refinement
+  | .refinedCooccurring refinement => cooccurringRootAssertions n roots config.maxCycle config.fuel config.faces ++ refinementAssertions refinement
 
 def rootCaseFormula (n roots : Nat) (config : RootCaseConfig n) : Std.Sat.CNF Nat :=
   numberFormula (compileSharedAssertions (rootCaseAssertions n roots config))
@@ -422,6 +424,11 @@ theorem root_case_assertions_valid (G : Network (Fin n)) (roots : Nat) (config :
     simp only [h] at member
     rcases List.mem_append.mp member with base | extra
     · exact missingParityValid e base
+    · exact refinement_assertions_valid G refinement disjoint noCycle e extra
+  | refinedCooccurring refinement =>
+    simp only [h] at member
+    rcases List.mem_append.mp member with base | extra
+    · exact cooccurringValid e base
     · exact refinement_assertions_valid G refinement disjoint noCycle e extra
 
 /-- Different root counts may be refuted by independently chosen native

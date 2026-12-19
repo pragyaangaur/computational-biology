@@ -22,7 +22,7 @@ ROOT_FLAGS = {
     'degree-root': ['--degree'], 'pair-root': ['--pair'], 'lex-root': ['--lex'],
     'compact-root': ['--compact'], 'counter-root': ['--counter'], 'exact-root': ['--exact'], 'face-root': ['--root-faces'], 'singleton-root': ['--singleton-faces'], 'source-root': ['--source'], 'state-root': ['--state-ranks'], 'activation-root': ['--activation-ranks'], 'union-root': ['--union-ranks'], 'sink-root': ['--sink'], 'sink-union-root': ['--sink-union'], 'source-three-root': ['--source-three'], 'source-three-union-root': ['--source-three-union'], 'parity-root': ['--parity-closure'], 'missing-root': ['--missing-sources'], 'missing-parity-root': ['--missing-parity'], 'cooccurring-root': ['--cooccurring-sources'],
     'refined-strong-root': ['--strong'], 'refined-ordered-root': ['--ordered'],
-    'refined-compact-root': ['--compact'], 'refined-sink-root': ['--sink'], 'refined-source-three-root': ['--source-three'], 'refined-sink-union-root': ['--sink-union'], 'refined-parity-closure-root': ['--parity-closure'], 'refined-missing-sources-root': ['--missing-sources'], 'refined-missing-parity-root': ['--missing-parity'],
+    'refined-compact-root': ['--compact'], 'refined-sink-root': ['--sink'], 'refined-source-three-root': ['--source-three'], 'refined-sink-union-root': ['--sink-union'], 'refined-parity-closure-root': ['--parity-closure'], 'refined-missing-sources-root': ['--missing-sources'], 'refined-missing-parity-root': ['--missing-parity'], 'refined-cooccurring-sources-root': ['--cooccurring-sources'],
 }
 
 

@@ -42,3 +42,5 @@ Two more remote cases, $(4,1)$ and $(5,2)$, and two more local cases, $(6,3)$ an
 The stronger remote campaign also refuted $(5,1)$ and $(5,3)$ with independently checked LRAT proofs. Five dimension-ten cases remain.
 
 The original remote campaign has now independently refuted $(4,3)$ as well. All length-four cases are excluded. The remaining dimension-ten cases are $(3,1)$, $(3,2)$, $(5,4)$ and $(6,5)$.
+
+The [Ruet fixed-point theorem](RuetFixedPoint.lean) checks the twelve-coordinate witness equations directly in Lean. It eliminates the eight auxiliary equations and proves that the four remaining Boolean equations have no solution. The exhaustive local-graph check for this witness remains in `verify.py`.

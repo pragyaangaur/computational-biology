@@ -166,6 +166,7 @@ def replayMixedRootBatch (n : Nat) (directory : System.FilePath) :
           | "degree-root" => some .degree
           | "pair-root" => some .pair
           | "lex-root" => some .lex
+          | "compact-root" => some .compact
           | _ => none
         pure (mode,maxCycle,fuel,faces,path,variant)
       | [mode,maxCycle,fuel,faces,refinementPath,path] => do

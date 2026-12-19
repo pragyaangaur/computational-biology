@@ -10,6 +10,7 @@ public import RankedEncoding
 public import CycleRefinement
 public import NegativeOnly
 public import RootLexOrdering
+public import ExprSimplification
 
 @[expose] public section
 
@@ -171,6 +172,78 @@ theorem root_pair_ranking_assertions_valid (G : Network (Fin n)) (roots : Nat)
 
 def pairRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
   degreeRootAssertions n roots maxCycle fuel faces ++ rootPairRankingAssertions n roots
+
+/-- Values determined by the root prefix and strict positive topological
+ordering. Positive ancestry includes the zero-length path. -/
+def rootKnownValue (roots : Nat) : InputAtom (Fin n) → Option Bool
+  | .pos j i => if i.val < roots ∨ i.val ≤ j.val then some false else none
+  | .neg j i => if j = i then some false else none
+  | .ancestor j i =>
+    if j = i then some true else if i.val < roots ∨ i.val ≤ j.val then some false else none
+  | _ => none
+
+theorem ordered_reach_le (G : Network (Fin n))
+    (order : ∀ i j, G.positive i j → i.val < j.val) {i j : Fin n}
+    (reach : Reach G.positive i j) : i.val ≤ j.val := by
+  induction reach with
+  | refl => exact Nat.le_refl _
+  | cons edge _ ih => exact Nat.le_trans (Nat.le_of_lt (order _ _ edge)) ih
+
+theorem root_known_value_valid (G : Network (Fin n)) (roots : Nat)
+    (conditions : FiniteMinimalConditions G)
+    (order : ∀ i j, G.positive i j → i.val < j.val)
+    (root : ∀ i, (∀ u, ¬ G.positive u i) ↔ i.val < roots) :
+    ∀ a value, rootKnownValue roots a = some value → assignmentOfNetwork G a = value := by
+  classical
+  intro a value known
+  cases a with
+  | pos j i =>
+    simp only [rootKnownValue] at known
+    split at known
+    · rename_i forbidden
+      cases known
+      apply Bool.eq_false_iff.mpr
+      intro present
+      have edge : G.positive j i := by simpa [assignmentOfNetwork] using present
+      rcases forbidden with before | backwards
+      · exact (root i).mpr before j edge
+      · exact (Nat.not_lt_of_ge backwards) (order j i edge)
+    · contradiction
+  | neg j i =>
+    simp only [rootKnownValue] at known
+    split at known
+    · rename_i equal
+      cases known
+      subst j
+      simp [assignmentOfNetwork,conditions.noNegativeLoop]
+    · contradiction
+  | ancestor j i =>
+    simp only [rootKnownValue] at known
+    split at known
+    · rename_i equal
+      cases known
+      subst j
+      simp [assignmentOfNetwork,Reach.refl]
+    · rename_i different
+      split at known
+      · rename_i forbidden
+        cases known
+        apply Bool.eq_false_iff.mpr
+        intro present
+        have reach : Reach G.positive j i := by simpa [assignmentOfNetwork] using present
+        rcases forbidden with before | backwards
+        · rcases Reach.last_or_same reach with equal | ⟨u,_,edge⟩
+          · exact different equal
+          · exact (root i).mpr before u edge
+        · have le := ordered_reach_le G order reach
+          exact different (Fin.ext (Nat.le_antisymm le backwards))
+      · contradiction
+  | face _ _ | faceRank _ _ _ _ | faceColor _ _ _ => contradiction
+
+def compactRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
+  ((lexRootAssertions n roots maxCycle fuel faces).map (Expr.simplifyWith (rootKnownValue roots))).filter
+    (fun e => match e with | .constant true => false | _ => true) ++
+  positiveOrderAssertions n roots ++ (List.finRange n).map fun i => .not (negativeAtom i i)
 
 /-- Refuting every possible positive root count proves the dimension theorem
 directly, without any internal anchor-existence premise. -/
@@ -387,7 +460,8 @@ def rootMain (args : List String) : IO UInt32 := do
   let degree := rest.head? == some "--degree"
   let pair := rest.head? == some "--pair"
   let lex := rest.head? == some "--lex"
-  let rest := if strong || ordered || degree || pair || lex then rest.drop 1 else rest
+  let compact := rest.head? == some "--compact"
+  let rest := if strong || ordered || degree || pair || lex || compact then rest.drop 1 else rest
   match rest with
   | [dimension, rootCount, maxCycle, fuel, faces, path] =>
     let some n := dimension.toNat? | throw (IO.userError "Expected dimension")
@@ -399,7 +473,8 @@ def rootMain (args : List String) : IO UInt32 := do
       if strong || ordered then
         pure (refinedRootAssertions ordered n roots k depth faceDepth (← readCycleRefinement n file))
       else throw (IO.userError "Refinement requires --strong or --ordered")
-    else pure (if lex then lexRootAssertions n roots k depth faceDepth
+    else pure (if compact then compactRootAssertions n roots k depth faceDepth
+      else if lex then lexRootAssertions n roots k depth faceDepth
       else if pair then pairRootAssertions n roots k depth faceDepth
       else if degree then degreeRootAssertions n roots k depth faceDepth
       else if ordered then orderedRootAssertions n roots k depth faceDepth
@@ -419,7 +494,7 @@ def rootMain (args : List String) : IO UInt32 := do
     IO.println s!"{formula.numLiterals} variables, {formula.clauses.size} clauses"
     return 0
   | _ =>
-    IO.eprintln "Usage: root_decision [--check|--map] [--refine FILE] [--strong|--ordered|--degree|--pair|--lex] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
+    IO.eprintln "Usage: root_decision [--check|--map] [--refine FILE] [--strong|--ordered|--degree|--pair|--lex|--compact] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
     return 2
 
 #print axioms degree_root_partition_formula_sound

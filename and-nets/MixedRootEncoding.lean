@@ -13,6 +13,7 @@ inductive RootCaseVariant (n : Nat) where
   | degree
   | pair
   | lex
+  | compact
   | refinedStrong (refinement : CycleRefinement n)
   | refinedOrdered (refinement : CycleRefinement n)
 
@@ -30,6 +31,7 @@ def rootCaseAssertions (n roots : Nat) (config : RootCaseConfig n) : List (Expr 
   | .degree => degreeRootAssertions n roots config.maxCycle config.fuel config.faces
   | .pair => pairRootAssertions n roots config.maxCycle config.fuel config.faces
   | .lex => lexRootAssertions n roots config.maxCycle config.fuel config.faces
+  | .compact => compactRootAssertions n roots config.maxCycle config.fuel config.faces
   | .refinedStrong refinement => refinedRootAssertions false n roots config.maxCycle config.fuel config.faces refinement
   | .refinedOrdered refinement => refinedRootAssertions true n roots config.maxCycle config.fuel config.faces refinement
 
@@ -83,6 +85,12 @@ theorem root_case_assertions_valid (G : Network (Fin n)) (roots : Nat) (config :
     rcases List.mem_append.mp member with ordered | degree
     · exact orderedValid e ordered
     · exact ancestor_degree_order_assertions_valid G sorted e degree
+  have lexValid : ∀ e ∈ lexRootAssertions n roots config.maxCycle config.fuel config.faces,
+      e.evaluate (assignmentOfNetwork G) = true := by
+    intro e member
+    rcases List.mem_append.mp member with degree | lexMember
+    · exact degreeValid e degree
+    · exact root_lex_assertions_valid G lex e lexMember
   intro e member
   unfold rootCaseAssertions at member
   cases h : config.variant with
@@ -96,11 +104,20 @@ theorem root_case_assertions_valid (G : Network (Fin n)) (roots : Nat) (config :
     rcases List.mem_append.mp member with degree | pair
     · exact degreeValid e degree
     · exact root_pair_ranking_assertions_valid G roots disjoint noCycle e pair
-  | lex =>
-    simp only [h, lexRootAssertions] at member
-    rcases List.mem_append.mp member with degree | lexMember
-    · exact degreeValid e degree
-    · exact root_lex_assertions_valid G lex e lexMember
+  | lex => exact lexValid e (by simpa [h] using member)
+  | compact =>
+    simp only [h,compactRootAssertions,List.mem_append] at member
+    rcases member with (simplified | topo) | loop
+    · obtain ⟨original,belongs,rfl⟩ := List.mem_map.mp (List.mem_filter.mp simplified).1
+      rw [Expr.simplify_with_eval _ _ (root_known_value_valid G roots conditions order root)]
+      exact lexValid original belongs
+    · exact positive_order_assertions_valid G roots order root e topo
+    · obtain ⟨i,_,rfl⟩ := List.mem_map.mp loop
+      simp only [Expr.evaluate]
+      have absent : (negativeAtom i i).evaluate (assignmentOfNetwork G) = false :=
+        Bool.eq_false_iff.mpr (fun present => conditions.noNegativeLoop i ((negative_atom_iff G i i).mp present))
+      rw [absent]
+      rfl
   | refinedStrong refinement =>
     simp only [h, refinedRootAssertions, Bool.false_eq_true, ite_false] at member
     rcases List.mem_append.mp member with strong | extra

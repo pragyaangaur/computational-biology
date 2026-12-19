@@ -4,7 +4,7 @@ open Lake DSL
 package «and-nets» where
 
 lean_lib AndNetProofs where
-  roots := #[`StreamingLRAT, `PositiveClosure, `CycleEncoding, `CircuitEncoding, `CNFNumbering, `NetworkEncoding, `FiniteReduction, `FiniteDecision, `Switching, `UnaryNormalization, `ContextReduction, `MinimalEncoding, `CycleAnchor, `AnchoredEncoding, `FaceEncoding, `SharedCircuit, `Ordering, `PositiveOrdering, `AncestorEncoding, `SymbolicFaces, `StrongEncoding, `ExpandedEncoding, `SharedDecision, `LocalRanking, `FaceRanking, `RankedEncoding, `AnchorOrderingEncoding, `RankedAnchoredEncoding, `InternalAnchorDecision, `RootDecision, `CardinalityEncoding, `AncestorOrderEncoding, `CycleRefinement, `TriangleSelection, `NegativeOnly, `MixedRootEncoding, `RootLexOrdering]
+  roots := #[`StreamingLRAT, `PositiveClosure, `CycleEncoding, `CircuitEncoding, `CNFNumbering, `NetworkEncoding, `FiniteReduction, `FiniteDecision, `Switching, `UnaryNormalization, `ContextReduction, `MinimalEncoding, `CycleAnchor, `AnchoredEncoding, `FaceEncoding, `SharedCircuit, `Ordering, `PositiveOrdering, `AncestorEncoding, `SymbolicFaces, `StrongEncoding, `ExpandedEncoding, `SharedDecision, `LocalRanking, `FaceRanking, `RankedEncoding, `AnchorOrderingEncoding, `RankedAnchoredEncoding, `InternalAnchorDecision, `RootDecision, `CardinalityEncoding, `AncestorOrderEncoding, `CycleRefinement, `TriangleSelection, `NegativeOnly, `MixedRootEncoding, `RootLexOrdering, `ExprSimplification]
 
 @[default_target]
 lean_exe finite_decision where

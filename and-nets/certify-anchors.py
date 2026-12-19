@@ -7,6 +7,8 @@ import subprocess
 import tempfile
 from pathlib import Path
 from cnf import build
+from duplicate import read_model
+from verify import inspect, masks
 
 
 def digest(path):
@@ -29,8 +31,13 @@ def certify(n,k,d,faces,reduced,existing,sig=False,max_cycle=None,unary=False,sh
             if timeout:flags+=['-t',str(timeout)]
             if solver_seed is not None:flags+=[f'--seed={solver_seed}']
             result=subprocess.run(['cadical',*flags,str(cnf),str(proof)],stdout=out,stderr=subprocess.STDOUT)
-        if result.returncode!=20:
-            return {'dimension':n,'length':k,'distance':d,'status':result.returncode}
+        if result.returncode != 20:
+            record = {'dimension': n, 'length': k, 'distance': d, 'status': result.returncode}
+            if result.returncode == 10:
+                rows, _ = read_model(n, root / 'solver.log')
+                fixed, cycles = inspect(masks(rows))
+                record.update(rows=rows, fixed_points=fixed, local_negative_cycles=sorted(cycles))
+            return record
         checked=subprocess.run(['lean','--run',str(Path(__file__).resolve().parent/'CheckLRAT.lean'),str(cnf),str(proof)],capture_output=True,text=True,check=True)
         with cnf.open() as stream:
             _,_,variables,clauses=stream.readline().split()

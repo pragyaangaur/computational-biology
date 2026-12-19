@@ -1,0 +1,16 @@
+Dimension 0: 1 checked actions
+Dimension 1: 38 checked actions
+Dimension 2: 142 checked actions
+Dimension 3: 483 checked actions
+Dimension 4: 7650 checked actions
+Dimension 5: 107984 checked actions
+Dimension 6: 5762487 checked actions
+Dimension 7: 1687608 checked actions
+Positive roots 2: 181135 checked actions
+Positive roots 3: 1523029 checked actions
+Positive roots 4: 1641134 checked actions
+Positive roots 5: 1930170 checked actions
+Positive roots 6: 2095510 checked actions
+Positive roots 7: 1750020 checked actions
+Positive roots 8: 1015477 checked actions
+Full fixed-point property verified in every dimension through 8

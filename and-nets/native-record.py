@@ -10,7 +10,7 @@ def digest(path):
         return hashlib.file_digest(stream, 'sha256').hexdigest()
 
 
-def record(root, arguments):
+def record(root, arguments, solver, seed):
     formula = root / 'problem.cnf'
     with formula.open() as stream:
         _, _, variables, clauses = stream.readline().split()
@@ -22,6 +22,8 @@ def record(root, arguments):
         'lrat_sha256': digest(root / 'proof.lrat'),
         'lean_checker': (root / 'result/lean.txt').read_text().strip(),
     }
+    if solver != 'cadical' or seed:
+        result.update(solver=solver, solver_seed=seed)
     if 'LRAT verified (' not in result['lean_checker']:
         raise ValueError('Missing successful Lean checker output')
     (root / 'result/result.json').write_text(json.dumps(result, indent=2) + '\n')
@@ -31,5 +33,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser()
     parser.add_argument('root', type=Path)
     parser.add_argument('arguments')
+    parser.add_argument('--solver', choices=['cadical', 'kissat'], default='cadical')
+    parser.add_argument('--seed', type=int, default=0)
     args = parser.parse_args()
-    record(args.root, args.arguments)
+    record(args.root, args.arguments, args.solver, args.seed)

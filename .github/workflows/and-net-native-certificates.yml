@@ -12,6 +12,15 @@ on:
         type: number
         required: true
         default: 3600
+      solver:
+        description: Proof-producing SAT solver
+        type: choice
+        options: [cadical, kissat]
+        default: cadical
+      seed:
+        description: Solver random seed
+        type: number
+        default: 0
 permissions:
   contents: read
 jobs:
@@ -50,7 +59,8 @@ jobs:
           sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
           export PATH="$HOME/.elan/bin:$PATH"
           lake build shared_decision internal_anchor_decision root_decision certified_range
-      - name: Build proof-producing solver
+      - name: Build CaDiCaL
+        if: inputs.solver == 'cadical'
         run: |
           git clone --depth 1 --branch rel-3.0.1 https://github.com/arminbiere/cadical.git "$RUNNER_TEMP/cadical"
           cd "$RUNNER_TEMP/cadical"
@@ -58,11 +68,28 @@ jobs:
           ./configure
           make -j2
           echo "$RUNNER_TEMP/cadical/build" >> "$GITHUB_PATH"
+      - name: Build Kissat and the DRAT converter
+        if: inputs.solver == 'kissat'
+        run: |
+          git clone --depth 1 --branch rel-4.0.5 https://github.com/arminbiere/kissat.git "$RUNNER_TEMP/kissat"
+          cd "$RUNNER_TEMP/kissat"
+          test "$(git rev-parse HEAD)" = 33c079a734580d31b0b11ed1552e7579b00ffe95
+          ./configure
+          make -j2
+          git clone https://github.com/marijnheule/drat-trim.git "$RUNNER_TEMP/drat-trim"
+          cd "$RUNNER_TEMP/drat-trim"
+          git checkout --detach 2e3b2dc0ecf938addbd779d42877b6ed69d9a985
+          make
+          echo "$RUNNER_TEMP/kissat/build" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/drat-trim" >> "$GITHUB_PATH"
       - name: Compile and verify native formula
         id: certificate
         working-directory: and-nets
         env:
           FORMULA_ARGS: ${{ matrix.args }}
+          SOLVER: ${{ inputs.solver }}
+          SOLVER_SEED: ${{ inputs.seed }}
+          SOLVER_SECONDS: ${{ inputs.seconds }}
         run: |
           mkdir -p "$RUNNER_TEMP/result"
           read -r -a args <<< "$FORMULA_ARGS"
@@ -138,13 +165,27 @@ jobs:
           fi
           "$generator" "${args[@]}" "$RUNNER_TEMP/problem.cnf"
           set +e
-          cadical --lrat --binary -t ${{ inputs.seconds }} "$RUNNER_TEMP/problem.cnf" "$RUNNER_TEMP/proof.lrat" > "$RUNNER_TEMP/result/solver.log"
-          code=$?
+          if [ "$SOLVER" = kissat ]; then
+            kissat --time="$SOLVER_SECONDS" --seed="$SOLVER_SEED" "$RUNNER_TEMP/problem.cnf" "$RUNNER_TEMP/proof.drat" > "$RUNNER_TEMP/result/solver.log"
+            code=$?
+          else
+            cadical --lrat --binary --seed="$SOLVER_SEED" -t "$SOLVER_SECONDS" "$RUNNER_TEMP/problem.cnf" "$RUNNER_TEMP/proof.lrat" > "$RUNNER_TEMP/result/solver.log"
+            code=$?
+          fi
           set -e
           echo "$code" > "$RUNNER_TEMP/result/status.txt"
           if [ "$code" = 20 ]; then
+            if [ "$SOLVER" = kissat ]; then
+              python3 - <<'PYCODE'
+          import os
+          from pathlib import Path
+          from kissat_proof import convert
+          root = Path(os.environ['RUNNER_TEMP'])
+          convert(root / 'problem.cnf', root / 'proof.drat', root / 'proof.lrat')
+          PYCODE
+            fi
             "$generator" --check "${args[@]}" "$RUNNER_TEMP/proof.lrat" > "$RUNNER_TEMP/result/lean.txt"
-            python3 native-record.py "$RUNNER_TEMP" "$FORMULA_ARGS"
+            python3 native-record.py "$RUNNER_TEMP" "$FORMULA_ARGS" --solver "$SOLVER" --seed "$SOLVER_SEED"
             echo "verified=true" >> "$GITHUB_OUTPUT"
           elif [ "$code" = 10 ]; then
             "$generator" --map "${args[@]}" "$RUNNER_TEMP/input-map.txt"

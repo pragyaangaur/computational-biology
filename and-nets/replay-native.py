@@ -7,6 +7,7 @@ import subprocess
 import tempfile
 
 from native_refinement import write_refinement
+from kissat_proof import reproduce as reproduce_kissat
 
 ROOT = Path(__file__).resolve().parent
 
@@ -21,11 +22,15 @@ def regenerate(generator, arguments, record, prefix):
     subprocess.run([str(generator), *arguments, str(formula)], check=True)
     if digest(formula) != record['cnf_sha256']:
         raise RuntimeError(f'Formula checksum mismatch for {arguments}')
-    with log.open('w') as stream:
-        result = subprocess.run(['cadical', '--lrat', '--binary', str(formula), str(proof)],
-                                stdout=stream, stderr=subprocess.STDOUT)
-    if result.returncode != 20:
-        raise RuntimeError(f'Expected UNSAT for {arguments}, got {result.returncode}')
+    seed = record.get('solver_seed', 0)
+    if record.get('solver') == 'kissat':
+        reproduce_kissat(formula, proof, seed, log)
+    else:
+        with log.open('w') as stream:
+            result = subprocess.run(['cadical', '--lrat', '--binary', f'--seed={seed}', str(formula), str(proof)],
+                                    stdout=stream, stderr=subprocess.STDOUT)
+        if result.returncode != 20:
+            raise RuntimeError(f'Expected UNSAT for {arguments}, got {result.returncode}')
     return proof
 
 

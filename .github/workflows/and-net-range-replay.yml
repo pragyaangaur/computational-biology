@@ -70,7 +70,8 @@ jobs:
                   native_artifact = 'checked-lrat-' + '-'.join(record.get('arguments', []))
                   if match and native_artifact in run_artifacts(match[1]):
                       reuse, artifact, kind = match[1], native_artifact, 'native'
-              matrix.append({'id': key, 'source': reuse, 'artifact': artifact, 'kind': kind})
+              matrix.append({'id': key, 'source': reuse, 'artifact': artifact, 'kind': kind,
+                             'solver': case['record'].get('solver', 'cadical')})
               if reuse:
                   case['reused_from'] = reuse
                   case['reused_artifact'] = artifact
@@ -104,8 +105,8 @@ jobs:
           curl --fail --silent --show-error --location https://raw.githubusercontent.com/leanprover/elan/v4.2.4/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
           sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
-      - name: Build proof solver
-        if: matrix.case.source == ''
+      - name: Build CaDiCaL
+        if: matrix.case.source == '' && matrix.case.solver != 'kissat'
         run: |
           git clone --depth 1 --branch rel-3.0.1 https://github.com/arminbiere/cadical.git "$RUNNER_TEMP/cadical"
           cd "$RUNNER_TEMP/cadical"
@@ -113,6 +114,20 @@ jobs:
           ./configure
           make -j2
           echo "$RUNNER_TEMP/cadical/build" >> "$GITHUB_PATH"
+      - name: Build Kissat and the DRAT converter
+        if: matrix.case.source == '' && matrix.case.solver == 'kissat'
+        run: |
+          git clone --depth 1 --branch rel-4.0.5 https://github.com/arminbiere/kissat.git "$RUNNER_TEMP/kissat"
+          cd "$RUNNER_TEMP/kissat"
+          test "$(git rev-parse HEAD)" = 33c079a734580d31b0b11ed1552e7579b00ffe95
+          ./configure
+          make -j2
+          git clone https://github.com/marijnheule/drat-trim.git "$RUNNER_TEMP/drat-trim"
+          cd "$RUNNER_TEMP/drat-trim"
+          git checkout --detach 2e3b2dc0ecf938addbd779d42877b6ed69d9a985
+          make
+          echo "$RUNNER_TEMP/kissat/build" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/drat-trim" >> "$GITHUB_PATH"
       - name: Regenerate and check proof
         if: matrix.case.source == ''
         env:

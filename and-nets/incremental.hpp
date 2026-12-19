@@ -16,19 +16,39 @@ struct Timeout : CaDiCaL::Terminator {
 
 struct Solver {
     CaDiCaL::Solver sat;
-    int n, variables=0;
+    int n, variables=0, truth=1;
+    std::vector<int> positiveIds, negativeIds;
     std::map<std::vector<int>,int> gates;
     std::set<std::vector<int>> cycles;
     std::set<Mask> states;
     std::set<std::vector<int>> direct_clauses;
     explicit Solver(int dimension):n(dimension) {sat.set("quiet",1);}
-    int p(int i,int j) const {return 2+i*n+j;}
-    int m(int i,int j) const {return 2+n*n+i*n+j;}
+    int p(int i,int j) const {return positiveIds.empty() ? 2+i*n+j : positiveIds[i*n+j];}
+    int m(int i,int j) const {return negativeIds.empty() ? 2+n*n+i*n+j : negativeIds[i*n+j];}
+    bool readInputMap(const std::string& filename) {
+        std::ifstream stream(filename);
+        int dimension;
+        if (!(stream >> dimension) || dimension != n) return false;
+        positiveIds.resize(n*n);
+        negativeIds.resize(n*n);
+        std::set<int> seen;
+        for (int index=0; index<n*n; ++index) {
+            int positive,negative;
+            if (!(stream >> positive >> negative) || positive <= 0 || negative <= 0 ||
+                positive > variables || negative > variables || !seen.insert(positive).second ||
+                !seen.insert(negative).second) return false;
+            positiveIds[index]=positive;
+            negativeIds[index]=negative;
+        }
+        truth=++variables;
+        add({truth});
+        return true;
+    }
     void add(const std::vector<int>& clause) {for(int v:clause)sat.add(v); sat.add(0);}
     int either(std::vector<int> literals) {
         std::sort(literals.begin(),literals.end());
         literals.erase(std::unique(literals.begin(),literals.end()),literals.end());
-        if(literals.empty())return -1;
+        if(literals.empty())return -truth;
         if(literals.size()==1)return literals.front();
         auto it=gates.find(literals);
         if(it!=gates.end())return it->second;
@@ -55,7 +75,7 @@ struct Solver {
     bool cycle(const std::vector<int>& c) {
         if(!cycles.insert(c).second)return false;
         std::vector<int> pred(n,-1),clause;
-        int odd=-1;
+        int odd=-truth;
         for(unsigned k=0;k<c.size();++k) {
             int j=c[k],i=c[(k+1)%c.size()];
             pred[i]=j;
@@ -104,7 +124,7 @@ struct Solver {
             if(i==j)continue;
             std::vector<int> conditions{either({p(i,j),m(i,j)})};
             for(int k=0;k<n;++k)if(k!=j)conditions.push_back((x&(1u<<k))?-m(i,k):-p(i,k));
-            int active=both(conditions),same=1,le=1;
+            int active=both(conditions),same=truth,le=truth;
             for(int k=0;k<width;++k){int a=ranks[j][k],b=ranks[i][k],eq=-parity(a,b);
                 same=both({same,eq});le=either({both({-a,b}),both({eq,le})});}
             add({-active,le});int odd=parity(color[i],color[j]);

@@ -199,7 +199,8 @@ theorem root_partition_formula_sound (n maxCycle fuel faces : Nat)
 
 def rootMain (args : List String) : IO UInt32 := do
   let checkOnly := args.head? == some "--check"
-  let rest := if checkOnly then args.drop 1 else args
+  let mapOnly := args.head? == some "--map"
+  let rest := if checkOnly || mapOnly then args.drop 1 else args
   let strong := rest.head? == some "--strong"
   let rest := if strong then rest.drop 1 else rest
   match rest with
@@ -209,7 +210,12 @@ def rootMain (args : List String) : IO UInt32 := do
     let some k := maxCycle.toNat? | throw (IO.userError "Expected maximum cycle length")
     let some depth := fuel.toNat? | throw (IO.userError "Expected positive reachability depth")
     let some faceDepth := faces.toNat? | throw (IO.userError "Expected face depth")
-    let formula := if strong then strongRootFormula n roots k depth faceDepth else rootFormula n roots k depth faceDepth
+    let assertions := if strong then strongRootAssertions n roots k depth faceDepth else rootAssertions n roots k depth faceDepth
+    let raw := compileSharedAssertions assertions
+    if mapOnly then
+      exportNetworkMap n raw path
+      return 0
+    let formula := numberFormula raw
     if checkOnly then
       if let .proved count _ ← StreamingLRAT.checkCertificate formula path then
         IO.println s!"Root partition formal formula LRAT verified ({formula.clauses.size} clauses, {count} actions)"
@@ -220,7 +226,7 @@ def rootMain (args : List String) : IO UInt32 := do
     IO.println s!"{formula.numLiterals} variables, {formula.clauses.size} clauses"
     return 0
   | _ =>
-    IO.eprintln "Usage: root_decision [--check] [--strong] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
+    IO.eprintln "Usage: root_decision [--check|--map] [--strong] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
     return 2
 
 #print axioms strong_root_partition_formula_sound
@@ -230,4 +236,3 @@ def rootMain (args : List String) : IO UInt32 := do
 
 end AndNet
 
-def main (args : List String) : IO UInt32 := AndNet.rootMain args

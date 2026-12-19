@@ -42,5 +42,257 @@
     "cnf_sha256": "ec5846028628f736b8afb7076a233793640256207eb9fae7a791eb1dfc5d12f0",
     "lrat_sha256": "d8b845821045df1bad4006d9de691522ddfecc813c31ae79719a69958fbbf615",
     "lean_checker": "Shared formal formula LRAT verified (1014067 clauses, 136646 actions)"
+  },
+  {
+    "arguments": [
+      "internal",
+      "7",
+      "6",
+      "1",
+      "1"
+    ],
+    "variables": 82655,
+    "clauses": 249939,
+    "cnf_sha256": "5428581a0fdbd802ca8ed08b7b4e07c12bce1818765a098e21668e9c2259a54b",
+    "lrat_sha256": "e7780b3b35eab30bb362caeb989566b2286f354b8b2fce282e28d118f85e949d",
+    "lean_checker": "Internal-anchor formal formula LRAT verified (249939 clauses, 2286099 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50478449366"
+  },
+  {
+    "arguments": [
+      "minimum",
+      "7",
+      "6",
+      "1",
+      "1"
+    ],
+    "variables": 71410,
+    "clauses": 214552,
+    "cnf_sha256": "66d7221ddd708dd782bc2fcc8e940d532763b8c9a21f2d44c818cf15902346d7",
+    "lrat_sha256": "ce6a299ca522490a28abfcc41bffc87b757891340ae960def7f14e3233f16e99",
+    "lean_checker": "Shared formal formula LRAT verified (214552 clauses, 3810697 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50478449366"
+  },
+  {
+    "arguments": [
+      "root",
+      "7",
+      "2",
+      "6",
+      "1",
+      "1"
+    ],
+    "variables": 71454,
+    "clauses": 214717,
+    "cnf_sha256": "4339772552431ae7df9307fb3a7d9bbe341c7e630b17254a9c807095c5bfce9f",
+    "lrat_sha256": "7f8d3c2fca0249b7e60809704783d75c317a01c07fec081645339d1578b6ef3f",
+    "lean_checker": "Root partition formal formula LRAT verified (214717 clauses, 421532 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50478449773"
+  },
+  {
+    "arguments": [
+      "root",
+      "7",
+      "3",
+      "6",
+      "1",
+      "1"
+    ],
+    "variables": 71455,
+    "clauses": 214719,
+    "cnf_sha256": "2e15a607f6c62ce03d12bae46484e0877d4493dbc275b449fc03f99860c3bc85",
+    "lrat_sha256": "e364e308ba9b9e884d72094565468c8851cfb0f4a7e2accc30c3fba38c61ae70",
+    "lean_checker": "Root partition formal formula LRAT verified (214719 clauses, 463078 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50478449773"
+  },
+  {
+    "arguments": [
+      "root",
+      "7",
+      "4",
+      "6",
+      "1",
+      "1"
+    ],
+    "variables": 71456,
+    "clauses": 214721,
+    "cnf_sha256": "35f9734cbec736ee7a447f748ae4f782c7c00962f7be7ef87cce91243bde4599",
+    "lrat_sha256": "6d0902b8b2f7acaffbc215e6cf59dbd02f6579a4f463ad70c681d2e5189b38e1",
+    "lean_checker": "Root partition formal formula LRAT verified (214721 clauses, 458605 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50478449773"
+  },
+  {
+    "arguments": [
+      "root",
+      "7",
+      "5",
+      "6",
+      "1",
+      "1"
+    ],
+    "variables": 71457,
+    "clauses": 214723,
+    "cnf_sha256": "e27765c1c32c93de94c3afe0fa55235d697df0523961d91546fb9678a703af87",
+    "lrat_sha256": "45d57313fea704644d44bb7e1dbd3679a9987ac6052fa28d9297302ca52be3da",
+    "lean_checker": "Root partition formal formula LRAT verified (214723 clauses, 473847 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50478449773"
+  },
+  {
+    "arguments": [
+      "ranked-anchor",
+      "8",
+      "6",
+      "1",
+      "6",
+      "0",
+      "2"
+    ],
+    "variables": 350489,
+    "clauses": 1048835,
+    "cnf_sha256": "45b8e1fa9667f19f1ddfa39c1e66bb51285a6e27adfcd6bfc05d4c6f1d669921",
+    "lrat_sha256": "52dc0491a939d9e3d12bec1342c6e223fa99fff770b89ff5dd9c61bf8fb3696c",
+    "lean_checker": "Shared formal formula LRAT verified (1048835 clauses, 343058 actions)"
+  },
+  {
+    "arguments": [
+      "ranked-anchor",
+      "8",
+      "6",
+      "2",
+      "6",
+      "0",
+      "2"
+    ],
+    "variables": 350489,
+    "clauses": 1048835,
+    "cnf_sha256": "3ef74ae03c438ea3baacd92c8c66ab31c368e193670891bdabe895a0b94a0dd6",
+    "lrat_sha256": "b88fe1ee594f9b3a7e416e111da51610f466509db654a5776998f8f8c07d9b6f",
+    "lean_checker": "Shared formal formula LRAT verified (1048835 clauses, 330803 actions)"
+  },
+  {
+    "arguments": [
+      "ranked-anchor",
+      "8",
+      "7",
+      "1",
+      "6",
+      "0",
+      "2"
+    ],
+    "variables": 376075,
+    "clauses": 1128955,
+    "cnf_sha256": "ccbb1ca7f8012e78de7d252afec643fde1c654d9b35772e969bfe306c90dd91b",
+    "lrat_sha256": "71fb6e8e16c0777b4fab5d2e44bb467afbba4eea9f2d2fa73c6e441ebe46a0fb",
+    "lean_checker": "Shared formal formula LRAT verified (1128955 clauses, 352861 actions)"
+  },
+  {
+    "arguments": [
+      "ranked-anchor",
+      "8",
+      "7",
+      "2",
+      "6",
+      "0",
+      "2"
+    ],
+    "variables": 376075,
+    "clauses": 1128955,
+    "cnf_sha256": "28ee774ec7d79e3a31e604985d9004014657444ba0b00d7c1e47780451eb33d4",
+    "lrat_sha256": "cc327bb5adf8410be2eb7c12feae7cd91c64b29e8687c7b64142be68eb7c21f0",
+    "lean_checker": "Shared formal formula LRAT verified (1128955 clauses, 301395 actions)"
+  },
+  {
+    "arguments": [
+      "ranked-anchor",
+      "8",
+      "7",
+      "3",
+      "6",
+      "0",
+      "2"
+    ],
+    "variables": 376075,
+    "clauses": 1128955,
+    "cnf_sha256": "bf905b3bc60cd4845589c20a4d0c275670b725aed6dd423753a30274dd9fd48b",
+    "lrat_sha256": "7ab7c45f5c0d0ed6b4d1be4d6a328a6a00608b7358f754de247b7848f610c110",
+    "lean_checker": "Shared formal formula LRAT verified (1128955 clauses, 312986 actions)"
+  },
+  {
+    "arguments": [
+      "ranked-anchor",
+      "8",
+      "7",
+      "4",
+      "6",
+      "0",
+      "2"
+    ],
+    "variables": 376075,
+    "clauses": 1128955,
+    "cnf_sha256": "2067ca6c13ac2bf79679e7b5763ed3ef81d60549b4964c93b44ca10c8d79b258",
+    "lrat_sha256": "c611a1fabb9d1177ed0ebab439b5967ebfe573ccc27a1480b94d88b09563d6c8",
+    "lean_checker": "Shared formal formula LRAT verified (1128955 clauses, 337307 actions)"
+  },
+  {
+    "arguments": [
+      "ranked-anchor",
+      "8",
+      "7",
+      "5",
+      "6",
+      "0",
+      "2"
+    ],
+    "variables": 376075,
+    "clauses": 1128955,
+    "cnf_sha256": "31b98d0bfb53bea54b5f4f1d194e74d6d417dfabce4b2feb0dd695efca3eaea2",
+    "lrat_sha256": "673e540aa882dbcd52ed97dc09d7fcc4ef564105037ef689e26f80ef8580d4e6",
+    "lean_checker": "Shared formal formula LRAT verified (1128955 clauses, 310576 actions)"
+  },
+  {
+    "arguments": [
+      "ranked-anchor",
+      "8",
+      "7",
+      "6",
+      "6",
+      "0",
+      "2"
+    ],
+    "variables": 376075,
+    "clauses": 1128955,
+    "cnf_sha256": "81a9716910cf5c6063cabf64fc7b7a6a4add1971a668e8dc0d8b00c2047e7cf3",
+    "lrat_sha256": "ff24d2eb2e6b93964b8111b86678171679a3e838ab07a72d2bf98d88e0c108a1",
+    "lean_checker": "Shared formal formula LRAT verified (1128955 clauses, 345572 actions)"
+  },
+  {
+    "arguments": [
+      "strong-root",
+      "8",
+      "2",
+      "6",
+      "0",
+      "2"
+    ],
+    "variables": 243299,
+    "clauses": 731215,
+    "cnf_sha256": "a00214379d92a323d08d7a78258cc0a28e6b0f4407ef4a9ffaad864a766059ca",
+    "lrat_sha256": "a2acf78d1ef5cf698b578188c4c24568df4feb9160bdc1ccce56cdc4bbd4a4c6",
+    "lean_checker": "Root partition formal formula LRAT verified (731215 clauses, 181135 actions)"
+  },
+  {
+    "arguments": [
+      "strong-root",
+      "8",
+      "3",
+      "6",
+      "0",
+      "2"
+    ],
+    "variables": 243300,
+    "clauses": 731217,
+    "cnf_sha256": "ed3ed696258c6b87db40815fe16208838299ac3308e328c2c31dfdfa68b5b04d",
+    "lrat_sha256": "6ed3389f22f601efd640dc7664594a8dc994f9f8484010b9aaf8ee5bf36d2875",
+    "lean_checker": "Root partition formal formula LRAT verified (731217 clauses, 1523029 actions)"
   }
 ]

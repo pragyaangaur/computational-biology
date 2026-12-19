@@ -84,6 +84,18 @@ def exportDIMACS (formula : CNF Nat) (path : System.FilePath) : IO Unit := do
         (if positive then "" else "-") ++ toString (index + 1)
       stream.putStrLn (String.intercalate " " (literals ++ ["0"]))
 
+/-- Export original signed input IDs for exploratory decoding of SAT models.
+The DIMACS generator and this map use the same proof-carrying numbering. -/
+def exportNetworkMap (n : Nat) (formula : CNF (Expr (InputAtom (Fin n)))) (path : System.FilePath) : IO Unit := do
+  let table := (formulaNumbering formula).table
+  IO.FS.withFile path .write fun stream => do
+    stream.putStrLn (toString n)
+    for i in List.finRange n do
+      for j in List.finRange n do
+        let some p := table[Expr.atom (InputAtom.pos j i)]? | throw (IO.userError "Missing positive input")
+        let some m := table[Expr.atom (InputAtom.neg j i)]? | throw (IO.userError "Missing negative input")
+        stream.putStrLn s!"{p+1} {m+1}"
+
 def main (args : List String) : IO UInt32 := do
   match args with
   | ["--check", dimension, path] =>

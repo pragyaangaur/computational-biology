@@ -74,35 +74,40 @@ def parseNat (s : String) : IO Nat :=
   | some n => pure n
   | none => throw (IO.userError s!"Expected a natural number, found {s}")
 
-def sharedFormulaArgs (args : List String) : IO (CNF Nat × String) := do
+structure SharedFormulaInput where
+  dimension : Nat
+  assertions : List (Expr (InputAtom (Fin dimension)))
+  path : String
+
+def sharedFormulaArgs (args : List String) : IO SharedFormulaInput := do
   match args with
   | ["base", dimension, path] =>
     let n ← parseNat dimension
-    return (sharedFiniteFormula n,path)
+    return ⟨n,baseAssertions (List.finRange n) (finiteStates n) (finiteCycles n),path⟩
   | ["minimum", dimension, maxCycle, fuel, faces, path] =>
     let n ← parseNat dimension
     let k ← parseNat maxCycle
     let depth ← parseNat fuel
     let faceDepth ← parseNat faces
-    return (sharedMinimumFormula n k depth faceDepth,path)
+    return ⟨n,minimalAssertions (List.finRange n) (finiteStates n) (boundedCycles n k) depth ++ finiteFaceAssertions n faceDepth,path⟩
   | ["strong", dimension, maxCycle, fuel, faces, path] =>
     let n ← parseNat dimension
     let k ← parseNat maxCycle
     let depth ← parseNat fuel
     let faceDepth ← parseNat faces
-    return (strongFormula n k depth faceDepth,path)
+    return ⟨n,strongAssertions n k depth faceDepth,path⟩
   | ["expanded", dimension, maxCycle, fuel, faces, path] =>
     let n ← parseNat dimension
     let k ← parseNat maxCycle
     let depth ← parseNat fuel
     let faceDepth ← parseNat faces
-    return (expandedFormula n k depth faceDepth,path)
+    return ⟨n,expandedAssertions n k depth faceDepth,path⟩
   | ["ranked", dimension, maxCycle, fuel, faces, path] =>
     let n ← parseNat dimension
     let k ← parseNat maxCycle
     let depth ← parseNat fuel
     let faceDepth ← parseNat faces
-    return (rankedFormula n k depth faceDepth,path)
+    return ⟨n,rankedAssertions n k depth faceDepth,path⟩
   | [mode, dimension, length, distance, maxCycle, fuel, faces, path] =>
     let n ← parseNat dimension
     let k ← parseNat length
@@ -113,16 +118,23 @@ def sharedFormulaArgs (args : List String) : IO (CNF Nat × String) := do
     if h : 2 ≤ k ∧ k < n ∧ 0 < d ∧ d < k then
       let p : AnchorParameters n := ⟨k,d,h.1,h.2.1,h.2.2.1,h.2.2.2⟩
       if mode == "ranked-anchor" then
-        return (rankedAnchoredFormula p limit depth faceDepth,path)
+        return ⟨n,rankedAnchoredAssertions p limit depth faceDepth,path⟩
       else if mode == "anchor" then
-        return (sharedAnchoredFormula p limit depth faceDepth,path)
+        return ⟨n,anchoredExpressions p (finiteStates n) (boundedCycles n limit) depth ++ finiteFaceAssertions n faceDepth,path⟩
       else throw (IO.userError "Unknown anchor mode")
     else throw (IO.userError "Invalid anchor dimensions")
-  | _ => throw (IO.userError "Usage: shared_decision [--check] {base N|minimum N MAX_CYCLE REACH_DEPTH FACES|strong N MAX_CYCLE REACH_DEPTH FACES|expanded N MAX_CYCLE REACH_DEPTH FACES|ranked N MAX_CYCLE REACH_DEPTH FACES|anchor N K D MAX_CYCLE REACH_DEPTH FACES} FILE")
+  | _ => throw (IO.userError "Usage: shared_decision [--check|--map] {base N|minimum N MAX_CYCLE REACH_DEPTH FACES|strong N MAX_CYCLE REACH_DEPTH FACES|expanded N MAX_CYCLE REACH_DEPTH FACES|ranked N MAX_CYCLE REACH_DEPTH FACES|anchor N K D MAX_CYCLE REACH_DEPTH FACES} FILE")
 
 def sharedMain (args : List String) : IO UInt32 := do
   let checkOnly := args.head? == some "--check"
-  let (formula,path) ← sharedFormulaArgs (if checkOnly then args.drop 1 else args)
+  let mapOnly := args.head? == some "--map"
+  let input ← sharedFormulaArgs (if checkOnly || mapOnly then args.drop 1 else args)
+  let raw := compileSharedAssertions input.assertions
+  let path := input.path
+  if mapOnly then
+    exportNetworkMap input.dimension raw path
+    return 0
+  let formula := numberFormula raw
   if checkOnly then
     if let .proved count _ ← StreamingLRAT.checkCertificate formula path then
       IO.println s!"Shared formal formula LRAT verified ({formula.clauses.size} clauses, {count} actions)"

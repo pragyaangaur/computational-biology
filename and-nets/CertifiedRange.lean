@@ -2,6 +2,7 @@ module
 
 public import SharedDecision
 public import InternalAnchorDecision
+public import RootDecision
 
 @[expose] public section
 
@@ -92,6 +93,45 @@ def rankedAnchorRangeStep (lower : FixedRange n) (maxCycle fuel faces : Nat)
     (ranked_internal_anchor_formula_sound (n+1) maxCycle fuel faces internalUnsat
       (fun m less => lower.sound m (by omega))))
 
+def rootParameters (n : Nat) : List Nat :=
+  (List.range (n+1)).filter (fun roots => 2 ≤ roots)
+
+def rootVariantFormula (strong : Bool) (n roots maxCycle fuel faces : Nat) : Std.Sat.CNF Nat :=
+  if strong then strongRootFormula n roots maxCycle fuel faces else rootFormula n roots maxCycle fuel faces
+
+structure RootBatch (strong : Bool) (n maxCycle fuel faces : Nat) (cases : List Nat) : Type where
+  sound : ∀ roots ∈ cases, (rootVariantFormula strong n roots maxCycle fuel faces).Unsat
+
+def replayRootBatch (strong : Bool) (n maxCycle fuel faces : Nat) (directory : System.FilePath) :
+    (cases : List Nat) → IO (Option (RootBatch strong n maxCycle fuel faces cases))
+  | [] => pure (some ⟨fun roots member => False.elim (List.not_mem_nil member)⟩)
+  | roots :: rest => do
+    let path := directory / s!"root-{roots}.lrat"
+    if let .proved actions unsat ← StreamingLRAT.checkCertificate
+        (rootVariantFormula strong n roots maxCycle fuel faces) path then
+      IO.println s!"Positive roots {roots}: {actions} checked actions"
+      let some tail ← replayRootBatch strong n maxCycle fuel faces directory rest | return none
+      return some ⟨fun q member => by
+        rcases List.mem_cons.mp member with eq | member
+        · subst q
+          exact unsat
+        · exact tail.sound q member⟩
+    return none
+
+def rootRangeStep (lower : FixedRange n) (strong : Bool) (maxCycle fuel faces : Nat)
+    (batch : RootBatch strong (n+1) maxCycle fuel faces (rootParameters (n+1))) : FixedRange (n+1) :=
+  lower.extend (fun G noCycle => by
+    have allCases : ∀ roots, 2 ≤ roots → roots ≤ n+1 →
+        (rootVariantFormula strong (n+1) roots maxCycle fuel faces).Unsat := by
+      intro roots low high
+      apply batch.sound
+      exact List.mem_filter.mpr ⟨List.mem_range.mpr (by omega), decide_eq_true low⟩
+    cases strong
+    · exact root_partition_formula_sound_nonempty (n+1) maxCycle fuel faces (by omega)
+        allCases (fun m less => lower.sound m (by omega)) G noCycle
+    · exact strong_root_partition_formula_sound (n+1) maxCycle fuel faces (by omega)
+        allCases (fun m less => lower.sound m (by omega)) G noCycle)
+
 /-- Replay and compose the actual certificate proofs in dimensional order.
 The successful result contains a proof of the full mathematical statement. -/
 def replayRange (cases : Array (List String)) : (n : Nat) → IO (Option (FixedRange n))
@@ -137,6 +177,10 @@ def replayRange (cases : Array (List String)) : (n : Nat) → IO (Option (FixedR
             (rankedFormula (n+1) k depth faceDepth) path then
           IO.println s!"Dimension {n+1}: {actions} checked actions"
           return some (rankedRangeStep lower k depth faceDepth unsat)
+      else if mode == "root" || mode == "strong-root" then
+        let strong := mode == "strong-root"
+        let some batch ← replayRootBatch strong (n+1) k depth faceDepth path (rootParameters (n+1)) | return none
+        return some (rootRangeStep lower strong k depth faceDepth batch)
       else if mode == "ranked-anchor" then
         let directory : System.FilePath := path
         if let .proved actions anchorProof ← StreamingLRAT.checkCertificate
@@ -164,6 +208,7 @@ def rangeMain (args : List String) : IO UInt32 := do
 #print axioms minimumRangeStep
 #print axioms expandedRangeStep
 #print axioms rankedAnchorRangeStep
+#print axioms rootRangeStep
 
 end AndNet
 

@@ -1,11 +1,12 @@
 #include "incremental.hpp"
 
 int main(int argc,char** argv) {
-    if(argc!=6 && argc!=7)return 2;
-    std::string mode=argc==7?argv[6]:"cycle";
+    if(argc!=6 && argc!=7 && argc!=8)return 2;
+    std::string mode=argc>=7?argv[6]:"cycle";
     bool hybrid=mode=="hybrid",direct=mode=="direct";
     int n=std::stoi(argv[1]), seconds=std::stoi(argv[3]), seed=std::stoi(argv[4]);
     Solver s(n); s.sat.set("seed",seed); s.read(argv[2]);
+    if(argc==8 && !s.readInputMap(argv[7])) {std::cerr<<"Invalid input map"<<std::endl;return 2;}
     Timeout timer;timer.end=std::chrono::steady_clock::now()+std::chrono::seconds(seconds);
     s.sat.connect_terminator(&timer);
     int best=1<<30;

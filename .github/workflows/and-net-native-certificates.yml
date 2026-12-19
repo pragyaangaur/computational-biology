@@ -88,6 +88,9 @@ jobs:
           if [ "$code" = 20 ]; then
             "$generator" --check "${args[@]}" "$RUNNER_TEMP/proof.lrat" > "$RUNNER_TEMP/result/lean.txt"
             python3 native-record.py "$RUNNER_TEMP" "$FORMULA_ARGS"
+          elif [ "$code" = 10 ]; then
+            "$generator" --map "${args[@]}" "$RUNNER_TEMP/input-map.txt"
+            python3 native-model.py "$RUNNER_TEMP/input-map.txt" "$RUNNER_TEMP/result/solver.log" "$RUNNER_TEMP/result/candidate.json"
           fi
       - uses: actions/upload-artifact@v4
         if: always()

@@ -1,0 +1,57 @@
+"""Audit and merge native Lean certificate records from a CI campaign."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+
+ROOT = Path(__file__).resolve().parent
+
+
+def command(arguments):
+    mode, *parameters = arguments
+    executables = ROOT / '.lake/build/bin'
+    if mode in ('root', 'strong-root'):
+        return [str(executables / 'root_decision'), *(['--strong'] if mode == 'strong-root' else []), *parameters]
+    if mode in ('internal', 'ranked-internal'):
+        return [str(executables / 'internal_anchor_decision'), *(['--ranked'] if mode == 'ranked-internal' else []), *parameters]
+    return [str(executables / 'shared_decision'), *arguments]
+
+
+def audit(record):
+    with tempfile.TemporaryDirectory() as directory:
+        formula = Path(directory) / 'problem.cnf'
+        subprocess.run([*command(record['arguments']), str(formula)], check=True)
+        with formula.open('rb') as stream:
+            checksum = hashlib.file_digest(stream, 'sha256').hexdigest()
+        with formula.open() as stream:
+            _, _, variables, clauses = stream.readline().split()
+        assert checksum == record['cnf_sha256']
+        assert int(variables) == record['variables']
+        assert int(clauses) == record['clauses']
+
+
+def merge(directory, run):
+    manifest = ROOT / 'native-formal-certificates.json'
+    existing = json.loads(manifest.read_text())
+    subprocess.run(['lake', 'build', 'root_decision', 'internal_anchor_decision', 'shared_decision'], cwd=ROOT, check=True)
+    for path in sorted(directory.rglob('result.json')):
+        record = json.loads(path.read_text())
+        if not isinstance(record, dict) or 'LRAT verified (' not in record.get('lean_checker', ''):
+            continue
+        if any(item['lrat_sha256'] == record['lrat_sha256'] for item in existing):
+            continue
+        audit(record)
+        record['ci_run'] = run
+        existing.append(record)
+        print(path.parent.name, record['lean_checker'], 'CNF hash reproduced', flush=True)
+    manifest.write_text(json.dumps(existing, indent=2) + '\n')
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser()
+    parser.add_argument('directory', type=Path)
+    parser.add_argument('run')
+    args = parser.parse_args()
+    merge(args.directory, args.run)

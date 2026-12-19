@@ -115,7 +115,8 @@ theorem ranked_internal_anchor_formula_sound (n maxCycle fuel faces : Nat)
 
 def internalAnchorMain (args : List String) : IO UInt32 := do
   let checkOnly := args.head? == some "--check"
-  let rest := if checkOnly then args.drop 1 else args
+  let mapOnly := args.head? == some "--map"
+  let rest := if checkOnly || mapOnly then args.drop 1 else args
   let ranked := rest.head? == some "--ranked"
   let rest := if ranked then rest.drop 1 else rest
   match rest with
@@ -124,7 +125,12 @@ def internalAnchorMain (args : List String) : IO UInt32 := do
     let some k := maxCycle.toNat? | throw (IO.userError "Expected maximum cycle length")
     let some depth := fuel.toNat? | throw (IO.userError "Expected positive reachability depth")
     let some faceDepth := faces.toNat? | throw (IO.userError "Expected face depth")
-    let formula := if ranked then rankedInternalAnchorFormula n k depth faceDepth else internalAnchorFormula n k depth faceDepth
+    let assertions := if ranked then rankedInternalAnchorAssertions n k depth faceDepth else internalAnchorAssertions n k depth faceDepth
+    let raw := compileSharedAssertions assertions
+    if mapOnly then
+      exportNetworkMap n raw path
+      return 0
+    let formula := numberFormula raw
     if checkOnly then
       if let .proved count _ ← StreamingLRAT.checkCertificate formula path then
         IO.println s!"Internal-anchor formal formula LRAT verified ({formula.clauses.size} clauses, {count} actions)"
@@ -136,7 +142,7 @@ def internalAnchorMain (args : List String) : IO UInt32 := do
       IO.println s!"{formula.numLiterals} variables, {formula.clauses.size} clauses"
       return 0
   | _ =>
-    IO.eprintln "Usage: internal_anchor_decision [--check] [--ranked] DIMENSION MAX_CYCLE REACH_DEPTH FACES FILE"
+    IO.eprintln "Usage: internal_anchor_decision [--check|--map] [--ranked] DIMENSION MAX_CYCLE REACH_DEPTH FACES FILE"
     return 2
 
 #print axioms internal_anchor_formula_sound

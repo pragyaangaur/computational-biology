@@ -23,8 +23,10 @@ The consolidated case certificates can be independently regenerated with `python
 
 The local end-to-end check `./verify-bound.sh` regenerates and rechecks the lower-bound certificates and evaluates the upper-bound witness. It prints the certified enclosure as its last line. This local workflow uses CaDiCaL and Lean, and the individual cases can be replayed separately.
 
-Sixteen of the 36 dimension-ten shortest-anchor cases have been independently excluded, including the length-two case and every length-eight and length-nine case. The checked certificate hashes are recorded in [certificates-10-partial.json](certificates-10-partial.json). It can be replayed with `python3 and-nets/replay-list.py and-nets/certificates-10-partial.json`. The positive-edge closure and negative-input expansion documented in [encoding.md](encoding.md) are additional exact search restrictions.
+Seventeen of the 36 dimension-ten shortest-anchor cases have been independently excluded, including the length-two case, the case $(7,3)$, and every length-eight and length-nine case. The checked certificate hashes are recorded in [certificates-10-partial.json](certificates-10-partial.json). It can be replayed with `python3 and-nets/replay-list.py and-nets/certificates-10-partial.json`. The positive-edge closure and negative-input expansion documented in [encoding.md](encoding.md) are additional exact search restrictions.
 
 The [positive-closure formalization](PositiveClosure.lean) can be checked directly with `lean and-nets/PositiveClosure.lean` from the repository root. The three reduction theorems report only standard Lean axioms.
 
 At the pause on 19 December 2026, the remaining 20 dimension-ten cases are exactly the anchor lengths three through seven. The symbolic two-coordinate face encoding produced the last four high-anchor refutations. Dimension eleven remains open. No smaller witness was found, and the certified interval is still 10 to 12.
+
+The first resumed search refuted the length-seven case with external-anchor distance three using the multi-zero and descendant-closure constraints. Its LRAT certificate passed the independent Lean checker, leaving 19 dimension-ten cases. Longer certificate searches are running through the [GitHub Actions campaign](https://github.com/pragyaangaur/computational-biology/actions/runs/50462171654).

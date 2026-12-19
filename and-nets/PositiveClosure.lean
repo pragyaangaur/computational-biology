@@ -24,6 +24,43 @@ def negativeLocal (G : Network V) (x : V → Prop) (j i : V) : Prop :=
   G.negative j i ∧ (∀ k, k ≠ j → G.positive k i → x k) ∧
     (∀ k, k ≠ j → G.negative k i → ¬ x k)
 
+/-- Literal requirements imposed by activating a family of directed edges. -/
+def requiredPositive (G : Network V) (arcs : V → V → Prop) (k : V) : Prop :=
+  ∃ j i, arcs j i ∧ k ≠ j ∧ G.positive k i
+
+def requiredNegative (G : Network V) (arcs : V → V → Prop) (k : V) : Prop :=
+  ∃ j i, arcs j i ∧ k ≠ j ∧ G.negative k i
+
+/-- The delocalizing-triple criterion for any chosen family of global edges.
+    All edges can be active simultaneously exactly when their off-predecessor
+    literal requirements have no conflict. -/
+theorem simultaneous_localization_iff (G : Network V) (arcs : V → V → Prop)
+    (present : ∀ j i, arcs j i → G.positive j i ∨ G.negative j i) :
+    (∃ x : V → Prop, ∀ j i, arcs j i → positiveLocal G x j i ∨ negativeLocal G x j i) ↔
+    ¬ ∃ k, requiredPositive G arcs k ∧ requiredNegative G arcs k := by
+  constructor
+  · rintro ⟨x, active⟩ ⟨k, ⟨j₁, i₁, arc₁, ne₁, p⟩, ⟨j₂, i₂, arc₂, ne₂, n⟩⟩
+    have trueK : x k := by
+      rcases active j₁ i₁ arc₁ with h | h
+      · exact h.2.1 k ne₁ p
+      · exact h.2.1 k ne₁ p
+    have falseK : ¬ x k := by
+      rcases active j₂ i₂ arc₂ with h | h
+      · exact h.2.2 k ne₂ n
+      · exact h.2.2 k ne₂ n
+    exact falseK trueK
+  · intro noConflict
+    let x : V → Prop := requiredPositive G arcs
+    refine ⟨x, ?_⟩
+    intro j i arc
+    have pos : ∀ k, k ≠ j → G.positive k i → x k :=
+      fun k ne p => ⟨j, i, arc, ne, p⟩
+    have neg : ∀ k, k ≠ j → G.negative k i → ¬ x k :=
+      fun k ne n trueK => noConflict ⟨k, trueK, j, i, arc, ne, n⟩
+    rcases present j i arc with h | h
+    · exact Or.inl ⟨h, pos, neg⟩
+    · exact Or.inr ⟨h, pos, neg⟩
+
 /-- Change just one Boolean coordinate. -/
 noncomputable def flip (x : V → Prop) (j : V) : V → Prop := by
   classical
@@ -263,6 +300,7 @@ theorem no_single_negative_cycle (G : Network V) (j i : V)
     (path : Reach G.positive i j) : ¬ G.negative j i :=
   positive_closure_minimal G j j i faceFixed noFixed noNegative (Reach.refl j) path
 
+#print axioms simultaneous_localization_iff
 #print axioms zero_face_ancestor_state
 #print axioms zero_face_descendant_state
 #print axioms positive_acyclic

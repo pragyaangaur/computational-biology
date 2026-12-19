@@ -12,6 +12,7 @@ inductive RootCaseVariant (n : Nat) where
   | ordered
   | degree
   | pair
+  | lex
   | refinedStrong (refinement : CycleRefinement n)
   | refinedOrdered (refinement : CycleRefinement n)
 
@@ -28,6 +29,7 @@ def rootCaseAssertions (n roots : Nat) (config : RootCaseConfig n) : List (Expr 
   | .ordered => orderedRootAssertions n roots config.maxCycle config.fuel config.faces
   | .degree => degreeRootAssertions n roots config.maxCycle config.fuel config.faces
   | .pair => pairRootAssertions n roots config.maxCycle config.fuel config.faces
+  | .lex => lexRootAssertions n roots config.maxCycle config.fuel config.faces
   | .refinedStrong refinement => refinedRootAssertions false n roots config.maxCycle config.fuel config.faces refinement
   | .refinedOrdered refinement => refinedRootAssertions true n roots config.maxCycle config.fuel config.faces refinement
 
@@ -49,7 +51,8 @@ theorem root_case_assertions_valid (G : Network (Fin n)) (roots : Nat) (config :
     (sorted : ∀ i j : Fin n, i.val < j.val →
       (positiveAncestors G i).length ≤ (positiveAncestors G j).length ∧
       ((positiveAncestors G i).length = (positiveAncestors G j).length →
-        negativeIndegree G i ≤ negativeIndegree G j)) :
+        negativeIndegree G i ≤ negativeIndegree G j))
+    (lex : RootLexLeader G) :
     ∀ e ∈ rootCaseAssertions n roots config, e.evaluate (assignmentOfNetwork G) = true := by
   have basicValid : ∀ e ∈ rootAssertions n roots config.maxCycle config.fuel config.faces,
       e.evaluate (assignmentOfNetwork G) = true := by
@@ -93,6 +96,11 @@ theorem root_case_assertions_valid (G : Network (Fin n)) (roots : Nat) (config :
     rcases List.mem_append.mp member with degree | pair
     · exact degreeValid e degree
     · exact root_pair_ranking_assertions_valid G roots disjoint noCycle e pair
+  | lex =>
+    simp only [h, lexRootAssertions] at member
+    rcases List.mem_append.mp member with degree | lexMember
+    · exact degreeValid e degree
+    · exact root_lex_assertions_valid G lex e lexMember
   | refinedStrong refinement =>
     simp only [h, refinedRootAssertions, Bool.false_eq_true, ite_false] at member
     rcases List.mem_append.mp member with strong | extra
@@ -121,7 +129,7 @@ theorem mixed_root_partition_sound (n : Nat) (nonempty : 0 < n)
     obtain ⟨normal,normalDisjoint,normalNoCycle,normalNoFixed,normalized⟩ :=
       normalized_minimum_counterexample original conditions disjoint originalNoCycle noFixed
     have normalConditions := finite_minimal_conditions normal normalDisjoint normalNoCycle normalNoFixed smaller
-    obtain ⟨r,roots,bound,order,root,sorted⟩ := positive_degree_sorted_root_partition_exists normal normalConditions.positiveAcyclic
+    obtain ⟨r,roots,bound,order,root,sorted,lex⟩ := positive_lex_sorted_root_partition_exists normal normalConditions.positiveAcyclic
     let H := relabelNetwork normal r
     have hDisjoint : ∀ a b, H.positive a b → ¬ H.negative a b := fun a b => normalDisjoint _ _
     have hNoCycle := relabel_no_negative_cycle normal r normalNoCycle
@@ -132,7 +140,7 @@ theorem mixed_root_partition_sound (n : Nat) (nonempty : 0 < n)
     have rootUpper := minimum_root_count_upper H roots bound root hConditions hDisjoint hNoCycle hNoFixed
     let certificate := certificates roots rootLower rootUpper
     have satisfied := root_case_assertions_valid H roots certificate.config hConditions hNormalized hDisjoint
-      hNoCycle hNoFixed smaller order root sorted
+      hNoCycle hNoFixed smaller order root sorted lex
     exact False.elim (unsat_compilation_refutes _ (shared_unsat_refutes _
       ((numberFormula_unsat_iff _).mp certificate.sound)) ⟨_,satisfied⟩)
 

@@ -9,6 +9,7 @@ public import AncestorOrderEncoding
 public import RankedEncoding
 public import CycleRefinement
 public import NegativeOnly
+public import RootLexOrdering
 
 @[expose] public section
 
@@ -147,6 +148,9 @@ def degreeRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (Input
 
 def degreeRootFormula (n roots maxCycle fuel faces : Nat) : Std.Sat.CNF Nat :=
   numberFormula (compileSharedAssertions (degreeRootAssertions n roots maxCycle fuel faces))
+
+def lexRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
+  degreeRootAssertions n roots maxCycle fuel faces ++ rootLexAssertions n
 
 /-- Require local SCC rankings at the proper faces where two positive
 roots are held at zero. These witnesses are already constrained by the
@@ -382,7 +386,8 @@ def rootMain (args : List String) : IO UInt32 := do
   let ordered := rest.head? == some "--ordered"
   let degree := rest.head? == some "--degree"
   let pair := rest.head? == some "--pair"
-  let rest := if strong || ordered || degree || pair then rest.drop 1 else rest
+  let lex := rest.head? == some "--lex"
+  let rest := if strong || ordered || degree || pair || lex then rest.drop 1 else rest
   match rest with
   | [dimension, rootCount, maxCycle, fuel, faces, path] =>
     let some n := dimension.toNat? | throw (IO.userError "Expected dimension")
@@ -394,7 +399,8 @@ def rootMain (args : List String) : IO UInt32 := do
       if strong || ordered then
         pure (refinedRootAssertions ordered n roots k depth faceDepth (← readCycleRefinement n file))
       else throw (IO.userError "Refinement requires --strong or --ordered")
-    else pure (if pair then pairRootAssertions n roots k depth faceDepth
+    else pure (if lex then lexRootAssertions n roots k depth faceDepth
+      else if pair then pairRootAssertions n roots k depth faceDepth
       else if degree then degreeRootAssertions n roots k depth faceDepth
       else if ordered then orderedRootAssertions n roots k depth faceDepth
       else if strong then strongRootAssertions n roots k depth faceDepth else rootAssertions n roots k depth faceDepth)
@@ -413,7 +419,7 @@ def rootMain (args : List String) : IO UInt32 := do
     IO.println s!"{formula.numLiterals} variables, {formula.clauses.size} clauses"
     return 0
   | _ =>
-    IO.eprintln "Usage: root_decision [--check|--map] [--refine FILE] [--strong|--ordered|--degree|--pair] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
+    IO.eprintln "Usage: root_decision [--check|--map] [--refine FILE] [--strong|--ordered|--degree|--pair|--lex] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
     return 2
 
 #print axioms degree_root_partition_formula_sound

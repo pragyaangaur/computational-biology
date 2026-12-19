@@ -967,6 +967,81 @@ theorem cooccurring_omitted_source_assertions_valid (G : Network (Fin n))
 def cooccurringRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
   missingRootAssertions n roots maxCycle fuel faces ++ cooccurringOmittedSourceAssertions n
 
+/-- A false positive input or a true negative input at the selected zero-face
+fixed point, with a source omitted from the clamped row's positive inputs. -/
+def omittedBlockerExpression (n : Nat) (v j i : Fin n) : Expr (InputAtom (Fin n)) :=
+  let state := faceAtom [(v,false)] j
+  .and (omittedPositiveSourceExpression n v j)
+    (.or (.and (positiveAtom j i) (.not state)) (.and (negativeAtom j i) state))
+
+theorem omitted_blocker_expression_iff (G : Network (Fin n)) (v j i : Fin n) :
+    (omittedBlockerExpression n v j i).evaluate (assignmentOfNetwork G) = true ↔
+      ((∃ z, G.positive j z) ∧ ¬ G.positive j v) ∧
+      ((G.positive j i ∧ ¬ selectedFace G [(v,false)] j) ∨
+        (G.negative j i ∧ selectedFace G [(v,false)] j)) := by
+  simp [omittedBlockerExpression, Expr.evaluate, Bool.and_eq_true, Bool.or_eq_true,
+    Bool.eq_false_iff, omitted_positive_source_expression_iff, positive_atom_iff, negative_atom_iff, face_atom_iff]
+
+def omittedBlockerAssertions (n : Nat) : List (Expr (InputAtom (Fin n))) :=
+  (List.finRange n).map fun v => Expr.any ((List.finRange n).flatMap fun i =>
+    (List.finRange n).flatMap fun j => (List.finRange n).map fun k =>
+      .and (.constant (decide (j ≠ k))) (.and (omittedBlockerExpression n v j i)
+        (omittedBlockerExpression n v k i)))
+
+theorem omitted_blocker_assertions_valid (G : Network (Fin n))
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G) (noFixed : ∀ x, ¬ fixed G x)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x) :
+    ∀ e ∈ omittedBlockerAssertions n, e.evaluate (assignmentOfNetwork G) = true := by
+  classical
+  intro e member
+  obtain ⟨v,_,rfl⟩ := List.mem_map.mp member
+  let x := selectedFace G [(v,false)]
+  have chosen : FaceChoice G [(v,false)] x := by
+    simpa [x] using selected_face_valid G [v] (fun _ => false) (by simp) noCycle smaller
+  have zeroV : ¬ x v := by
+    intro present
+    have impossible := (chosen.1 v false (by simp)).mp present
+    contradiction
+  have free : ∀ i, i ≠ v → (output G x i ↔ x i) := by
+    intro i different
+    apply chosen.2 i
+    rintro ⟨b,member⟩
+    have same : i = v := by simpa using congrArg Prod.fst (List.mem_singleton.mp member)
+    exact different same
+  have outV : output G x v := by
+    apply Classical.byContradiction
+    intro absent
+    apply noFixed x
+    intro i
+    by_cases same : i = v
+    · subst i
+      exact ⟨fun h => False.elim (absent h),fun h => False.elim (zeroV h)⟩
+    · exact free i same
+  let optional : Fin n → Prop := fun j => (∃ z, G.positive j z) ∧ ¬ G.positive j v
+  let blocker : Fin n → Fin n → Prop := fun i j =>
+    (G.positive j i ∧ ¬ x j) ∨ (G.negative j i ∧ x j)
+  have pair : ∃ i j k, j ≠ k ∧ (optional j ∧ blocker i j) ∧ (optional k ∧ blocker i k) := by
+    apply Classical.byContradiction
+    intro absent
+    have cover : ∀ j i, G.positive j i → optional j ∨ G.positive j v := by
+      intro j i edge
+      by_cases present : G.positive j v
+      · exact Or.inr present
+      · exact Or.inl ⟨⟨i,edge⟩,present⟩
+    have unique : ∀ i j k, optional j → optional k → blocker i j → blocker i k → j = k := by
+      intro i j k oj ok bj bk
+      by_contra different
+      exact absent ⟨i,j,k,different,⟨oj,bj⟩,⟨ok,bk⟩⟩
+    obtain ⟨y,h⟩ := isolated_optional_blockers_fixed G v x zeroV outV free optional cover unique disjoint noCycle smaller
+    exact noFixed y h
+  simpa [Expr.any_evaluate, List.any_eq_true, Expr.evaluate,
+    omitted_blocker_expression_iff, optional, blocker, x] using pair
+
+def blockerRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
+  (cooccurringRootAssertions n roots maxCycle fuel faces ++
+    ((List.finRange n).flatMap fun v => symbolicFace n [v] (fun _ => false))) ++ omittedBlockerAssertions n
+
 def missingParityRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
   parityRootAssertions n roots maxCycle fuel faces ++ twoMissingPositiveRowAssertions n
 
@@ -1234,7 +1309,8 @@ def rootMain (args : List String) : IO UInt32 := do
   let missing := rest.head? == some "--missing-sources"
   let missingParity := rest.head? == some "--missing-parity"
   let cooccurring := rest.head? == some "--cooccurring-sources"
-  let rest := if strong || ordered || degree || pair || lex || compact || counter || exactReach || rootFaces || singletonFaces || source || state || activation || union || sink || sinkUnion || sourceThree || sourceThreeUnion || parity || missing || missingParity || cooccurring then rest.drop 1 else rest
+  let blockers := rest.head? == some "--omitted-blockers"
+  let rest := if strong || ordered || degree || pair || lex || compact || counter || exactReach || rootFaces || singletonFaces || source || state || activation || union || sink || sinkUnion || sourceThree || sourceThreeUnion || parity || missing || missingParity || cooccurring || blockers then rest.drop 1 else rest
   match rest with
   | [dimension, rootCount, maxCycle, fuel, faces, path] =>
     let some n := dimension.toNat? | throw (IO.userError "Expected dimension")
@@ -1242,7 +1318,8 @@ def rootMain (args : List String) : IO UInt32 := do
     let some k := maxCycle.toNat? | throw (IO.userError "Expected maximum cycle length")
     let some depth := fuel.toNat? | throw (IO.userError "Expected positive reachability depth")
     let some faceDepth := faces.toNat? | throw (IO.userError "Expected face depth")
-    let assertions := if cooccurring then cooccurringRootAssertions n roots k depth faceDepth
+    let assertions := if blockers then blockerRootAssertions n roots k depth faceDepth
+      else if cooccurring then cooccurringRootAssertions n roots k depth faceDepth
       else if missingParity then missingParityRootAssertions n roots k depth faceDepth
       else if missing then missingRootAssertions n roots k depth faceDepth
       else if parity then parityRootAssertions n roots k depth faceDepth
@@ -1265,7 +1342,7 @@ def rootMain (args : List String) : IO UInt32 := do
       else if ordered then orderedRootAssertions n roots k depth faceDepth
       else if strong then strongRootAssertions n roots k depth faceDepth else rootAssertions n roots k depth faceDepth
     let assertions ← if let some file := refinementPath then
-      if strong || ordered || compact || sink || sourceThree || sinkUnion || parity || missing || missingParity || cooccurring then
+      if strong || ordered || compact || sink || sourceThree || sinkUnion || parity || missing || missingParity || cooccurring || blockers then
         pure (assertions ++ refinementAssertions (← readCycleRefinement n file))
       else throw (IO.userError "Refinement is unavailable for this formula variant")
     else pure assertions
@@ -1287,7 +1364,7 @@ def rootMain (args : List String) : IO UInt32 := do
     IO.println s!"{formula.numLiterals} variables, {formula.clauses.size} clauses"
     return 0
   | _ =>
-    IO.eprintln "Usage: root_decision [--check|--map] [--refine FILE] [--split MASK] [--strong|--ordered|--degree|--pair|--lex|--compact|--counter|--exact|--root-faces|--singleton-faces|--source|--state-ranks|--activation-ranks|--union-ranks|--sink|--sink-union|--source-three|--source-three-union|--parity-closure|--missing-sources|--missing-parity|--cooccurring-sources] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
+    IO.eprintln "Usage: root_decision [--check|--map] [--refine FILE] [--split MASK] [--strong|--ordered|--degree|--pair|--lex|--compact|--counter|--exact|--root-faces|--singleton-faces|--source|--state-ranks|--activation-ranks|--union-ranks|--sink|--sink-union|--source-three|--source-three-union|--parity-closure|--missing-sources|--missing-parity|--cooccurring-sources|--omitted-blockers] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
     return 2
 
 #print axioms degree_root_partition_formula_sound

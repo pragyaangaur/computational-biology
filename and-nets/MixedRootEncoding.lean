@@ -30,6 +30,7 @@ inductive RootCaseVariant (n : Nat) where
   | missing
   | missingParity
   | cooccurring
+  | blockers
   | twoTargetSource
   | twoTargetOneMask
   | refinedStrong (refinement : CycleRefinement n)
@@ -74,6 +75,7 @@ def rootCaseAssertions (n roots : Nat) (config : RootCaseConfig n) : List (Expr 
   | .missing => missingRootAssertions n roots config.maxCycle config.fuel config.faces
   | .missingParity => missingParityRootAssertions n roots config.maxCycle config.fuel config.faces
   | .cooccurring => cooccurringRootAssertions n roots config.maxCycle config.fuel config.faces
+  | .blockers => blockerRootAssertions n roots config.maxCycle config.fuel config.faces
   | .twoTargetSource => sourceRootAssertions n roots config.maxCycle config.fuel config.faces ++
       (if roots+2 = n then [.not (lastNonrootPositiveInput n roots)] else [])
   | .twoTargetOneMask => sourceRootAssertions n roots config.maxCycle config.fuel config.faces ++
@@ -306,6 +308,15 @@ theorem root_case_assertions_valid (G : Network (Fin n)) (roots : Nat) (config :
     rcases List.mem_append.mp belongs with base | extra
     · exact missingValid expression base
     · exact cooccurring_omitted_source_assertions_valid G disjoint noCycle noFixed smaller expression extra
+  have blockerValid : ∀ expression ∈ blockerRootAssertions n roots config.maxCycle config.fuel config.faces,
+      expression.evaluate (assignmentOfNetwork G) = true := by
+    intro expression belongs
+    rcases List.mem_append.mp belongs with base | extra
+    · rcases List.mem_append.mp base with original | face
+      · exact cooccurringValid expression original
+      · obtain ⟨v,_,member⟩ := List.mem_flatMap.mp face
+        exact symbolic_face_valid G [v] (fun _ => false) (by simp) noCycle noFixed smaller expression member
+    · exact omitted_blocker_assertions_valid G disjoint noCycle noFixed smaller expression extra
   intro e member
   unfold rootCaseAssertions at member
   cases h : config.variant with
@@ -350,6 +361,7 @@ theorem root_case_assertions_valid (G : Network (Fin n)) (roots : Nat) (config :
   | missing => exact missingValid e (by simpa [h] using member)
   | missingParity => exact missingParityValid e (by simpa [h] using member)
   | cooccurring => exact cooccurringValid e (by simpa [h] using member)
+  | blockers => exact blockerValid e (by simpa [h] using member)
   | sourceThreeUnion =>
     simp only [h,sourceThreeUnionRootAssertions,List.mem_append] at member
     rcases member with (base | three) | universal

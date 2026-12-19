@@ -7,14 +7,17 @@ public import SinglePositiveTarget
 
 namespace AndNet
 
-/-- A row's positive inputs can be preserved while extending its zero-face
-fixed point if every other positive source is optional and every row has at
-most one signed incoming edge from optional sources. -/
-theorem isolated_optional_sources_fixed (G : Network (Fin n)) (v : Fin n)
+/-- A row's positive inputs can be preserved while extending a zero-face
+fixed point if no row has two blocking literals from optional positive sources
+at that fixed point. -/
+theorem isolated_optional_blockers_fixed (G : Network (Fin n)) (v : Fin n)
+    (x : Fin n → Prop) (zeroV : ¬ x v) (outV : output G x v)
+    (freeX : ∀ i, i ≠ v → (output G x i ↔ x i))
     (optional : Fin n → Prop)
     (cover : ∀ j i, G.positive j i → optional j ∨ G.positive j v)
     (unique : ∀ i j k, optional j → optional k →
-      (G.positive j i ∨ G.negative j i) → (G.positive k i ∨ G.negative k i) → j = k)
+      ((G.positive j i ∧ ¬ x j) ∨ (G.negative j i ∧ x j)) →
+      ((G.positive k i ∧ ¬ x k) ∨ (G.negative k i ∧ x k)) → j = k)
     (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
     (noCycle : NoDerivativeNegativeCycle G)
     (smaller : ∀ m, m < n → ∀ H : Network (Fin m),
@@ -23,18 +26,6 @@ theorem isolated_optional_sources_fixed (G : Network (Fin n)) (v : Fin n)
   by_cases found : ∃ x, fixed G x
   · exact found
   · exfalso
-    obtain ⟨x,clamped,freeX⟩ := finite_face_fixed G (fun i => i = v) (fun _ => False)
-      ⟨v,rfl⟩ noCycle smaller
-    have zeroV : ¬ x v := fun trueV => (clamped v rfl).mp trueV
-    have outV : output G x v := by
-      apply Classical.byContradiction
-      intro absent
-      apply found
-      refine ⟨x,fun i => ?_⟩
-      by_cases eq : i = v
-      · subst i
-        exact ⟨fun h => False.elim (absent h),fun h => False.elim (zeroV h)⟩
-      · exact freeX i eq
     let active : Fin n → Prop := fun i => G.positive i v ∨ (optional i ∧ x i)
     have activeTrue : ∀ i, active i → x i := by
       rintro i (positive | ⟨_,trueI⟩)
@@ -151,12 +142,16 @@ theorem isolated_optional_sources_fixed (G : Network (Fin n)) (v : Fin n)
                 refine ⟨positive,?_,?_⟩
                 · intro k ne other
                   rcases cover k i other with opt | input
-                  · exact False.elim (ne (unique i k j opt optJ (Or.inl other) (Or.inl positive)))
+                  · by_cases trueK : x k
+                    · exact Or.inr ⟨opt,trueK⟩
+                    · exact False.elim (ne (unique i k j opt optJ (Or.inl ⟨other,trueK⟩)
+                        (Or.inl ⟨positive,trueJ⟩)))
                   · exact Or.inl input
                 · intro k ne negative present
-                  rcases present with input | ⟨opt,_⟩
+                  rcases present with input | ⟨opt,trueK⟩
                   · exact outY.2 k negative (yP k input)
-                  · exact ne (unique i k j opt optJ (Or.inr negative) (Or.inl positive))
+                  · exact ne (unique i k j opt optJ (Or.inr ⟨negative,trueK⟩)
+                        (Or.inl ⟨positive,trueJ⟩))
               have step : edge j i := Or.inl ⟨localArc,
                 ⟨fun h => False.elim (trueJ h),fun h => False.elim (zeroI h)⟩⟩
               exact reachable (Reach.trans reachesJ (Reach.cons step (Reach.refl i)))
@@ -170,9 +165,9 @@ theorem isolated_optional_sources_fixed (G : Network (Fin n)) (v : Fin n)
             · obtain ⟨k,opt,neg,trueK⟩ := optBlock
               refine ⟨k,neg,trueK,outY.2 k neg,?_⟩
               intro t present negativeT
-              rcases present with input | ⟨other,_⟩
+              rcases present with input | ⟨other,trueT⟩
               · exact False.elim (outY.2 t negativeT (yP t input))
-              · exact unique i t k other opt (Or.inr negativeT) (Or.inr neg)
+              · exact unique i t k other opt (Or.inr ⟨negativeT,trueT⟩) (Or.inr ⟨neg,trueK⟩)
             · refine ⟨j,negative,trueX,outY.2 j negative,?_⟩
               intro t present negativeT
               rcases present with input | ⟨opt,trueT⟩
@@ -210,6 +205,34 @@ theorem isolated_optional_sources_fixed (G : Network (Fin n)) (v : Fin n)
             have step : edge j i := Or.inr ⟨localArc,
               ⟨fun h => False.elim (falseX h),fun h => False.elim (h trueX)⟩⟩
             exact reachable (Reach.trans reachesJ (Reach.cons step (Reach.refl i)))
+
+/-- The state-independent condition is a consequence of blocker uniqueness. -/
+theorem isolated_optional_sources_fixed (G : Network (Fin n)) (v : Fin n)
+    (optional : Fin n → Prop)
+    (cover : ∀ j i, G.positive j i → optional j ∨ G.positive j v)
+    (unique : ∀ i j k, optional j → optional k →
+      (G.positive j i ∨ G.negative j i) → (G.positive k i ∨ G.negative k i) → j = k)
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m),
+      NoDerivativeNegativeCycle H → ∃ x, fixed H x) : ∃ x, fixed G x := by
+  classical
+  obtain ⟨x,clamped,freeX⟩ := finite_face_fixed G (fun i => i = v) (fun _ => False)
+    ⟨v,rfl⟩ noCycle smaller
+  have zeroV : ¬ x v := fun trueV => (clamped v rfl).mp trueV
+  by_cases outV : output G x v
+  · apply isolated_optional_blockers_fixed G v x zeroV outV freeX optional cover _ disjoint noCycle smaller
+    intro i j k oj ok bj bk
+    have ej : G.positive j i ∨ G.negative j i := bj.elim (fun h => Or.inl h.1) (fun h => Or.inr h.1)
+    have ek : G.positive k i ∨ G.negative k i := bk.elim (fun h => Or.inl h.1) (fun h => Or.inr h.1)
+    exact unique i j k oj ok ej ek
+  · refine ⟨x,fun i => ?_⟩
+    by_cases eq : i = v
+    · subst i
+      exact ⟨fun h => False.elim (outV h),fun h => False.elim (zeroV h)⟩
+    · exact freeX i eq
+
+#print axioms isolated_optional_blockers_fixed
 
 /-- A row containing all but at most one positive source satisfies the
 optional-source condition with a singleton optional set. -/

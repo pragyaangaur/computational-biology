@@ -1,4 +1,4 @@
-"""Report completed dimension-ten anchor cases, including exhaustive triangle splits."""
+"""Report completed anchor cases, including dimension-ten triangle splits."""
 import json
 from pathlib import Path
 
@@ -6,16 +6,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 
 
-def checked(path):
-    records = json.loads(path.read_text())
+def checked(path, dimension):
+    records = json.loads(path.read_text()) if path.exists() else []
     return [record for record in records
-            if record['dimension'] == 10 and
+            if record['dimension'] == dimension and
             record.get('lean_checker', '').startswith('LRAT certificate verified (')]
 
 
 def covered_cases():
-    whole = checked(ROOT / 'certificates-10-partial.json')
-    split = checked(ROOT / 'certificates-10-triangle-subcases.json')
+    whole = checked(ROOT / 'certificates-10-partial.json', 10)
+    split = checked(ROOT / 'certificates-10-triangle-subcases.json', 10)
     complete = set()
     for record in whole:
         k, d = record['length'], record['distance']
@@ -48,11 +48,24 @@ def covered_cases():
     return complete
 
 
-if __name__ == '__main__':
-    all_cases = {(k, d) for k in range(2, 10) for d in range(1, k)}
-    complete = covered_cases()
+def whole_case_coverage(dimension):
+    complete = set()
+    for record in checked(ROOT / f'certificates-{dimension}-partial.json', dimension):
+        assert record.get('anchor_external_degree') is None
+        assert record.get('anchor_external_inputs') is None
+        assert record.get('anchor_sign') is None
+        complete.add((record['length'], record['distance']))
+    return complete
+
+
+def report(dimension, complete):
+    all_cases = {(k, d) for k in range(2, dimension) for d in range(1, k)}
     assert complete <= all_cases
-    print(json.dumps({'checked_whole_cases': len(complete),
-                      'total_cases': len(all_cases),
-                      'remaining': sorted(all_cases - complete),
-                      'dimension_10_excluded': complete == all_cases}))
+    return {'dimension': dimension, 'checked_whole_cases': len(complete),
+            'total_cases': len(all_cases), 'remaining': sorted(all_cases - complete),
+            'excluded_as_minimum': complete == all_cases}
+
+
+if __name__ == '__main__':
+    print(json.dumps(report(10, covered_cases())))
+    print(json.dumps(report(11, whole_case_coverage(11))))

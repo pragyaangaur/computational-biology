@@ -101,7 +101,7 @@ def structured_cycles(n, base, max_cycle=None, signed=False):
         yield from visit([start])
 
 
-def build(n, minimal=True, faces=0, enhanced=False, max_cycle=None, copies=None, reduce=False, anchor=None, near=None, distance=0, local_rank=False, base=None, anchor_sign=None, signature=False, feedback=None, bad_anchor=False, switch_unary=False, shortest_anchor=False, context_reduce=False, positive_closure=False, positive_order=False, collapsed=False, ancestor_order=False, positive_roots=None, positive_classes=None, symbolic_faces=False, face_closure=False, anchored_collapsed=False, face_rank=False, multi_zero_closure=False, all_zero_faces=False, descendant_closure=False, zero_face_order=False, collapsed_zero_faces=False, anchor_external_order=False, anchor_external_degree=None, anchor_faces=False, anchor_complement_faces=False, triangle_min_degree=False):
+def build(n, minimal=True, faces=0, enhanced=False, max_cycle=None, copies=None, reduce=False, anchor=None, near=None, distance=0, local_rank=False, base=None, anchor_sign=None, signature=False, feedback=None, bad_anchor=False, switch_unary=False, shortest_anchor=False, context_reduce=False, positive_closure=False, positive_order=False, collapsed=False, ancestor_order=False, positive_roots=None, positive_classes=None, symbolic_faces=False, face_closure=False, anchored_collapsed=False, face_rank=False, multi_zero_closure=False, all_zero_faces=False, descendant_closure=False, zero_face_order=False, collapsed_zero_faces=False, anchor_external_order=False, anchor_external_degree=None, anchor_faces=False, anchor_complement_faces=False, triangle_min_degree=False, anchor_external_inputs=None):
     cnf = CNF()
     p = [[cnf.var() for _ in range(n)] for _ in range(n)]
     m = [[cnf.var() for _ in range(n)] for _ in range(n)]
@@ -421,6 +421,10 @@ def build(n, minimal=True, faces=0, enhanced=False, max_cycle=None, copies=None,
         assert anchor is not None and minimal and anchor_external_degree in ("unary", "multiple")
         multiple = cnf.unary_count(edge[anchor[0]])[1]
         cnf.add(multiple if anchor_external_degree == "multiple" else -multiple)
+    if anchor_external_inputs is not None:
+        assert anchor is not None and anchor_external_inputs in ("negative-only", "has-positive")
+        has_positive = cnf.either(p[anchor[0]])
+        cnf.add(has_positive if anchor_external_inputs == "has-positive" else -has_positive)
     if anchor_external_order:
         assert anchor is not None
         k,d = anchor
@@ -568,7 +572,8 @@ if __name__ == '__main__':
     parser.add_argument('--anchor-faces',action='store_true')
     parser.add_argument('--anchor-complement-faces',action='store_true')
     parser.add_argument('--triangle-min-degree',action='store_true')
+    parser.add_argument('--anchor-external-inputs',choices=['negative-only','has-positive'])
     args=parser.parse_args()
-    cnf=build(args.n,not args.general,args.faces,args.enhanced,args.max_cycle,args.copies,args.reduce,args.anchor,json.loads(args.near.read_text())['rows'] if args.near else None,args.distance,args.local_rank,args.base,args.anchor_sign,args.signature,args.feedback,args.bad_anchor,args.switch_unary,args.shortest_anchor,args.context_reduce,args.positive_closure,args.positive_order,args.collapsed,args.ancestor_order,args.positive_roots,args.positive_classes,args.symbolic_faces,args.face_closure,args.anchored_collapsed,args.face_rank,args.multi_zero_closure,args.all_zero_faces,args.descendant_closure,args.zero_face_order,args.collapsed_zero_faces,args.anchor_external_order,args.anchor_external_degree,args.anchor_faces,args.anchor_complement_faces,args.triangle_min_degree)
+    cnf=build(args.n,not args.general,args.faces,args.enhanced,args.max_cycle,args.copies,args.reduce,args.anchor,json.loads(args.near.read_text())['rows'] if args.near else None,args.distance,args.local_rank,args.base,args.anchor_sign,args.signature,args.feedback,args.bad_anchor,args.switch_unary,args.shortest_anchor,args.context_reduce,args.positive_closure,args.positive_order,args.collapsed,args.ancestor_order,args.positive_roots,args.positive_classes,args.symbolic_faces,args.face_closure,args.anchored_collapsed,args.face_rank,args.multi_zero_closure,args.all_zero_faces,args.descendant_closure,args.zero_face_order,args.collapsed_zero_faces,args.anchor_external_order,args.anchor_external_degree,args.anchor_faces,args.anchor_complement_faces,args.triangle_min_degree,args.anchor_external_inputs)
     cnf.write(args.output)
     print(f'{args.n}: {cnf.variables} variables, {len(cnf.clauses)} clauses')

@@ -36,7 +36,7 @@ jobs:
           python3 - <<'PYCODE'
           import json, os
           cases = json.loads(os.environ['INPUT_CASES'])
-          assert all(c[0] in ('base','minimum','anchor','internal','root','strong','strong-root','ordered-root','degree-root','pair-root','lex-root','compact-root','counter-root','exact-root','face-root','singleton-root','source-root','state-root','activation-root','union-root','sink-root','sink-union-root','source-three-root','source-three-union-root','split-source-root','split-state-root','expanded','ranked','ranked-anchor','ordered-anchor','compact-anchor','ranked-internal') and all(type(v) is int and v >= 0 for v in c[1:]) for c in cases)
+          assert all(c[0] in ('base','minimum','anchor','internal','root','strong','strong-root','ordered-root','degree-root','pair-root','lex-root','compact-root','counter-root','exact-root','face-root','singleton-root','source-root','state-root','activation-root','union-root','sink-root','sink-union-root','source-three-root','source-three-union-root','parity-root','split-source-root','split-state-root','expanded','ranked','ranked-anchor','ordered-anchor','compact-anchor','ranked-internal') and all(type(v) is int and v >= 0 for v in c[1:]) for c in cases)
           cases = [{'label':'-'.join(map(str,c)), 'args':' '.join(map(str,c))} for c in cases]
           with open(os.environ['GITHUB_OUTPUT'],'a') as f:
               f.write('cases=' + json.dumps(cases) + '\n')
@@ -108,6 +108,9 @@ jobs:
             flag=--source
             if [ "${args[0]}" = split-state-root ]; then flag=--state-ranks; fi
             args=(--split "${args[6]}" "$flag" "${args[@]:1:5}")
+          elif [ "${args[0]}" = parity-root ]; then
+            generator=.lake/build/bin/root_decision
+            args=(--parity-closure "${args[@]:1}")
           elif [ "${args[0]}" = source-three-root ]; then
             generator=.lake/build/bin/root_decision
             args=(--source-three "${args[@]:1}")

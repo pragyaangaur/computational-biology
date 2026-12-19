@@ -26,6 +26,7 @@ inductive RootCaseVariant (n : Nat) where
   | sinkUnion
   | sourceThree
   | sourceThreeUnion
+  | parityClosure
   | twoTargetSource
   | twoTargetOneMask
   | refinedStrong (refinement : CycleRefinement n)
@@ -59,6 +60,7 @@ def rootCaseAssertions (n roots : Nat) (config : RootCaseConfig n) : List (Expr 
   | .sinkUnion => sinkUnionRootAssertions n roots config.maxCycle config.fuel config.faces
   | .sourceThree => sourceThreeRootAssertions n roots config.maxCycle config.fuel config.faces
   | .sourceThreeUnion => sourceThreeUnionRootAssertions n roots config.maxCycle config.fuel config.faces
+  | .parityClosure => parityRootAssertions n roots config.maxCycle config.fuel config.faces
   | .twoTargetSource => sourceRootAssertions n roots config.maxCycle config.fuel config.faces ++
       (if roots+2 = n then [.not (lastNonrootPositiveInput n roots)] else [])
   | .twoTargetOneMask => sourceRootAssertions n roots config.maxCycle config.fuel config.faces ++
@@ -252,6 +254,14 @@ theorem root_case_assertions_valid (G : Network (Fin n)) (roots : Nat) (config :
     rcases List.mem_append.mp belongs with base | extra
     · exact unionValid expression base
     · exact two_positive_sink_assertions_valid G roots root conditions disjoint noCycle noFixed smaller expression extra
+  have threeValid : ∀ expression ∈ sourceThreeRootAssertions n roots config.maxCycle config.fuel config.faces,
+      expression.evaluate (assignmentOfNetwork G) = true := by
+    intro expression belongs
+    simp only [sourceThreeRootAssertions,List.mem_append] at belongs
+    rcases belongs with (base | three) | universal
+    · exact sinkValid expression base
+    · exact three_positive_source_assertions_valid G conditions disjoint noCycle noFixed smaller expression three
+    · exact no_universal_positive_row_assertions_valid G disjoint noCycle noFixed smaller expression universal
   intro e member
   unfold rootCaseAssertions at member
   cases h : config.variant with
@@ -291,12 +301,12 @@ theorem root_case_assertions_valid (G : Network (Fin n)) (roots : Nat) (config :
   | unionRanks => exact unionValid e (by simpa [h] using member)
   | sink => exact sinkValid e (by simpa [h] using member)
   | sinkUnion => exact sinkUnionValid e (by simpa [h] using member)
-  | sourceThree =>
-    simp only [h,sourceThreeRootAssertions,List.mem_append] at member
-    rcases member with (base | three) | universal
-    · exact sinkValid e base
-    · exact three_positive_source_assertions_valid G conditions disjoint noCycle noFixed smaller e three
-    · exact no_universal_positive_row_assertions_valid G disjoint noCycle noFixed smaller e universal
+  | sourceThree => exact threeValid e (by simpa [h] using member)
+  | parityClosure =>
+    simp only [h,parityRootAssertions] at member
+    rcases List.mem_append.mp member with base | extra
+    · exact threeValid e base
+    · exact compactValid _ (root_parity_assertions_valid G roots disjoint noCycle) e extra
   | sourceThreeUnion =>
     simp only [h,sourceThreeUnionRootAssertions,List.mem_append] at member
     rcases member with (base | three) | universal

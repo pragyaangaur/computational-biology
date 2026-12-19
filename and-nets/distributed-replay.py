@@ -20,7 +20,7 @@ BINS = ROOT / '.lake/build/bin'
 ROOT_FLAGS = {
     'root': [], 'strong-root': ['--strong'], 'ordered-root': ['--ordered'],
     'degree-root': ['--degree'], 'pair-root': ['--pair'], 'lex-root': ['--lex'],
-    'compact-root': ['--compact'], 'counter-root': ['--counter'], 'exact-root': ['--exact'], 'face-root': ['--root-faces'], 'singleton-root': ['--singleton-faces'], 'source-root': ['--source'], 'state-root': ['--state-ranks'], 'activation-root': ['--activation-ranks'], 'union-root': ['--union-ranks'], 'sink-root': ['--sink'], 'sink-union-root': ['--sink-union'], 'source-three-root': ['--source-three'], 'source-three-union-root': ['--source-three-union'],
+    'compact-root': ['--compact'], 'counter-root': ['--counter'], 'exact-root': ['--exact'], 'face-root': ['--root-faces'], 'singleton-root': ['--singleton-faces'], 'source-root': ['--source'], 'state-root': ['--state-ranks'], 'activation-root': ['--activation-ranks'], 'union-root': ['--union-ranks'], 'sink-root': ['--sink'], 'sink-union-root': ['--sink-union'], 'source-three-root': ['--source-three'], 'source-three-union-root': ['--source-three-union'], 'parity-root': ['--parity-closure'],
     'refined-strong-root': ['--strong'], 'refined-ordered-root': ['--ordered'],
     'refined-compact-root': ['--compact'],
 }

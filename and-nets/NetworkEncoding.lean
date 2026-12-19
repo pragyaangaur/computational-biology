@@ -23,6 +23,7 @@ inductive InputAtom (V : Type) where
   | activationColor (data : V × Option V) (bound : Nat) (vertex : V)
   | unionRank (data : List (V × Option V)) (bound : Nat) (vertex : V) (threshold : Nat)
   | unionColor (data : List (V × Option V)) (bound : Nat) (vertex : V)
+  | unionReach (data : List (V × Option V)) (source target : V) (parity : Bool)
   deriving DecidableEq, Hashable
 
 def networkOfAssignment (assignment : InputAtom V → Bool) : Network V where
@@ -78,6 +79,9 @@ noncomputable def assignmentOfNetwork (G : Network V) : InputAtom V → Bool := 
     | .activationColor data bound i => (selectedActivationRanking G data bound).2 i
     | .unionRank data bound i threshold => decide ((selectedUnionRanking G data bound).1 i ≤ threshold)
     | .unionColor data bound i => (selectedUnionRanking G data bound).2 i
+    | .unionReach data source target parity => decide (SignedWalk
+        (positiveLocal G (unionActivationState G data)) (negativeLocal G (unionActivationState G data))
+        source target parity)
 
 theorem assignment_network_inverse (G : Network V) : networkOfAssignment (assignmentOfNetwork G) = G := by
   classical

@@ -14,6 +14,7 @@ public import SinglePositiveSource
 public import SinglePositiveSink
 public import TwoPositiveSources
 public import ActivationCoverage
+public import ParityClosureEncoding
 public import RootLexOrdering
 public import ExprSimplification
 public import RootCounters
@@ -290,7 +291,7 @@ theorem root_known_value_valid (G : Network (Fin n)) (roots : Nat)
           decide (if ancestors then Reach G.positive j target else G.negative j target)) sources
         omega
       · contradiction
-  | unionRank _ _ _ _ | unionColor _ _ _ | activationRank _ _ _ _ | activationColor _ _ _ | face _ _ | faceRank _ _ _ _ | faceColor _ _ _ => contradiction
+  | unionReach _ _ _ _ | unionRank _ _ _ _ | unionColor _ _ _ | activationRank _ _ _ _ | activationColor _ _ _ | face _ _ | faceRank _ _ _ _ | faceColor _ _ _ => contradiction
 
 def compactAssertions (n roots : Nat) (base : List (Expr (InputAtom (Fin n)))) : List (Expr (InputAtom (Fin n))) :=
   (base.map (Expr.simplifyWith (rootKnownValue roots))).filter
@@ -857,6 +858,9 @@ def sourceThreeRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (
 def sourceThreeUnionRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
   sinkUnionRootAssertions n roots maxCycle fuel faces ++ threePositiveSourceAssertions n ++ noUniversalPositiveRowAssertions n
 
+def parityRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
+  sourceThreeRootAssertions n roots maxCycle fuel faces ++ compactAssertions n roots (rootParityAssertions n roots)
+
 /-- Two Boolean predicates partition a root-count case by the last vertex's
 positive indegree and whether it receives a positive arc from a nonroot. -/
 def lastPositiveInputs (n : Nat) : List (Expr (InputAtom (Fin n))) :=
@@ -1117,7 +1121,8 @@ def rootMain (args : List String) : IO UInt32 := do
   let sinkUnion := rest.head? == some "--sink-union"
   let sourceThree := rest.head? == some "--source-three"
   let sourceThreeUnion := rest.head? == some "--source-three-union"
-  let rest := if strong || ordered || degree || pair || lex || compact || counter || exactReach || rootFaces || singletonFaces || source || state || activation || union || sink || sinkUnion || sourceThree || sourceThreeUnion then rest.drop 1 else rest
+  let parity := rest.head? == some "--parity-closure"
+  let rest := if strong || ordered || degree || pair || lex || compact || counter || exactReach || rootFaces || singletonFaces || source || state || activation || union || sink || sinkUnion || sourceThree || sourceThreeUnion || parity then rest.drop 1 else rest
   match rest with
   | [dimension, rootCount, maxCycle, fuel, faces, path] =>
     let some n := dimension.toNat? | throw (IO.userError "Expected dimension")
@@ -1131,7 +1136,8 @@ def rootMain (args : List String) : IO UInt32 := do
       else if strong || ordered then
         pure (refinedRootAssertions ordered n roots k depth faceDepth (← readCycleRefinement n file))
       else throw (IO.userError "Refinement requires --strong, --ordered or --compact")
-    else pure (if sourceThreeUnion then sourceThreeUnionRootAssertions n roots k depth faceDepth
+    else pure (if parity then parityRootAssertions n roots k depth faceDepth
+      else if sourceThreeUnion then sourceThreeUnionRootAssertions n roots k depth faceDepth
       else if sourceThree then sourceThreeRootAssertions n roots k depth faceDepth
       else if sinkUnion then sinkUnionRootAssertions n roots k depth faceDepth
       else if sink then sinkRootAssertions n roots k depth faceDepth
@@ -1167,7 +1173,7 @@ def rootMain (args : List String) : IO UInt32 := do
     IO.println s!"{formula.numLiterals} variables, {formula.clauses.size} clauses"
     return 0
   | _ =>
-    IO.eprintln "Usage: root_decision [--check|--map] [--refine FILE] [--split MASK] [--strong|--ordered|--degree|--pair|--lex|--compact|--counter|--exact|--root-faces|--singleton-faces|--source|--state-ranks|--activation-ranks|--union-ranks|--sink|--sink-union|--source-three|--source-three-union] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
+    IO.eprintln "Usage: root_decision [--check|--map] [--refine FILE] [--split MASK] [--strong|--ordered|--degree|--pair|--lex|--compact|--counter|--exact|--root-faces|--singleton-faces|--source|--state-ranks|--activation-ranks|--union-ranks|--sink|--sink-union|--source-three|--source-three-union|--parity-closure] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
     return 2
 
 #print axioms degree_root_partition_formula_sound

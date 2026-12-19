@@ -249,6 +249,7 @@ def replayRootCase (n roots : Nat) (parts : List String) : IO (Option (RootCaseC
         | "sink-union-root" => some .sinkUnion
         | "source-three-root" => some .sourceThree
         | "source-three-union-root" => some .sourceThreeUnion
+        | "parity-root" => some .parityClosure
         | _ => none
       pure (mode,maxCycle,fuel,faces,path,variant)
     | [mode,maxCycle,fuel,faces,refinementPath,path] => do

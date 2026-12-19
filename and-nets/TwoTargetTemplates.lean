@@ -303,6 +303,213 @@ theorem sorted_two_target_template_exists (G : Network (Fin n)) (size : 2 ≤ n)
       · have absent : ¬ G.positive j i := fun present => by have := (shape j i present).2; omega
         simp [TargetTemplate.positive,before,targetZero,targetOne,absent]
 
+/-- Enumerate every admissible choice of the three group boundaries. -/
+def targetTemplates (n : Nat) : List TargetTemplate :=
+  (((List.range (n+1)).flatMap fun first => (List.range (n+1)).flatMap fun second =>
+    (List.range (n+1)).map fun third => (⟨first,second,third⟩ : TargetTemplate))).filter
+      (fun template => decide (2 ≤ template.first ∧ template.first+2 ≤ template.second ∧
+        template.second+2 ≤ template.third ∧ template.third ≤ n))
+
+theorem target_template_mem (n : Nat) (template : TargetTemplate) :
+    template ∈ targetTemplates n ↔ template.valid n := by
+  rcases template with ⟨first,second,third⟩
+  constructor
+  · intro member
+    exact of_decide_eq_true (List.mem_filter.mp member).2
+  · intro valid
+    change 2 ≤ first ∧ first+2 ≤ second ∧ second+2 ≤ third ∧ third ≤ n at valid
+    obtain ⟨lower,FS,ST,upper⟩ := valid
+    apply List.mem_filter.mpr
+    refine ⟨List.mem_flatMap.mpr ⟨first,List.mem_range.mpr (by omega),
+      List.mem_flatMap.mpr ⟨second,List.mem_range.mpr (by omega),
+        List.mem_map.mpr ⟨third,List.mem_range.mpr (by omega),rfl⟩⟩⟩,?_⟩
+    exact decide_eq_true ⟨lower,FS,ST,upper⟩
+
+theorem template_positive_shape (template : TargetTemplate) (j i : Fin n)
+    (edge : template.positive j i = true) : 2 ≤ j.val ∧ i.val < 2 := by
+  constructor
+  · by_cases before : j.val < 2
+    · simp [TargetTemplate.positive,before] at edge
+    · omega
+  · by_cases after : i.val < 2
+    · exact after
+    · have notZero : i.val ≠ 0 := by omega
+      have notOne : i.val ≠ 1 := by omega
+      by_cases before : j.val < 2 <;> simp [TargetTemplate.positive,before,notZero,notOne] at edge
+
+theorem template_positive_reach_iff (G : Network (Fin n)) (template : TargetTemplate)
+    (matches : ∀ j i, G.positive j i ↔ template.positive j i = true) (j i : Fin n) :
+    Reach G.positive j i ↔ j = i ∨ G.positive j i := by
+  constructor
+  · intro path
+    rcases Reach.last_or_same path with same | ⟨k,pre,edge⟩
+    · exact Or.inl same
+    · rcases Reach.last_or_same pre with equal | ⟨t,_,previous⟩
+      · subst k
+        exact Or.inr edge
+      · have first := (template_positive_shape template k i ((matches k i).mp edge)).1
+        have second := (template_positive_shape template t k ((matches t k).mp previous)).2
+        omega
+  · rintro (rfl | edge)
+    · exact Reach.refl _
+    · exact Reach.cons edge (Reach.refl _)
+
+/-- Every positive edge and every positive ancestor is known in a template. -/
+def targetTemplateKnownValue (template : TargetTemplate) : InputAtom (Fin n) → Option Bool
+  | .pos j i => some (template.positive j i)
+  | .neg j i => if j = i then some false else none
+  | .ancestor j i => some ((j == i) || template.positive j i)
+  | _ => none
+
+theorem target_template_known_value_valid (G : Network (Fin n)) (template : TargetTemplate)
+    (matches : ∀ j i, G.positive j i ↔ template.positive j i = true)
+    (conditions : FiniteMinimalConditions G) :
+    ∀ atom value, targetTemplateKnownValue template atom = some value → assignmentOfNetwork G atom = value := by
+  classical
+  intro atom value known
+  cases atom with
+  | pos j i =>
+    simp only [targetTemplateKnownValue,Option.some.injEq] at known
+    subst value
+    apply Bool.eq_iff_iff.mpr
+    simpa [assignmentOfNetwork] using matches j i
+  | neg j i =>
+    simp only [targetTemplateKnownValue] at known
+    split at known
+    · rename_i same
+      subst i
+      cases known
+      apply Bool.eq_false_iff.mpr
+      intro present
+      exact conditions.noNegativeLoop j (by simpa [assignmentOfNetwork] using present)
+    · contradiction
+  | ancestor j i =>
+    simp only [targetTemplateKnownValue,Option.some.injEq] at known
+    subst value
+    apply Bool.eq_iff_iff.mpr
+    simp [assignmentOfNetwork, template_positive_reach_iff G template matches, matches j i]
+  | _ => contradiction
+
+def targetTemplateLiterals (n : Nat) (template : TargetTemplate) : List (Expr (InputAtom (Fin n))) :=
+  ((List.finRange n).flatMap fun i => (List.finRange n).map fun j =>
+    splitLiteral (positiveAtom j i) (template.positive j i)) ++
+    ((List.finRange n).map fun i => .not (negativeAtom i i))
+
+theorem target_template_literals_valid (G : Network (Fin n)) (template : TargetTemplate)
+    (matches : ∀ j i, G.positive j i ↔ template.positive j i = true)
+    (conditions : FiniteMinimalConditions G) :
+    ∀ e ∈ targetTemplateLiterals n template, e.evaluate (assignmentOfNetwork G) = true := by
+  intro e member
+  rcases List.mem_append.mp member with fixed | loops
+  · obtain ⟨i,_,rest⟩ := List.mem_flatMap.mp fixed
+    obtain ⟨j,_,rfl⟩ := List.mem_map.mp rest
+    apply split_literal_valid
+    have value := target_template_known_value_valid G template matches conditions (.pos j i)
+      (template.positive j i) rfl
+    exact value
+  · obtain ⟨i,_,rfl⟩ := List.mem_map.mp loops
+    simp only [Expr.evaluate]
+    rw [Bool.eq_false_iff.mpr (fun h => conditions.noNegativeLoop i ((negative_atom_iff G i i).mp h))]
+    rfl
+
+/-- Enumerate the activation states using only predecessors that are actual
+positive inputs in this template. -/
+def targetActivationKeys (n : Nat) (template : TargetTemplate) : List (Fin n × Option (Fin n)) :=
+  ((List.finRange n).filter fun i => i.val < 2).flatMap fun i =>
+    (none :: (((List.finRange n).filter fun j => template.positive j i).map some)).map fun omit => (i,omit)
+
+def targetActivationData (n : Nat) (template : TargetTemplate) : List (List (Fin n × Option (Fin n))) :=
+  let keys := targetActivationKeys n template
+  [[]] ++ keys.map (fun key => [key]) ++ ((keys.flatMap fun first =>
+    (keys.filter fun second => first.1.val < second.1.val).map fun second => [first,second]))
+
+def targetParityAssertions (n : Nat) (template : TargetTemplate) : List (Expr (InputAtom (Fin n))) :=
+  (targetActivationData n template).flatMap (unionParityAssertions n)
+
+theorem target_parity_assertions_valid (G : Network (Fin n)) (template : TargetTemplate)
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b) (noCycle : NoDerivativeNegativeCycle G) :
+    ∀ e ∈ targetParityAssertions n template, e.evaluate (assignmentOfNetwork G) = true := by
+  intro e member
+  obtain ⟨data,_,found⟩ := List.mem_flatMap.mp member
+  exact union_parity_assertions_valid G data disjoint noCycle e found
+
+def targetTemplateBase (n maxCycle fuel faces : Nat) (template : TargetTemplate) : List (Expr (InputAtom (Fin n))) :=
+  rankedAssertions n maxCycle fuel faces ++ twoMissingPositiveRowAssertions n ++
+    ((List.finRange n).flatMap fun v => symbolicFace n [v] (fun _ => false) ++
+      zeroAlternateClosureAssertions n v ++ [reachableBlockerPairAssertion n v]) ++ targetParityAssertions n template
+
+theorem target_template_base_valid (G : Network (Fin n)) (maxCycle fuel faces : Nat) (template : TargetTemplate)
+    (conditions : FiniteMinimalConditions G) (normalized : ∀ i j s, UnaryRow G i j s → s = false)
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G) (noFixed : ∀ x, ¬ fixed G x)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x) :
+    ∀ e ∈ targetTemplateBase n maxCycle fuel faces template, e.evaluate (assignmentOfNetwork G) = true := by
+  intro e member
+  simp only [targetTemplateBase,List.mem_append] at member
+  rcases member with ((ranked | missing) | reach) | parity
+  · exact ranked_assertions_valid G maxCycle fuel faces conditions normalized disjoint noCycle noFixed smaller e ranked
+  · exact two_missing_positive_row_assertions_valid G disjoint noCycle noFixed smaller e missing
+  · obtain ⟨v,_,extra⟩ := List.mem_flatMap.mp reach
+    rcases List.mem_append.mp extra with state | pair
+    · rcases List.mem_append.mp state with face | closure
+      · exact symbolic_face_valid G [v] (fun _ => false) (by simp) noCycle noFixed smaller e face
+      · exact zero_alternate_closure_assertions_valid G v disjoint noCycle noFixed smaller e closure
+    · have same := List.mem_singleton.mp pair
+      subst e
+      exact reachable_blocker_pair_assertion_valid G v disjoint noCycle noFixed smaller
+  · exact target_parity_assertions_valid G template disjoint noCycle e parity
+
+def targetTemplateAssertions (n maxCycle fuel faces : Nat) (template : TargetTemplate) : List (Expr (InputAtom (Fin n))) :=
+  ((targetTemplateBase n maxCycle fuel faces template).map (Expr.simplifyWith (targetTemplateKnownValue template))).filter
+    (fun e => match e with | .constant true => false | _ => true) ++ targetTemplateLiterals n template
+
+def targetTemplateFormula (n maxCycle fuel faces : Nat) (template : TargetTemplate) : Std.Sat.CNF Nat :=
+  numberFormula (compileNaryAssertions (targetTemplateAssertions n maxCycle fuel faces template))
+
+theorem target_template_assertions_valid (G : Network (Fin n)) (maxCycle fuel faces : Nat) (template : TargetTemplate)
+    (matches : ∀ j i, G.positive j i ↔ template.positive j i = true)
+    (conditions : FiniteMinimalConditions G) (normalized : ∀ i j s, UnaryRow G i j s → s = false)
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G) (noFixed : ∀ x, ¬ fixed G x)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x) :
+    ∀ e ∈ targetTemplateAssertions n maxCycle fuel faces template, e.evaluate (assignmentOfNetwork G) = true := by
+  intro e member
+  rcases List.mem_append.mp member with simplified | fixed
+  · obtain ⟨original,belongs,rfl⟩ := List.mem_map.mp (List.mem_filter.mp simplified).1
+    rw [Expr.simplify_with_eval _ _ (target_template_known_value_valid G template matches conditions)]
+    exact target_template_base_valid G maxCycle fuel faces template conditions normalized disjoint noCycle noFixed smaller original belongs
+  · exact target_template_literals_valid G template matches conditions e fixed
+
+/-- Refuting every fixed positive template excludes the entire two-target
+root count without using any symmetry assumption about the negative graph. -/
+theorem two_target_template_refutations_sound (G : Network (Fin n)) (roots maxCycle fuel faces : Nat)
+    (count : roots+2 = n) (certificates : ∀ template, template.valid n → (targetTemplateFormula n maxCycle fuel faces template).Unsat)
+    (order : ∀ j i, G.positive j i → j.val < i.val)
+    (root : ∀ i, (∀ u, ¬ G.positive u i) ↔ i.val < roots)
+    (conditions : FiniteMinimalConditions G) (normalized : ∀ i j s, UnaryRow G i j s → s = false)
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G) (noFixed : ∀ x, ¬ fixed G x)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x) : False := by
+  classical
+  obtain ⟨first,second,shape,sorted⟩ := grouped_two_target_relabel_exists G roots count order root conditions disjoint noCycle noFixed smaller
+  let H := relabelNetwork G first
+  let K := relabelNetwork H second
+  have hDisjoint : ∀ a b, H.positive a b → ¬ H.negative a b := fun a b => disjoint _ _
+  have hNoCycle := relabel_no_negative_cycle G first noCycle
+  have hNoFixed : ∀ x, ¬ fixed H x := fun x fixed => noFixed _ (relabel_fixed G first x fixed)
+  have hNormalized := relabel_normalized_unary G first normalized
+  have kDisjoint : ∀ a b, K.positive a b → ¬ K.negative a b := fun a b => hDisjoint _ _
+  have kNoCycle := relabel_no_negative_cycle H second hNoCycle
+  have kNoFixed : ∀ x, ¬ fixed K x := fun x fixed => hNoFixed _ (relabel_fixed H second x fixed)
+  have kNormalized := relabel_normalized_unary H second hNormalized
+  have kConditions := finite_minimal_conditions K kDisjoint kNoCycle kNoFixed smaller
+  obtain ⟨template,valid,matches⟩ := sorted_two_target_template_exists K (by omega) shape sorted kDisjoint kNoCycle kNoFixed smaller
+  have satisfies := target_template_assertions_valid K maxCycle fuel faces template matches kConditions kNormalized
+    kDisjoint kNoCycle kNoFixed smaller
+  exact nary_unsat_refutes _ ((numberFormula_unsat_iff _).mp (certificates template valid)) ⟨_,satisfies⟩
+
+#print axioms two_target_template_refutations_sound
+
 #print axioms sorted_two_target_template_exists
 
 #print axioms grouped_two_target_relabel_exists

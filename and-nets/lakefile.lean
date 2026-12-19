@@ -30,3 +30,6 @@ lean_exe certified_range where
 
 lean_exe external_lrat where
   root := `ExternalLRAT
+
+lean_exe target_template_decision where
+  root := `TargetTemplateDecision

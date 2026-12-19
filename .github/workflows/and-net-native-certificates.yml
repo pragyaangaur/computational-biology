@@ -36,7 +36,7 @@ jobs:
           python3 - <<'PYCODE'
           import json, os
           cases = json.loads(os.environ['INPUT_CASES'])
-          assert all(c[0] in ('base','minimum','anchor','internal','root','strong','strong-root','ordered-root','degree-root','pair-root','lex-root','compact-root','counter-root','exact-root','face-root','singleton-root','source-root','state-root','activation-root','union-root','sink-root','sink-union-root','source-three-root','source-three-union-root','parity-root','missing-root','missing-parity-root','cooccurring-root','blocker-root','flat-missing-root','flat-blocker-root','nary-missing-root','nary-blocker-root','nary-reachable-blocker-root','split-source-root','split-state-root','split-source-three-root','split-missing-root','expanded','ranked','ranked-anchor','ordered-anchor','compact-anchor','ranked-internal') and all(type(v) is int and v >= 0 for v in c[1:]) for c in cases)
+          assert all(c[0] in ('base','minimum','anchor','internal','root','strong','strong-root','ordered-root','degree-root','pair-root','lex-root','compact-root','counter-root','exact-root','face-root','singleton-root','source-root','state-root','activation-root','union-root','sink-root','sink-union-root','source-three-root','source-three-union-root','parity-root','missing-root','missing-parity-root','cooccurring-root','blocker-root','flat-missing-root','flat-blocker-root','nary-missing-root','nary-blocker-root','nary-reachable-blocker-root','target-template','split-source-root','split-state-root','split-source-three-root','split-missing-root','expanded','ranked','ranked-anchor','ordered-anchor','compact-anchor','ranked-internal') and all(type(v) is int and v >= 0 for v in c[1:]) for c in cases)
           cases = [{'label':'-'.join(map(str,c)), 'args':' '.join(map(str,c))} for c in cases]
           with open(os.environ['GITHUB_OUTPUT'],'a') as f:
               f.write('cases=' + json.dumps(cases) + '\n')
@@ -54,11 +54,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Install Lean and compile generator
         working-directory: and-nets
+        env:
+          FORMULA_ARGS: ${{ matrix.args }}
         run: |
           curl --fail --silent --show-error --location https://raw.githubusercontent.com/leanprover/elan/v4.2.4/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
           sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
           export PATH="$HOME/.elan/bin:$PATH"
           lake build shared_decision internal_anchor_decision root_decision certified_range
+          if [ "${FORMULA_ARGS%% *}" = target-template ]; then lake build target_template_decision; fi
       - name: Build CaDiCaL
         if: inputs.solver == 'cadical'
         run: |
@@ -100,6 +103,9 @@ jobs:
           elif [ "${args[0]}" = ranked-internal ]; then
             generator=.lake/build/bin/internal_anchor_decision
             args=(--ranked "${args[@]:1}")
+          elif [ "${args[0]}" = target-template ]; then
+            generator=.lake/build/bin/target_template_decision
+            args=("${args[@]:1}")
           elif [ "${args[0]}" = root ]; then
             generator=.lake/build/bin/root_decision
             args=("${args[@]:1}")

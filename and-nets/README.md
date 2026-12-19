@@ -23,7 +23,7 @@ The consolidated case certificates can be independently regenerated with `python
 
 The local end-to-end check `./verify-bound.sh` regenerates and rechecks the lower-bound certificates and evaluates the upper-bound witness. It prints the certified enclosure as its last line. This local workflow uses CaDiCaL and Lean, and the individual cases can be replayed separately.
 
-Thirty-two of the 36 dimension-ten shortest-anchor cases have been independently excluded, including the length-two case, all length-four cases, the first three length-five cases, the first four length-six cases, and all cases of lengths seven, eight and nine. The checked certificate hashes are recorded in [certificates-10-partial.json](certificates-10-partial.json). It can be replayed with `python3 and-nets/replay-list.py and-nets/certificates-10-partial.json`. The positive-edge closure and negative-input expansion documented in [encoding.md](encoding.md) are additional exact search restrictions.
+Thirty-four of the 36 dimension-ten shortest-anchor cases have been independently excluded, including the length-two case and all cases of lengths four through nine. The checked certificate hashes are recorded in [certificates-10-partial.json](certificates-10-partial.json). It can be replayed with `python3 and-nets/replay-list.py and-nets/certificates-10-partial.json`. The positive-edge closure and negative-input expansion documented in [encoding.md](encoding.md) are additional exact search restrictions.
 
 The [positive-closure formalization](PositiveClosure.lean) can be checked directly with `lean and-nets/PositiveClosure.lean` from the repository root. The three reduction theorems report only standard Lean axioms.
 
@@ -44,3 +44,5 @@ The stronger remote campaign also refuted $(5,1)$ and $(5,3)$ with independently
 The original remote campaign has now independently refuted $(4,3)$ as well. All length-four cases are excluded. The remaining dimension-ten cases are $(3,1)$, $(3,2)$, $(5,4)$ and $(6,5)$.
 
 The [Ruet fixed-point theorem](RuetFixedPoint.lean) checks the twelve-coordinate witness equations directly in Lean. It eliminates the eight auxiliary equations and proves that the four remaining Boolean equations have no solution. The exhaustive local-graph check for this witness remains in `verify.py`.
+
+The stronger remote campaign completed $(5,4)$ and $(6,5)$, leaving only the two internally local negative triangle cases $(3,1)$ and $(3,2)$. The unary-external-vertex subcase of $(3,1)$ has also been refuted, with its independent certificate in [certificates-10-triangle-subcases.json](certificates-10-triangle-subcases.json). Three triangle subcases remain under the indegree partition.

@@ -43,6 +43,6 @@ The stronger remote campaign also refuted $(5,1)$ and $(5,3)$ with independently
 
 The original remote campaign has now independently refuted $(4,3)$ as well. All length-four cases are excluded. The remaining dimension-ten cases are $(3,1)$, $(3,2)$, $(5,4)$ and $(6,5)$.
 
-The [Ruet fixed-point theorem](RuetFixedPoint.lean) checks the twelve-coordinate witness equations directly in Lean. It eliminates the eight auxiliary equations and proves that the four remaining Boolean equations have no solution. The exhaustive local-graph check for this witness remains in `verify.py`.
+The [Ruet fixed-point theorem](RuetFixedPoint.lean) checks the twelve-coordinate witness equations directly in Lean. It eliminates the eight auxiliary equations and proves that the four remaining Boolean equations have no solution. The separate [local-cycle proof](RuetLocalCycles.lean) now proves that no simple negative local cycle can occur in this network. Its finite search completeness theorem uses the simultaneous literal requirements of each edge and its computed exclusion is checked by Lean kernel reduction. The independent Python derivative checker still evaluates every state.
 
 The stronger remote campaign completed $(5,4)$ and $(6,5)$, leaving only the two internally local negative triangle cases $(3,1)$ and $(3,2)$. The unary-external-vertex subcases of both triangles have been refuted, with independent certificates in [certificates-10-triangle-subcases.json](certificates-10-triangle-subcases.json). Only the two subcases with at least two external inputs remain.

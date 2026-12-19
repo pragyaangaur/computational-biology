@@ -19,6 +19,7 @@ inductive RootCaseVariant (n : Nat) where
   | rootFaces
   | singletonFaces
   | source
+  | stateRanks
   | refinedStrong (refinement : CycleRefinement n)
   | refinedOrdered (refinement : CycleRefinement n)
   | refinedCompact (refinement : CycleRefinement n)
@@ -43,6 +44,7 @@ def rootCaseAssertions (n roots : Nat) (config : RootCaseConfig n) : List (Expr 
   | .rootFaces => faceRootAssertions n roots config.maxCycle config.fuel config.faces
   | .singletonFaces => singletonFaceRootAssertions n roots config.maxCycle config.fuel config.faces
   | .source => sourceRootAssertions n roots config.maxCycle config.fuel config.faces
+  | .stateRanks => stateRootAssertions n roots config.maxCycle config.fuel config.faces
   | .refinedStrong refinement => refinedRootAssertions false n roots config.maxCycle config.fuel config.faces refinement
   | .refinedOrdered refinement => refinedRootAssertions true n roots config.maxCycle config.fuel config.faces refinement
   | .refinedCompact refinement => refinedCompactRootAssertions n roots config.maxCycle config.fuel config.faces refinement
@@ -144,6 +146,12 @@ theorem root_case_assertions_valid (G : Network (Fin n)) (roots : Nat) (config :
     rcases List.mem_append.mp belongs with base | extra
     · exact exactValid expression base
     · exact singleton_root_assertions_valid G roots order root noCycle noFixed smaller expression extra
+  have sourceValid : ∀ expression ∈ sourceRootAssertions n roots config.maxCycle config.fuel config.faces,
+      expression.evaluate (assignmentOfNetwork G) = true := by
+    intro expression belongs
+    rcases List.mem_append.mp belongs with base | extra
+    · exact singletonValid expression base
+    · exact two_positive_source_assertions_valid G conditions disjoint noCycle noFixed smaller expression extra
   intro e member
   unfold rootCaseAssertions at member
   cases h : config.variant with
@@ -169,11 +177,12 @@ theorem root_case_assertions_valid (G : Network (Fin n)) (roots : Nat) (config :
     · exact exactValid e base
     · exact root_face_assertions_valid G roots disjoint noCycle noFixed smaller e extra
   | singletonFaces => exact singletonValid e (by simpa [h] using member)
-  | source =>
-    simp only [h,sourceRootAssertions] at member
+  | source => exact sourceValid e (by simpa [h] using member)
+  | stateRanks =>
+    simp only [h,stateRootAssertions] at member
     rcases List.mem_append.mp member with base | extra
-    · exact singletonValid e base
-    · exact two_positive_source_assertions_valid G conditions disjoint noCycle noFixed smaller e extra
+    · exact sourceValid e base
+    · exact sparse_state_rank_assertions_valid G disjoint noCycle noFixed smaller e extra
   | refinedStrong refinement =>
     simp only [h, refinedRootAssertions, Bool.false_eq_true, ite_false] at member
     rcases List.mem_append.mp member with strong | extra

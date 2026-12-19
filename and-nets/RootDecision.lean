@@ -485,6 +485,32 @@ theorem two_positive_source_assertions_valid (G : Network (Fin n))
 def sourceRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
   singletonFaceRootAssertions n roots maxCycle fuel faces ++ twoPositiveSourceAssertions n
 
+/-- Include the local rank constraints at the all-zero state and at every
+state with a single active coordinate. These complete clamped faces are
+independent of the particular fixed points selected for proper subfaces. -/
+def sparseStateRankAssertions (n : Nat) : List (Expr (InputAtom (Fin n))) :=
+  let coordinates := List.finRange n
+  if coordinates = [] then [] else
+    ((fun _ : Fin n => false) :: (coordinates.map fun j i => decide (i = j))).flatMap fun values =>
+      symbolicFace n coordinates values ++ faceRankingAssertions n (coordinates.map fun i => (i,values i))
+
+theorem sparse_state_rank_assertions_valid (G : Network (Fin n))
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G) (noFixed : ∀ x, ¬ fixed G x)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x) :
+    ∀ e ∈ sparseStateRankAssertions n, e.evaluate (assignmentOfNetwork G) = true := by
+  intro e member
+  by_cases empty : List.finRange n = []
+  · simp [sparseStateRankAssertions,empty] at member
+  · simp only [sparseStateRankAssertions,empty,ite_false] at member
+    obtain ⟨values,_,found⟩ := List.mem_flatMap.mp member
+    rcases List.mem_append.mp found with face | rank
+    · exact symbolic_face_valid G _ values empty noCycle noFixed smaller e face
+    · exact face_ranking_assertions_valid G _ disjoint noCycle e rank
+
+def stateRootAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
+  sourceRootAssertions n roots maxCycle fuel faces ++ sparseStateRankAssertions n
+
 /-- Refuting every possible positive root count proves the dimension theorem
 directly, without any internal anchor-existence premise. -/
 theorem root_partition_formula_sound_nonempty (n maxCycle fuel faces : Nat) (nonempty : 0 < n)
@@ -710,7 +736,8 @@ def rootMain (args : List String) : IO UInt32 := do
   let rootFaces := rest.head? == some "--root-faces"
   let singletonFaces := rest.head? == some "--singleton-faces"
   let source := rest.head? == some "--source"
-  let rest := if strong || ordered || degree || pair || lex || compact || counter || exactReach || rootFaces || singletonFaces || source then rest.drop 1 else rest
+  let state := rest.head? == some "--state-ranks"
+  let rest := if strong || ordered || degree || pair || lex || compact || counter || exactReach || rootFaces || singletonFaces || source || state then rest.drop 1 else rest
   match rest with
   | [dimension, rootCount, maxCycle, fuel, faces, path] =>
     let some n := dimension.toNat? | throw (IO.userError "Expected dimension")
@@ -724,7 +751,8 @@ def rootMain (args : List String) : IO UInt32 := do
       else if strong || ordered then
         pure (refinedRootAssertions ordered n roots k depth faceDepth (← readCycleRefinement n file))
       else throw (IO.userError "Refinement requires --strong, --ordered or --compact")
-    else pure (if source then sourceRootAssertions n roots k depth faceDepth
+    else pure (if state then stateRootAssertions n roots k depth faceDepth
+      else if source then sourceRootAssertions n roots k depth faceDepth
       else if singletonFaces then singletonFaceRootAssertions n roots k depth faceDepth
       else if rootFaces then faceRootAssertions n roots k depth faceDepth
       else if exactReach then exactRootAssertions n roots k depth faceDepth
@@ -750,7 +778,7 @@ def rootMain (args : List String) : IO UInt32 := do
     IO.println s!"{formula.numLiterals} variables, {formula.clauses.size} clauses"
     return 0
   | _ =>
-    IO.eprintln "Usage: root_decision [--check|--map] [--refine FILE] [--strong|--ordered|--degree|--pair|--lex|--compact|--counter|--exact|--root-faces|--singleton-faces|--source] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
+    IO.eprintln "Usage: root_decision [--check|--map] [--refine FILE] [--strong|--ordered|--degree|--pair|--lex|--compact|--counter|--exact|--root-faces|--singleton-faces|--source|--state-ranks] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
     return 2
 
 #print axioms degree_root_partition_formula_sound

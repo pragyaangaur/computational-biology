@@ -1,0 +1,68 @@
+name: Dimension ten certificate search
+on:
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: Solver time per anchor in seconds
+        type: number
+        required: true
+        default: 900
+permissions:
+  contents: read
+jobs:
+  cases:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - {length: 3, distance: 1}
+          - {length: 3, distance: 2}
+          - {length: 4, distance: 1}
+          - {length: 4, distance: 2}
+          - {length: 4, distance: 3}
+          - {length: 5, distance: 1}
+          - {length: 5, distance: 2}
+          - {length: 5, distance: 3}
+          - {length: 5, distance: 4}
+          - {length: 6, distance: 1}
+          - {length: 6, distance: 2}
+          - {length: 6, distance: 3}
+          - {length: 6, distance: 4}
+          - {length: 6, distance: 5}
+          - {length: 7, distance: 1}
+          - {length: 7, distance: 2}
+          - {length: 7, distance: 3}
+          - {length: 7, distance: 4}
+          - {length: 7, distance: 5}
+          - {length: 7, distance: 6}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Install Lean
+        run: |
+          curl --fail --silent --show-error --location https://raw.githubusercontent.com/leanprover/elan/v4.2.4/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Build CaDiCaL 3.0.1
+        run: |
+          git clone --depth 1 --branch rel-3.0.1 https://github.com/arminbiere/cadical.git "$RUNNER_TEMP/cadical"
+          cd "$RUNNER_TEMP/cadical"
+          test "$(git rev-parse HEAD)" = c60730422e758ef1cebe7aeddf2dda31c996bf04
+          ./configure
+          make -j2
+          echo "$RUNNER_TEMP/cadical/build" >> "$GITHUB_PATH"
+      - name: Search and independently check certificate
+        working-directory: and-nets
+        run: |
+          lean --version
+          cadical --version
+          python3 certify-anchors.py 10 --workers 1 --length-min ${{ matrix.length }} --length-max ${{ matrix.length }} --distance ${{ matrix.distance }} --timeout ${{ inputs.seconds }} --reduce --signature --switch-unary --shortest-anchor --positive-closure --context-reduce --symbolic-faces --faces 2 --max-cycle 6 --binary --output "$RUNNER_TEMP/result.json"
+      - name: Preserve case result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: result-${{ matrix.length }}-${{ matrix.distance }}
+          path: ${{ runner.temp }}/result.json
+          if-no-files-found: warn

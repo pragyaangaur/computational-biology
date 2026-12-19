@@ -63,9 +63,10 @@ if __name__=='__main__':
     parser.add_argument('--timeout',type=int)
     parser.add_argument('--length-min',type=int,default=2)
     parser.add_argument('--length-max',type=int)
+    parser.add_argument('--distance',type=int, help='Restrict to one external-anchor distance')
     args=parser.parse_args()
     with concurrent.futures.ProcessPoolExecutor(max_workers=args.workers) as executor:
-        futures=[executor.submit(certify,args.n,k,d,args.faces,args.reduce,args.existing,args.signature,args.max_cycle,args.switch_unary,args.shortest_anchor,args.binary,args.timeout,args.positive_closure,args.context_reduce,args.symbolic_faces,args.face_closure,args.anchored_collapsed,args.face_rank,args.multi_zero_closure,args.all_zero_faces,args.descendant_closure) for k in range(args.length_min,min(args.n,(args.length_max or args.n-1)+1)) for d in range(1,k)]
+        futures=[executor.submit(certify,args.n,k,d,args.faces,args.reduce,args.existing,args.signature,args.max_cycle,args.switch_unary,args.shortest_anchor,args.binary,args.timeout,args.positive_closure,args.context_reduce,args.symbolic_faces,args.face_closure,args.anchored_collapsed,args.face_rank,args.multi_zero_closure,args.all_zero_faces,args.descendant_closure) for k in range(args.length_min,min(args.n,(args.length_max or args.n-1)+1)) for d in range(1,k) if args.distance is None or d==args.distance]
         results=[]
         for future in concurrent.futures.as_completed(futures):
             result=future.result();results.append(result)

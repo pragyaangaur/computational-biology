@@ -27,7 +27,7 @@ jobs:
           python3 - <<'PYCODE'
           import json, os
           cases = json.loads(os.environ['INPUT_CASES'])
-          assert all(c[0] in ('base','minimum','anchor','internal','root','strong','strong-root','ordered-root','expanded','ranked','ranked-anchor','ordered-anchor','ranked-internal') and all(type(v) is int and v >= 0 for v in c[1:]) for c in cases)
+          assert all(c[0] in ('base','minimum','anchor','internal','root','strong','strong-root','ordered-root','degree-root','expanded','ranked','ranked-anchor','ordered-anchor','ranked-internal') and all(type(v) is int and v >= 0 for v in c[1:]) for c in cases)
           cases = [{'label':'-'.join(map(str,c)), 'args':' '.join(map(str,c))} for c in cases]
           with open(os.environ['GITHUB_OUTPUT'],'a') as f:
               f.write('cases=' + json.dumps(cases) + '\n')
@@ -75,6 +75,9 @@ jobs:
           elif [ "${args[0]}" = root ]; then
             generator=.lake/build/bin/root_decision
             args=("${args[@]:1}")
+          elif [ "${args[0]}" = degree-root ]; then
+            generator=.lake/build/bin/root_decision
+            args=(--degree "${args[@]:1}")
           elif [ "${args[0]}" = ordered-root ]; then
             generator=.lake/build/bin/root_decision
             args=(--ordered "${args[@]:1}")

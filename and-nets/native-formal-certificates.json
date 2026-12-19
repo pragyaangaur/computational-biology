@@ -528,5 +528,20 @@
     "cnf_sha256": "f6befb2880c6e28119d5dc240a1558febbae59e6478ba87d24fadafabceff6b6",
     "lrat_sha256": "a15cff4fab1b68057999ff9368c28339649c2bdb207d35bc23fb7c5e316b93b9",
     "lean_checker": "Root partition formal formula LRAT verified (1313165 clauses, 2420963 actions)"
+  },
+  {
+    "arguments": [
+      "ordered-root",
+      "9",
+      "3",
+      "5",
+      "0",
+      "2"
+    ],
+    "variables": 441393,
+    "clauses": 1313167,
+    "cnf_sha256": "c3702d1602bfd39711bf5da63e40bda04219fff307fe7cf8e9785c1027b39ff2",
+    "lrat_sha256": "00c88403138091f0e488ed529e24b5a714033a79bb62656cb247f907fce00839",
+    "lean_checker": "Root partition formal formula LRAT verified (1313167 clauses, 3007179 actions)"
   }
 ]

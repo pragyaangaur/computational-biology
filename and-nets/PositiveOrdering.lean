@@ -88,17 +88,26 @@ theorem relabel_root_iff (G : Network (Fin n)) (r : VertexRelabel (Fin n) (Fin n
 
 /-- An acyclic positive dependency graph can be relabeled so all its positive
 edges enter higher labels. -/
-theorem positive_order_with_sorted_ancestors_exists (G : Network (Fin n)) (acyclicG : acyclic G.positive) :
+theorem positive_order_with_sorted_degree_exists (G : Network (Fin n)) (acyclicG : acyclic G.positive) :
     ∃ r : VertexRelabel (Fin n) (Fin n),
       (∀ i j, (relabelNetwork G r).positive i j → i.val < j.val) ∧
       (∀ i j, i.val < j.val → (∀ u, ¬ (relabelNetwork G r).positive u j) →
         ∀ u, ¬ (relabelNetwork G r).positive u i) ∧
       (∀ i j : Fin n, i.val < j.val →
-        (positiveAncestors G (r.forward i)).length ≤ (positiveAncestors G (r.forward j)).length) := by
+        (positiveAncestors G (r.forward i)).length ≤ (positiveAncestors G (r.forward j)).length ∧
+        ((positiveAncestors G (r.forward i)).length = (positiveAncestors G (r.forward j)).length →
+          negativeIndegree G (r.forward i) ≤ negativeIndegree G (r.forward j))) := by
   classical
-  obtain ⟨r, _, sorted⟩ := sorting_preserves_prefix n 0 (Nat.zero_le n)
-    (fun v => (positiveAncestors G v).length)
-  refine ⟨r, ?_, ?_, fun i j order => sorted i j (Nat.zero_le _) order⟩
+  obtain ⟨r, _, packed⟩ := sorting_preserves_prefix n 0 (Nat.zero_le n)
+    (fun v => (positiveAncestors G v).length * (n+1) + negativeIndegree G v)
+  have sorted : ∀ i j : Fin n, i.val < j.val →
+      (positiveAncestors G (r.forward i)).length ≤ (positiveAncestors G (r.forward j)).length ∧
+      ((positiveAncestors G (r.forward i)).length = (positiveAncestors G (r.forward j)).length →
+        negativeIndegree G (r.forward i) ≤ negativeIndegree G (r.forward j)) := by
+    intro i j order
+    exact packed_order (n+1) _ _ _ _ (by have := negativeIndegree_bound G (r.forward i); omega)
+      (by have := negativeIndegree_bound G (r.forward j); omega) (packed i j (Nat.zero_le _) order)
+  refine ⟨r, ?_, ?_, sorted⟩
   · intro i j edge
     have strict := positive_ancestor_count_lt G acyclicG (r.forward i) (r.forward j) edge
     by_cases ordered : i.val < j.val
@@ -109,17 +118,27 @@ theorem positive_order_with_sorted_ancestors_exists (G : Network (Fin n)) (acycl
     · have same : i = j := Fin.ext eq.symm
       rw [same] at strict
       exact (Nat.lt_irrefl _) strict
-    · have ordered := sorted j i (Nat.zero_le _) greater
+    · have ordered := (sorted j i greater).1
       omega
 
   · intro i j before root
     have rootOld := (relabel_root_iff G r j).mp root
     have count := (root_ancestor_count G acyclicG (r.forward j)).mpr rootOld
-    have ordered := sorted i j (Nat.zero_le _) before
+    have ordered := (sorted i j before).1
     have nonzero := positive_ancestor_count_nonzero G (r.forward i)
     have countI : (positiveAncestors G (r.forward i)).length = 1 := by omega
     exact (relabel_root_iff G r i).mpr
       ((root_ancestor_count G acyclicG (r.forward i)).mp countI)
+
+theorem positive_order_with_sorted_ancestors_exists (G : Network (Fin n)) (acyclicG : acyclic G.positive) :
+    ∃ r : VertexRelabel (Fin n) (Fin n),
+      (∀ i j, (relabelNetwork G r).positive i j → i.val < j.val) ∧
+      (∀ i j, i.val < j.val → (∀ u, ¬ (relabelNetwork G r).positive u j) →
+        ∀ u, ¬ (relabelNetwork G r).positive u i) ∧
+      (∀ i j : Fin n, i.val < j.val →
+        (positiveAncestors G (r.forward i)).length ≤ (positiveAncestors G (r.forward j)).length) := by
+  obtain ⟨r,topo,down,sorted⟩ := positive_order_with_sorted_degree_exists G acyclicG
+  exact ⟨r,topo,down,fun i j before => (sorted i j before).1⟩
 
 theorem positive_order_and_root_prefix_exists (G : Network (Fin n)) (acyclicG : acyclic G.positive) :
     ∃ r : VertexRelabel (Fin n) (Fin n),
@@ -217,6 +236,21 @@ theorem positive_sorted_root_partition_exists (G : Network (Fin n)) (acyclicG : 
   obtain ⟨k,bound,initialSegment⟩ := finite_prefix_exists (fun i => ∀ u, ¬ (relabelNetwork G r).positive u i) down
   exact ⟨r,k,bound,topo,initialSegment,fun i j before => by
     rw [relabel_positive_ancestor_count,relabel_positive_ancestor_count]
+    exact sorted i j before⟩
+
+theorem positive_degree_sorted_root_partition_exists (G : Network (Fin n)) (acyclicG : acyclic G.positive) :
+    ∃ (r : VertexRelabel (Fin n) (Fin n)) (k : Nat), k ≤ n ∧
+      (∀ i j, (relabelNetwork G r).positive i j → i.val < j.val) ∧
+      (∀ i, (∀ u, ¬ (relabelNetwork G r).positive u i) ↔ i.val < k) ∧
+      (∀ i j : Fin n, i.val < j.val →
+        (positiveAncestors (relabelNetwork G r) i).length ≤ (positiveAncestors (relabelNetwork G r) j).length ∧
+        ((positiveAncestors (relabelNetwork G r) i).length = (positiveAncestors (relabelNetwork G r) j).length →
+          negativeIndegree (relabelNetwork G r) i ≤ negativeIndegree (relabelNetwork G r) j)) := by
+  obtain ⟨r,topo,down,sorted⟩ := positive_order_with_sorted_degree_exists G acyclicG
+  obtain ⟨k,bound,initialSegment⟩ := finite_prefix_exists (fun i => ∀ u, ¬ (relabelNetwork G r).positive u i) down
+  exact ⟨r,k,bound,topo,initialSegment,fun i j before => by
+    rw [relabel_positive_ancestor_count G r i,relabel_positive_ancestor_count G r j,
+      relabel_negative_indegree G r i,relabel_negative_indegree G r j]
     exact sorted i j before⟩
 
 #print axioms positive_topological_order_exists

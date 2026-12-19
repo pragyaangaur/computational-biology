@@ -36,7 +36,7 @@ def native_cases(records):
             existing = single.get(n)
             if existing is None or record['clauses'] < existing['clauses']:
                 single[n] = record
-        elif mode in ('root', 'strong-root', 'ordered-root'):
+        elif mode in ('root', 'strong-root', 'ordered-root', 'degree-root'):
             count, *args = parameters
             roots.setdefault((n, mode, tuple(args)), {})[int(count)] = record
         elif mode in ('ranked-anchor', 'ordered-anchor'):
@@ -74,12 +74,32 @@ def replay(limit):
             if complete_roots:
                 (_, mode, parameters), batch = min(complete_roots, key=lambda item: sum(r['clauses'] for r in item[1].values()))
                 prefix.mkdir()
-                flags = {'root': [], 'strong-root': ['--strong'], 'ordered-root': ['--ordered']}[mode]
+                flags = {'root': [], 'strong-root': ['--strong'], 'ordered-root': ['--ordered'], 'degree-root': ['--degree']}[mode]
                 for count in range(2, dimension):
                     record = batch[count]
                     args = [*flags, str(dimension), str(count), *parameters]
                     regenerate(binpath / 'root_decision', args, record, prefix / f'root-{count}')
                 cases.append('|'.join([mode, *parameters, str(prefix)]))
+                continue
+            mixed_roots = {}
+            for (n, mode, parameters), batch in roots.items():
+                if n != dimension:
+                    continue
+                for count, record in batch.items():
+                    previous = mixed_roots.get(count)
+                    if previous is None or record['clauses'] < previous['clauses']:
+                        mixed_roots[count] = record
+            if set(range(2, dimension)) <= set(mixed_roots):
+                prefix.mkdir()
+                flags = {'root': [], 'strong-root': ['--strong'],
+                         'ordered-root': ['--ordered'], 'degree-root': ['--degree']}
+                for count in range(2, dimension):
+                    record = mixed_roots[count]
+                    mode, n, roots_count, *parameters = record['arguments']
+                    args = [*flags[mode], n, roots_count, *parameters]
+                    proof = regenerate(binpath / 'root_decision', args, record, prefix / f'root-{count}')
+                    (prefix / f'root-{count}.txt').write_text('|'.join([mode, *parameters, str(proof)]))
+                cases.append(f'mixed-root|{prefix}')
                 continue
             complete_anchors = [(key, batch) for key, batch in anchors.items()
                                if key[0] == dimension and (key[0], key[2]) in internal

@@ -2,7 +2,7 @@ module
 
 public import SharedDecision
 public import InternalAnchorDecision
-public import RootDecision
+public import MixedRootEncoding
 
 @[expose] public section
 
@@ -100,12 +100,14 @@ inductive RootVariant where
   | basic
   | strong
   | ordered
+  | degree
 
 def rootVariantFormula (variant : RootVariant) (n roots maxCycle fuel faces : Nat) : Std.Sat.CNF Nat :=
   match variant with
   | .basic => rootFormula n roots maxCycle fuel faces
   | .strong => strongRootFormula n roots maxCycle fuel faces
   | .ordered => orderedRootFormula n roots maxCycle fuel faces
+  | .degree => degreeRootFormula n roots maxCycle fuel faces
 
 structure RootBatch (variant : RootVariant) (n maxCycle fuel faces : Nat) (cases : List Nat) : Type where
   sound : ∀ roots ∈ cases, (rootVariantFormula variant n roots maxCycle fuel faces).Unsat
@@ -140,7 +142,42 @@ def rootRangeStep (lower : FixedRange n) (variant : RootVariant) (maxCycle fuel 
     · exact strong_root_partition_formula_sound (n+1) maxCycle fuel faces (by omega)
         allCases (fun m less => lower.sound m (by omega)) G noCycle
     · exact ordered_root_partition_formula_sound (n+1) maxCycle fuel faces (by omega)
+        allCases (fun m less => lower.sound m (by omega)) G noCycle
+    · exact degree_root_partition_formula_sound (n+1) maxCycle fuel faces (by omega)
         allCases (fun m less => lower.sound m (by omega)) G noCycle)
+
+structure MixedRootBatch (n : Nat) (cases : List Nat) : Type where
+  sound : ∀ roots ∈ cases, RootCaseCertificate n roots
+
+def replayMixedRootBatch (n : Nat) (directory : System.FilePath) :
+    (cases : List Nat) → IO (Option (MixedRootBatch n cases))
+  | [] => pure (some ⟨fun roots member => False.elim (List.not_mem_nil member)⟩)
+  | roots :: rest => do
+    let description ← IO.FS.readFile (directory / s!"root-{roots}.txt")
+    let [mode,maxCycle,fuel,faces,path] := description.trimAscii.toString.splitOn "|" | return none
+    let variantOption : Option (RootCaseVariant n) :=
+      match mode with
+      | "root" => some .basic
+      | "strong-root" => some .strong
+      | "ordered-root" => some .ordered
+      | "degree-root" => some .degree
+      | _ => none
+    let some variant := variantOption | return none
+    let config : RootCaseConfig n := ⟨variant, ← parseNat maxCycle, ← parseNat fuel, ← parseNat faces⟩
+    if let .proved actions unsat ← StreamingLRAT.checkCertificate (rootCaseFormula n roots config) path then
+      IO.println s!"Positive roots {roots} ({mode}): {actions} checked actions"
+      let some tail ← replayMixedRootBatch n directory rest | return none
+      return some ⟨fun q member =>
+        if eq : q = roots then eq.symm ▸ (⟨config,unsat⟩ : RootCaseCertificate n roots)
+        else tail.sound q ((List.mem_cons.mp member).resolve_left eq)⟩
+    return none
+
+def mixedRootRangeStep (lower : FixedRange n)
+    (batch : MixedRootBatch (n+1) (rootParameters (n+1))) : FixedRange (n+1) :=
+  lower.extend (mixed_root_partition_sound (n+1) (by omega)
+    (fun roots low high => batch.sound roots
+      (List.mem_filter.mpr ⟨List.mem_range.mpr high, decide_eq_true low⟩))
+    (fun m less => lower.sound m (by omega)))
 
 /-- Replay and compose the actual certificate proofs in dimensional order.
 The successful result contains a proof of the full mathematical statement. -/
@@ -158,6 +195,9 @@ def replayRange (cases : Array (List String)) : (n : Nat) → IO (Option (FixedR
   | n+1 => do
     let some lower ← replayRange cases n | return none
     match cases[n+1]! with
+    | ["mixed-root", path] =>
+      let some batch ← replayMixedRootBatch (n+1) path (rootParameters (n+1)) | return none
+      return some (mixedRootRangeStep lower batch)
     | ["direct", path] =>
       if let .proved actions unsat ← StreamingLRAT.checkCertificate (finiteFormula (n+1)) path then
         IO.println s!"Dimension {n+1}: {actions} checked actions"
@@ -187,8 +227,8 @@ def replayRange (cases : Array (List String)) : (n : Nat) → IO (Option (FixedR
             (rankedFormula (n+1) k depth faceDepth) path then
           IO.println s!"Dimension {n+1}: {actions} checked actions"
           return some (rankedRangeStep lower k depth faceDepth unsat)
-      else if mode == "root" || mode == "strong-root" || mode == "ordered-root" then
-        let variant : RootVariant := if mode == "root" then .basic else if mode == "strong-root" then .strong else .ordered
+      else if mode == "root" || mode == "strong-root" || mode == "ordered-root" || mode == "degree-root" then
+        let variant : RootVariant := if mode == "root" then .basic else if mode == "strong-root" then .strong else if mode == "ordered-root" then .ordered else .degree
         let some batch ← replayRootBatch variant (n+1) k depth faceDepth path (rootParameters (n+1)) | return none
         return some (rootRangeStep lower variant k depth faceDepth batch)
       else if mode == "ranked-anchor" || mode == "ordered-anchor" then
@@ -220,6 +260,7 @@ def rangeMain (args : List String) : IO UInt32 := do
 #print axioms expandedRangeStep
 #print axioms rankedAnchorRangeStep
 #print axioms rootRangeStep
+#print axioms mixedRootRangeStep
 
 end AndNet
 

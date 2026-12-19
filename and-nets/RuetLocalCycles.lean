@@ -87,6 +87,37 @@ theorem findWalk_complete {arcs : List Arc} {x : Nat → Bool} {seen : List Nat}
     rw [xor_cancel_right]
     exact ih _ _ joined
 
+/-- Distinct sources bound any local walk by the size of its vertex list. -/
+theorem LocalWalk.length_le_vertices {arcs : List Arc} {x : Nat → Bool}
+    {seen : List Nat} {len u v : Nat} {parity : Bool}
+    (walk : LocalWalk arcs x seen len u v parity) (vertices : List Nat)
+    (sources : ∀ e ∈ arcs, e.source ∈ vertices)
+    (distinct : seen.Nodup) (subset : seen ⊆ vertices) :
+    len + seen.length ≤ vertices.length := by
+  induction walk with
+  | nil seen u => simpa using distinct.length_le_of_subset subset
+  | @cons e seen len v parity member fresh active tail ih =>
+    have distinct' : (e.source :: seen).Nodup := List.nodup_cons.mpr ⟨fresh, distinct⟩
+    have subset' : e.source :: seen ⊆ vertices := by
+      intro a ha
+      rcases List.mem_cons.mp ha with eq | rest
+      · subst a
+        exact sources e member
+      · exact subset rest
+    have bound := ih distinct' subset'
+    simp only [List.length_cons] at bound
+    omega
+
+/-- A nonempty local walk starts in the source set. -/
+theorem LocalWalk.source_mem {arcs : List Arc} {x : Nat → Bool}
+    {seen : List Nat} {len u v : Nat} {parity : Bool}
+    (walk : LocalWalk arcs x seen len u v parity) (vertices : List Nat)
+    (sources : ∀ e ∈ arcs, e.source ∈ vertices) (nonempty : 0 < len) :
+    u ∈ vertices := by
+  cases walk with
+  | nil => omega
+  | cons member _ _ _ => exact sources _ member
+
 /-- The positive and negative input lists of Ruet's twelve-variable witness. -/
 def ruetRows : List (List Nat × List Nat) :=
   [([], [2,9,10]), ([], [4,3,11]), ([], [0,5,6]), ([], [1,7,8]),
@@ -126,7 +157,23 @@ theorem ruet_no_negative_local_walk (x : Nat → Bool) (u len : Nat)
   rw [ruet_search_false] at bad
   contradiction
 
+/-- All sources in the generated witness belong to its twelve vertices. -/
+theorem ruet_sources : ∀ e ∈ ruetArcs, e.source ∈ List.range 12 := by
+  have checked : ruetArcs.all (fun e => (List.range 12).contains e.source) = true := by decide
+  intro e member
+  exact List.contains_iff_mem.mp (List.all_eq_true.mp checked e member)
+
+/-- Every nonempty simple negative local closed walk is excluded, with its
+    finite length bound derived from the distinct-source invariant. -/
+theorem ruet_no_negative_cycle (x : Nat → Bool) (u len : Nat) (hpos : 0 < len) :
+    ¬ LocalWalk ruetArcs x [] len u u true := by
+  intro walk
+  have hu := walk.source_mem (List.range 12) ruet_sources hpos
+  have bound := walk.length_le_vertices (List.range 12) ruet_sources (by simp) (by simp)
+  exact ruet_no_negative_local_walk x u len (List.mem_range.mp hu) hpos (by simpa using bound) walk
+
 #print axioms ruet_search_false
 #print axioms ruet_no_negative_local_walk
+#print axioms ruet_no_negative_cycle
 
 end AndNet

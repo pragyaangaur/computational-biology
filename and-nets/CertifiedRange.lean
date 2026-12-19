@@ -22,9 +22,10 @@ theorem exact_minimum_from_range (lower : FixedRange n) (upper : FixedPointCount
     IsMinimumCounterexampleDimension (n+1) := by
   refine ⟨upper,?_⟩
   intro m ⟨G,noCycle,noFixed⟩
-  by_contra smaller
-  obtain ⟨x,h⟩ := lower.sound m (by omega) G noCycle
-  exact noFixed x h
+  by_cases enough : n+1 ≤ m
+  · exact enough
+  · obtain ⟨x,h⟩ := lower.sound m (by omega) G noCycle
+    exact False.elim (noFixed x h)
 
 theorem ruet_is_minimum_of_range (lower : FixedRange 11) : IsMinimumCounterexampleDimension 12 :=
   exact_minimum_from_range lower ruet_counterexample

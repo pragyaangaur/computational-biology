@@ -139,7 +139,7 @@ theorem marked_derivative_rows_walk (rows : Rows) (inputs : rowInputsInRange row
     have localEdge := derivative_positive_local (rowsNetwork rows) x u j edge
     have next := ih (u :: seen) unique.2 later
     cases parity <;> exact LocalWalk.cons (e := rowsArc rows u j false)
-      (rows_arc_member rows u j false localEdge.1) fresh (rows_arc_active rows inputs x u j false localEdge.2) next
+      (rows_arc_member rows u j false localEdge.1.1) fresh (rows_arc_active rows inputs x u j false localEdge.1.2) next
   | @neg u j v vertices parity edge tail ih =>
     intro seen distinct separate
     have unique := List.nodup_cons.mp distinct
@@ -157,7 +157,7 @@ theorem marked_derivative_rows_walk (rows : Rows) (inputs : rowInputsInRange row
     have localEdge := derivative_negative_local (rowsNetwork rows) x u j edge
     have next := ih (u :: seen) unique.2 later
     cases parity <;> exact LocalWalk.cons (e := rowsArc rows u j true)
-      (rows_arc_member rows u j true localEdge.1) fresh (rows_arc_active rows inputs x u j true localEdge.2) next
+      (rows_arc_member rows u j true localEdge.1.1) fresh (rows_arc_active rows inputs x u j true localEdge.1.2) next
 
 theorem rows_no_derivative_negative_cycle (rows : Rows) (inputs : rowInputsInRange rows = true)
     (sources : allSourcesInRange rows = true) (search : badWalk rows = false) :

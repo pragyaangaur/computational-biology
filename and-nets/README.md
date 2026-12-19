@@ -23,7 +23,7 @@ The consolidated case certificates can be independently regenerated with `python
 
 The local end-to-end check `./verify-bound.sh` regenerates and rechecks the lower-bound certificates and evaluates the upper-bound witness. It prints the certified enclosure as its last line. This local workflow uses CaDiCaL and Lean, and the individual cases can be replayed separately.
 
-Thirty-one of the 36 dimension-ten shortest-anchor cases have been independently excluded, including the length-two case, cases $(4,1)$, $(4,2)$, the first three length-five cases, the first four length-six cases, and all cases of lengths seven, eight and nine. The checked certificate hashes are recorded in [certificates-10-partial.json](certificates-10-partial.json). It can be replayed with `python3 and-nets/replay-list.py and-nets/certificates-10-partial.json`. The positive-edge closure and negative-input expansion documented in [encoding.md](encoding.md) are additional exact search restrictions.
+Thirty-two of the 36 dimension-ten shortest-anchor cases have been independently excluded, including the length-two case, all length-four cases, the first three length-five cases, the first four length-six cases, and all cases of lengths seven, eight and nine. The checked certificate hashes are recorded in [certificates-10-partial.json](certificates-10-partial.json). It can be replayed with `python3 and-nets/replay-list.py and-nets/certificates-10-partial.json`. The positive-edge closure and negative-input expansion documented in [encoding.md](encoding.md) are additional exact search restrictions.
 
 The [positive-closure formalization](PositiveClosure.lean) can be checked directly with `lean and-nets/PositiveClosure.lean` from the repository root. The three reduction theorems report only standard Lean axioms.
 
@@ -40,3 +40,5 @@ The first remote runner result refuted $(4,2)$ with an independently checked LRA
 Two more remote cases, $(4,1)$ and $(5,2)$, and two more local cases, $(6,3)$ and $(6,4)$, have passed independent Lean checks. Only seven dimension-ten cases remain.
 
 The stronger remote campaign also refuted $(5,1)$ and $(5,3)$ with independently checked LRAT proofs. Five dimension-ten cases remain.
+
+The original remote campaign has now independently refuted $(4,3)$ as well. All length-four cases are excluded. The remaining dimension-ten cases are $(3,1)$, $(3,2)$, $(5,4)$ and $(6,5)$.

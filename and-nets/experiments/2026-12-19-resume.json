@@ -634,7 +634,62 @@
       "run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50462743397",
       "variant": "symbolic two-coordinate zero-face ancestor, descendant and order propagation",
       "timeout_seconds": 900
+    },
+    {
+      "run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50464331400",
+      "variant": "negative triangles split by external indegree with targeted anchor faces",
+      "timeout_seconds": 1200
     }
   ],
-  "note": "Only records with independently checked LRAT certificates contribute to the lower bound."
+  "note": "Only records with independently checked LRAT certificates contribute to the lower bound.",
+  "redundant_length4_sign_case": [
+    {
+      "dimension": 10,
+      "length": 4,
+      "distance": 3,
+      "faces": 2,
+      "reduce": true,
+      "variables": 302079,
+      "clauses": 1120662,
+      "cnf_sha256": "a2d6fe0ce8a8a6fef5630b288dd2ca49f9e00bd7ec2f71d09e2bb585ce0ecc6a",
+      "signature": true,
+      "max_cycle": 6,
+      "switch_unary": true,
+      "shortest_anchor": true,
+      "positive_closure": true,
+      "context_reduce": true,
+      "symbolic_faces": true,
+      "face_closure": true,
+      "anchored_collapsed": false,
+      "face_rank": false,
+      "multi_zero_closure": true,
+      "all_zero_faces": false,
+      "descendant_closure": true,
+      "zero_face_order": true,
+      "collapsed_zero_faces": false,
+      "anchor_sign": 7,
+      "anchor_external_order": true,
+      "anchor_external_degree": null,
+      "anchor_faces": true,
+      "proof_format": "binary",
+      "lrat_sha256": "d2c26575211cd46f0ed2103dec5556124506816392bfa7fd8c02050025d6d4ab",
+      "lean_checker": "LRAT certificate verified (1120662 clauses, 55204 actions)"
+    }
+  ],
+  "triangle_degree_attempts": [
+    {
+      "dimension": 10,
+      "length": 3,
+      "distance": 2,
+      "status": 0,
+      "anchor_external_degree": "multiple"
+    },
+    {
+      "dimension": 10,
+      "length": 3,
+      "distance": 2,
+      "status": 0,
+      "anchor_external_degree": "unary"
+    }
+  ]
 }

@@ -11,7 +11,7 @@ public import CycleRefinement
 public import NegativeOnly
 public import SinglePositiveTarget
 public import SinglePositiveSource
-public import ActivationRanking
+public import ActivationCoverage
 public import RootLexOrdering
 public import ExprSimplification
 public import RootCounters

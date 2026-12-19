@@ -101,7 +101,7 @@ def structured_cycles(n, base, max_cycle=None, signed=False):
         yield from visit([start])
 
 
-def build(n, minimal=True, faces=0, enhanced=False, max_cycle=None, copies=None, reduce=False, anchor=None, near=None, distance=0, local_rank=False, base=None, anchor_sign=None, signature=False, feedback=None, bad_anchor=False, switch_unary=False, shortest_anchor=False, context_reduce=False, positive_closure=False, positive_order=False, collapsed=False, ancestor_order=False, positive_roots=None, positive_classes=None, symbolic_faces=False, face_closure=False, anchored_collapsed=False):
+def build(n, minimal=True, faces=0, enhanced=False, max_cycle=None, copies=None, reduce=False, anchor=None, near=None, distance=0, local_rank=False, base=None, anchor_sign=None, signature=False, feedback=None, bad_anchor=False, switch_unary=False, shortest_anchor=False, context_reduce=False, positive_closure=False, positive_order=False, collapsed=False, ancestor_order=False, positive_roots=None, positive_classes=None, symbolic_faces=False, face_closure=False, anchored_collapsed=False, face_rank=False):
     cnf = CNF()
     p = [[cnf.var() for _ in range(n)] for _ in range(n)]
     m = [[cnf.var() for _ in range(n)] for _ in range(n)]
@@ -167,6 +167,9 @@ def build(n, minimal=True, faces=0, enhanced=False, max_cycle=None, copies=None,
                      for i in range(n)]
             cnf.add(*(-match[i] if x & (1 << i) else match[i] for i in range(n)))
     zero_face_states = {}
+    single_face_states = []
+    if face_rank:
+        assert symbolic_faces and faces and copies is None
     if face_closure:
         assert symbolic_faces and positive_closure and faces
     if faces:
@@ -179,6 +182,8 @@ def build(n, minimal=True, faces=0, enhanced=False, max_cycle=None, copies=None,
                         values_by_vertex = dict(zip(fixed,values))
                         state = [cnf.var() if i in free else (cnf.true if values_by_vertex[i] else -cnf.true)
                                  for i in range(n)]
+                        if face_rank and k==1:
+                            single_face_states.append(state)
                         if face_closure and k==1 and values==(0,):
                             zero_face_states[fixed[0]]=state
                         matches = [cnf.both([cnf.either((-p[i][j],state[j])) for j in range(n)] +
@@ -362,6 +367,31 @@ def build(n, minimal=True, faces=0, enhanced=False, max_cycle=None, copies=None,
             eq = cnf.both(-cnf.xor(a,b) for a,b in zip(pc[i]+mc[i],pc[i+1]+mc[i+1]))
             cnf.add(-eq,-m[0][i],m[0][i+1])
             cnf.add(-eq,-p[0][i],edge[0][i+1])
+    if face_rank:
+        width = (n-1).bit_length()
+        for state in single_face_states:
+            ranks = [[cnf.var() for _ in range(width)] for _ in range(n)]
+            color = [cnf.var() for _ in range(n)]
+            for i in range(n):
+                for j in range(n):
+                    if i == j:
+                        continue
+                    factors = [edge[i][j]]
+                    for k in range(n):
+                        if k != j:
+                            factors.extend((cnf.either((-p[i][k], state[k])),
+                                            cnf.either((-m[i][k], -state[k]))))
+                    active = cnf.both(factors)
+                    same = cnf.true
+                    le = cnf.true
+                    for a,b in zip(ranks[j], ranks[i]):
+                        eq = -cnf.xor(a,b)
+                        same = cnf.both((same,eq))
+                        le = cnf.either((cnf.both((-a,b)),cnf.both((eq,le))))
+                    cnf.add(-active,le)
+                    odd = cnf.xor(color[i],color[j])
+                    cnf.add(-active,-same,-m[i][j],odd)
+                    cnf.add(-active,-same,-p[i][j],-odd)
     if local_rank:
         assert copies is None
         width=(n-1).bit_length()
@@ -436,7 +466,8 @@ if __name__ == '__main__':
     parser.add_argument('--symbolic-faces',action='store_true')
     parser.add_argument('--face-closure',action='store_true')
     parser.add_argument('--anchored-collapsed',action='store_true')
+    parser.add_argument('--face-rank',action='store_true')
     args=parser.parse_args()
-    cnf=build(args.n,not args.general,args.faces,args.enhanced,args.max_cycle,args.copies,args.reduce,args.anchor,json.loads(args.near.read_text())['rows'] if args.near else None,args.distance,args.local_rank,args.base,args.anchor_sign,args.signature,args.feedback,args.bad_anchor,args.switch_unary,args.shortest_anchor,args.context_reduce,args.positive_closure,args.positive_order,args.collapsed,args.ancestor_order,args.positive_roots,args.positive_classes,args.symbolic_faces,args.face_closure,args.anchored_collapsed)
+    cnf=build(args.n,not args.general,args.faces,args.enhanced,args.max_cycle,args.copies,args.reduce,args.anchor,json.loads(args.near.read_text())['rows'] if args.near else None,args.distance,args.local_rank,args.base,args.anchor_sign,args.signature,args.feedback,args.bad_anchor,args.switch_unary,args.shortest_anchor,args.context_reduce,args.positive_closure,args.positive_order,args.collapsed,args.ancestor_order,args.positive_roots,args.positive_classes,args.symbolic_faces,args.face_closure,args.anchored_collapsed,args.face_rank)
     cnf.write(args.output)
     print(f'{args.n}: {cnf.variables} variables, {len(cnf.clauses)} clauses')

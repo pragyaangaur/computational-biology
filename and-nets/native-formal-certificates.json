@@ -3272,5 +3272,81 @@
     "lrat_sha256": "cf8db43060821035254d330329c87a2ebc795e59e8add7ee9012f7f3de4b6d42",
     "lean_checker": "Grouped root partition formal formula LRAT verified (2874979 clauses, 21826801 actions)",
     "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/51547402734"
+  },
+  {
+    "arguments": [
+      "split-second-structural-cut-mask-grouped-root",
+      "11",
+      "4",
+      "5",
+      "0",
+      "2",
+      "3",
+      "3",
+      "1"
+    ],
+    "variables": 386117,
+    "clauses": 2635508,
+    "cnf_sha256": "c9681be6e0afcdfb85a0b7a7bb740bca865235ad6db29e115d5a44c5699cc6f6",
+    "lrat_sha256": "4b6988b6a83eb64b03c3e387a461e33c1b6b546953a0934ce56a79b73c03c7b8",
+    "lean_checker": "Grouped root partition formal formula LRAT verified (2635508 clauses, 4636164 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/51569851495"
+  },
+  {
+    "arguments": [
+      "split-second-structural-cut-mask-grouped-root",
+      "11",
+      "4",
+      "5",
+      "0",
+      "2",
+      "3",
+      "3",
+      "2"
+    ],
+    "variables": 386117,
+    "clauses": 2635512,
+    "cnf_sha256": "e6a12eb1960138df5734baf7a0bc72568d41660b57422931a88be7d12f7196c5",
+    "lrat_sha256": "bf47772b11f4a56026455ec36ae6be5079b7bf53f7854a372460c8110e5c1a56",
+    "lean_checker": "Grouped root partition formal formula LRAT verified (2635512 clauses, 3971262 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/51569851495"
+  },
+  {
+    "arguments": [
+      "split-second-structural-cut-mask-grouped-root",
+      "11",
+      "4",
+      "5",
+      "0",
+      "2",
+      "3",
+      "3",
+      "3"
+    ],
+    "variables": 386116,
+    "clauses": 2635506,
+    "cnf_sha256": "64e4e7fc703fe244ce8ce6ffd00f38d27bd6c9cc2d79d819e769bcdf40c5c951",
+    "lrat_sha256": "0b58d1f10019cb56138b8d42c5c3900c86d5e8206664ae74a1c3e92881434b47",
+    "lean_checker": "Grouped root partition formal formula LRAT verified (2635506 clauses, 3744244 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/51569851495"
+  },
+  {
+    "arguments": [
+      "split-second-structural-cut-mask-grouped-root",
+      "11",
+      "5",
+      "5",
+      "0",
+      "2",
+      "4",
+      "3",
+      "2"
+    ],
+    "variables": 391319,
+    "clauses": 2718192,
+    "cnf_sha256": "b055f42726f8a4ee67fba07440ee9faf7e8735d81a7f68a87a7e1c38b0080830",
+    "lrat_sha256": "53f7ca86166263605f8d3f8ce5f08a221b9c47e7f738f9389d8345102f500cd5",
+    "lean_checker": "Grouped root partition formal formula LRAT verified (2718192 clauses, 4524164 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/51569857365"
   }
 ]

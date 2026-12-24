@@ -77,6 +77,11 @@ Use the GitHub Actions workflow form with `limit=9` to replay the latest complet
 | 11 | First-target degree split, root count 4 | [51550109424](https://github.com/pragyaangaur/computational-biology/actions/runs/51550109424) |
 | 11 | First-target degree split, root count 5 | [51550115120](https://github.com/pragyaangaur/computational-biology/actions/runs/51550115120) |
 | 11 | First-target degree split, root count 6 | [51550121646](https://github.com/pragyaangaur/computational-biology/actions/runs/51550121646) |
+| 11 | Refine root count 4, degree 1 | [51551625501](https://github.com/pragyaangaur/computational-biology/actions/runs/51551625501) |
+| 11 | Refine root count 5, degrees 1–2 | [51551632218](https://github.com/pragyaangaur/computational-biology/actions/runs/51551632218) |
+| 11 | Refine root count 6, degrees 1–2 | [51551638731](https://github.com/pragyaangaur/computational-biology/actions/runs/51551638731) |
+
+Thirteen of the eighteen first-target degree cases have checked LRAT artifacts. The remaining five degrees are under selective refinement. An [independent audit](https://github.com/pragyaangaur/computational-biology/actions/runs/51551530757) is running for the checked records.
 
 ## Related work
 

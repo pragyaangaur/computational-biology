@@ -73,6 +73,10 @@ Use the GitHub Actions workflow form with `limit=9` to replay the latest complet
 | 11 | Four-way split, root count 4 | [51547396807](https://github.com/pragyaangaur/computational-biology/actions/runs/51547396807) |
 | 11 | Four-way split, root count 5 | [51547402734](https://github.com/pragyaangaur/computational-biology/actions/runs/51547402734) |
 | 11 | Four-way split, root count 6 | [51547413476](https://github.com/pragyaangaur/computational-biology/actions/runs/51547413476) |
+| 11 | Grouped roots 4–6, face depth three | [51550011615](https://github.com/pragyaangaur/computational-biology/actions/runs/51550011615) |
+| 11 | First-target degree split, root count 4 | [51550109424](https://github.com/pragyaangaur/computational-biology/actions/runs/51550109424) |
+| 11 | First-target degree split, root count 5 | [51550115120](https://github.com/pragyaangaur/computational-biology/actions/runs/51550115120) |
+| 11 | First-target degree split, root count 6 | [51550121646](https://github.com/pragyaangaur/computational-biology/actions/runs/51550121646) |
 
 ## Related work
 

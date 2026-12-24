@@ -407,13 +407,11 @@ def replayGroupedDegreeCase (n roots maxCycle fuel faces degree : Nat) (descript
     let some h1 ← replayGroupedDegreeMaskCase n roots maxCycle fuel faces degree 1 p1 | return none
     let some h2 ← replayGroupedDegreeMaskCase n roots maxCycle fuel faces degree 2 p2 | return none
     let some h3 ← replayGroupedDegreeMaskCase n roots maxCycle fuel faces degree 3 p3 | return none
-    return some (GroupedDegreeCase.ofMaskCases (fun mask bound => by
-      have masks : mask = 0 ∨ mask = 1 ∨ mask = 2 ∨ mask = 3 := by omega
-      rcases masks with rfl | rfl | rfl | rfl
-      · exact h0
-      · exact h1
-      · exact h2
-      · exact h3))
+    return some (GroupedDegreeCase.ofMaskCases (fun mask bound =>
+      if eq : mask = 0 then eq.symm ▸ h0
+      else if eq : mask = 1 then eq.symm ▸ h1
+      else if eq : mask = 2 then eq.symm ▸ h2
+      else (show mask = 3 from by omega).symm ▸ h3))
   | _ => return none
 
 def replayGroupedDegreeBatch (n roots maxCycle fuel faces : Nat) :

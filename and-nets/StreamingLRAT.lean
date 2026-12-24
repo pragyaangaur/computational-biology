@@ -120,6 +120,10 @@ def checkFile (formula : CNF Nat) (path : System.FilePath) : IO (Result formula)
 
 /-- Use streaming binary verification and retain support for textual certificates. -/
 def checkCertificate (formula : CNF Nat) (path : System.FilePath) : IO (Result formula) := do
+  -- An empty input clause already establishes unsatisfiability. Some solvers
+  -- emit no LRAT actions when they encounter this during DIMACS parsing.
+  if h : (CNF.Clause.empty : CNF.Clause Nat) ∈ formula.clauses then
+    return .proved 0 (CNF.unsat_of_mem_unsat (CNF.Internal.mem_iff.mpr h) CNF.Clause.unsat_empty)
   let file ← IO.FS.Handle.mk path .read
   let first ← file.read 1
   if first[0]? == some 'a'.toUInt8 || first[0]? == some 'd'.toUInt8 then

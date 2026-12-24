@@ -18,15 +18,15 @@ Find the least dimension $d_\wedge$ admitting an and-net with no fixed point and
 
 ## Current result
 
-**The independently checked computational enclosure is $11\le d_\wedge\le12$.** The full fixed-point property is proved end-to-end in Lean through dimension nine. Closing the remaining native certificate families for dimensions ten and eleven is the current objective.
+**The independently checked computational enclosure is $11\le d_\wedge\le12$.** The full fixed-point property is proved end-to-end in Lean through dimension nine. Every native certificate family needed for dimension ten has passed the independent formula audit. The full [dimension-ten Lean range replay](https://github.com/pragyaangaur/computational-biology/actions/runs/51547163341) is running. Dimension eleven remains open.
 
 | Dimension | Evidence | Status |
 |---:|---|---|
 | 0–9 | Complete native Lean range replay | Verified |
 | 10 | All 36 shortest-anchor cases excluded with independently Lean-checked LRAT certificates. The full generator reduction is a written argument. | Computationally excluded |
-| 10 | Native root counts 2, 3, 4 and 7 are excluded. Root counts 5 and 6 and the 35 fixed two-target templates are the remaining certificate families, with 20 independently audited. | Formalization in progress |
-| 11 | 29 of 45 shortest-anchor cases independently excluded. The native root-count-two case is checked. | Unresolved |
-| 11 | All 56 two-target templates searched. The exact exploratory solver excluded 51; five timed out. 13 of the 56 native template certificates have passed independent audit; the full campaign is active. | Unresolved |
+| 10 | All six ordinary root counts (2–7) and all 35 two-target templates are covered by audited Lean-checked certificates. | Full range replay running |
+| 11 | 29 of 45 shortest-anchor cases independently excluded. Native root counts 2, 3, 7 and 8 are checked. | Counts 4–6 unresolved |
+| 11 | All 56 two-target templates have now passed independent audit and Lean LRAT checking. | Certificate family complete |
 | 12 | Ruet's explicit counterexample, with no fixed points and no local negative cycles. | Verified in Lean |
 
 The [dimension-ten and -eleven coverage report](coverage.py) audits the anchored partitions. The exact upper bound is also checked directly against all Boolean states by the [witness checker](verify.py).
@@ -61,17 +61,18 @@ The Lean-native compiler generates the formula from mathematical assertions, che
 
 The large calculations are intended for GitHub-hosted runners. The [distributed range replay](../.github/workflows/and-net-range-replay.yml) regenerates or reuses checked proof certificates and composes them in Lean. The [certificate audit](../.github/workflows/and-net-audit.yml) independently reproduces formula hashes from completed remote jobs.
 
-Use the GitHub Actions workflow form with `limit=9` to replay the latest completely established native range. Local work is limited to source editing and lightweight metadata inspection; computation and proof replay stay on the hosted runners. See the [overnight handoff](overnight-2026-12-19.md) for active jobs and resume instructions.
+Use the GitHub Actions workflow form with `limit=9` to replay the latest completely established native range. Local work is limited to source editing and lightweight metadata inspection; computation and proof replay stay on the hosted runners. See the [overnight handoff](overnight-2026-12-19.md) for the preceding search and resume instructions.
 
 ### Current search campaigns
 
 | Dimension | Certificate family | Remote run |
 |---:|---|---|
-| 10 | All 35 two-target templates | [50509766486](https://github.com/pragyaangaur/computational-biology/actions/runs/50509766486) |
-| 10 | Grouped middle-root counts 5–7 (count 7 checked) | [50510909225](https://github.com/pragyaangaur/computational-biology/actions/runs/50510909225) |
-| 11 | All 56 two-target templates | [50510267953](https://github.com/pragyaangaur/computational-biology/actions/runs/50510267953) |
-| 11 | Grouped middle-root counts 3–8 | [50510985306](https://github.com/pragyaangaur/computational-biology/actions/runs/50510985306) |
-| 11 | Exact changed-row-distance witness searches | [50506167316](https://github.com/pragyaangaur/computational-biology/actions/runs/50506167316) |
+| 10 | Full native range composition | [51547163341](https://github.com/pragyaangaur/computational-biology/actions/runs/51547163341) |
+| 11 | Grouped roots 4–6, cycle limit five | [51546594469](https://github.com/pragyaangaur/computational-biology/actions/runs/51546594469) |
+| 11 | Grouped roots 4–6, cycle limit six | [51546600558](https://github.com/pragyaangaur/computational-biology/actions/runs/51546600558) |
+| 11 | Four-way split, root count 4 | [51547396807](https://github.com/pragyaangaur/computational-biology/actions/runs/51547396807) |
+| 11 | Four-way split, root count 5 | [51547402734](https://github.com/pragyaangaur/computational-biology/actions/runs/51547402734) |
+| 11 | Four-way split, root count 6 | [51547413476](https://github.com/pragyaangaur/computational-biology/actions/runs/51547413476) |
 
 ## Related work
 

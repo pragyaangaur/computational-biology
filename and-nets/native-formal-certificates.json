@@ -3095,5 +3095,60 @@
     "lrat_sha256": "e6540bcfa54abcb9c12156313c292e0dcdd2b25e1edd73048288b47b7968408f",
     "lean_checker": "Grouped root partition formal formula LRAT verified (2779600 clauses, 15520624 actions)",
     "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/51551625501"
+  },
+  {
+    "arguments": [
+      "split-degree-mask-grouped-root",
+      "11",
+      "5",
+      "5",
+      "0",
+      "2",
+      "1",
+      "1"
+    ],
+    "variables": 411123,
+    "clauses": 2875021,
+    "cnf_sha256": "c8a92748847d9baa597ec38665fd919a0d0d09c5b7ed4c344ac98b1f307c09cb",
+    "lrat_sha256": "8ce7a40ce7f014cdc9c49d117780b4801c82fb7cb84bae39e8d5dac0e681c888",
+    "lean_checker": "Grouped root partition formal formula LRAT verified (2875021 clauses, 17114075 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/51551632218"
+  },
+  {
+    "arguments": [
+      "split-degree-mask-grouped-root",
+      "11",
+      "5",
+      "5",
+      "0",
+      "2",
+      "1",
+      "2"
+    ],
+    "variables": 411123,
+    "clauses": 2875026,
+    "cnf_sha256": "2febcd6639c5927d181b427accef836556b9656ec2124e1e53ed76302f6e179d",
+    "lrat_sha256": "6d769286df2ebb3deb32a740032b19eed813a5bd25431614aa1b12858ef503ad",
+    "lean_checker": "Grouped root partition formal formula LRAT verified (2875026 clauses, 16956059 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/51551632218"
+  },
+  {
+    "arguments": [
+      "split-cut-grouped-root",
+      "11",
+      "5",
+      "5",
+      "0",
+      "2",
+      "3"
+    ],
+    "variables": 384775,
+    "clauses": 2701369,
+    "cnf_sha256": "4f79619e4178c661631496c91fdc086d04ad39c56ce1f5ed3fd24b0edb189350",
+    "lrat_sha256": "87715a559d9f1007e5e0a64b8c1beaa9498b609eaaaa216c1f4f013977ae6d1d",
+    "lean_checker": "Grouped root partition formal formula LRAT verified (2701369 clauses, 9692721 actions)",
+    "solver": "cadical",
+    "solver_seed": 2,
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/51559063911"
   }
 ]

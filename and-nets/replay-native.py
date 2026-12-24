@@ -89,7 +89,8 @@ def complete_split_cases(records):
         if set(required) <= set(batch):
             retain(dimension, roots, [batch[mask] for mask in required])
 
-    for (dimension, roots, _, _, _), batch in degrees.items():
+    for (dimension, roots, max_cycle, fuel, faces), batch in degrees.items():
+        cut_cases = groups.get((dimension, roots, 'split-cut-grouped-root', max_cycle, fuel, faces), {})
         chosen = []
         for degree in range(roots + 1):
             cases = batch.get(degree, {})
@@ -97,6 +98,8 @@ def complete_split_cases(records):
                 chosen.append(cases[-1])
             elif set(range(4)) <= set(cases):
                 chosen.extend(cases[mask] for mask in range(4))
+            elif roots-degree in cut_cases:
+                chosen.append(cut_cases[roots-degree])
             else:
                 break
         else:
@@ -108,6 +111,13 @@ def split_case_groups(batch):
     """Return replay parameters and proof groups in the order Lean requires."""
     mode = batch[0]['arguments'][0]
     parameters = batch[0]['arguments'][3:6]
+    if any(record['arguments'][0] == 'split-cut-grouped-root' for record in batch):
+        by_cut = {}
+        for record in batch:
+            kind, _, roots, _, _, _, index, *_ = record['arguments']
+            cut = int(index) if kind == 'split-cut-grouped-root' else int(roots)-int(index)
+            by_cut.setdefault(cut, []).append(record)
+        return 'split-cut-grouped-root', parameters, [by_cut[c] for c in sorted(by_cut)]
     if mode in ('split-degree-grouped-root', 'split-degree-mask-grouped-root'):
         by_degree = {}
         for record in batch:
@@ -116,6 +126,19 @@ def split_case_groups(batch):
     if len(batch) == 1:
         mode = 'split-two-target-root-one-mask'
     return mode, parameters, [[record] for record in batch]
+
+
+def split_case_label(mode, record):
+    label = '-'.join(record['arguments'][6:])
+    if mode == 'split-cut-grouped-root':
+        kind = 'cut' if record['arguments'][0] == 'split-cut-grouped-root' else 'degree'
+        return f'{kind}-{label}'
+    return label
+
+
+def split_case_description(mode, group, paths):
+    prefix = 'degree:' if mode == 'split-cut-grouped-root' and group[0]['arguments'][0] != mode else ''
+    return prefix + ','.join(paths)
 
 
 def template_cuts(dimension):
@@ -228,11 +251,11 @@ def replay(limit):
                         for group in groups:
                             proofs = []
                             for record in group:
-                                label = '-'.join(record['arguments'][6:])
+                                label = split_case_label(mode, record)
                                 proof = regenerate(binpath / generator, split_generator_args(record),
                                                    record, prefix / f'root-{count}-split-{label}')
                                 proofs.append(str(proof))
-                            descriptions.append(','.join(proofs))
+                            descriptions.append(split_case_description(mode, group, proofs))
                         (prefix / f'root-{count}.txt').write_text('|'.join([mode, *parameters, *descriptions]))
                         continue
                     record = mixed_roots[count]

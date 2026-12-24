@@ -183,6 +183,13 @@ jobs:
           printf 'split-cut-grouped-root|3|0|2|%s|%s|%s\n' "${proof_paths[@]}" > "$RUNNER_TEMP/grouped-cut-batch/root-2.txt"
           set -o pipefail
           .lake/build/bin/certified_range "direct|$RUNNER_TEMP/0.lrat" "direct|$RUNNER_TEMP/1.lrat" "direct|$RUNNER_TEMP/2.lrat" "mixed-root-strict|$RUNNER_TEMP/empty-root-batch" "mixed-root-hybrid|$RUNNER_TEMP/grouped-cut-batch" | tee -a "$RUNNER_TEMP/structural-control.txt"
+      - name: Reuse a checked degree proof for its matching cutoff
+        working-directory: and-nets
+        run: |
+          mkdir "$RUNNER_TEMP/grouped-mixed-cut-batch"
+          printf 'split-cut-grouped-root|3|0|2|%s|degree:%s|%s\n' "$RUNNER_TEMP/grouped-cut-0.lrat" "$RUNNER_TEMP/grouped-degree-1.lrat" "$RUNNER_TEMP/grouped-cut-2.lrat" > "$RUNNER_TEMP/grouped-mixed-cut-batch/root-2.txt"
+          set -o pipefail
+          .lake/build/bin/certified_range "direct|$RUNNER_TEMP/0.lrat" "direct|$RUNNER_TEMP/1.lrat" "direct|$RUNNER_TEMP/2.lrat" "mixed-root-strict|$RUNNER_TEMP/empty-root-batch" "mixed-root-hybrid|$RUNNER_TEMP/grouped-mixed-cut-batch" | tee -a "$RUNNER_TEMP/structural-control.txt"
       - uses: actions/upload-artifact@v4
         with:
           name: structural-root-bound-transcript

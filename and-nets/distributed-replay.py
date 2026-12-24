@@ -19,6 +19,8 @@ complete_template_cases = replay_module['complete_template_cases']
 template_cuts = replay_module['template_cuts']
 split_generator_args = replay_module['split_generator_args']
 split_case_groups = replay_module['split_case_groups']
+split_case_label = replay_module['split_case_label']
+split_case_description = replay_module['split_case_description']
 BINS = ROOT / '.lake/build/bin'
 
 ROOT_FLAGS = {
@@ -79,7 +81,7 @@ def make_plan(limit):
                     for group in groups:
                         case_ids = []
                         for record in group:
-                            label = '-'.join(record['arguments'][6:])
+                            label = split_case_label(mode, record)
                             case_id = f'{n}-root-{count}-split-{label}'
                             add(case_id, generator, split_generator_args(record), record)
                             case_ids.append(case_id)
@@ -197,7 +199,9 @@ def compose(plan, root, run_id=None):
         if mode in ('mixed-root', 'mixed-root-strict', 'mixed-root-templates', 'mixed-root-hybrid', 'mixed-root-hybrid-templates'):
             for item in group['items']:
                 if 'case_groups' in item:
-                    proof_descriptions = [','.join(str(proof(case)) for case in group) for group in item['case_groups']]
+                    proof_descriptions = [split_case_description(item['mode'],
+                        [plan['cases'][case]['record'] for case in group], [str(proof(case)) for case in group])
+                        for group in item['case_groups']]
                     (directory / f'root-{item["count"]}.txt').write_text('|'.join(
                         [item['mode'], *item['parameters'], *proof_descriptions]))
                     continue

@@ -76,6 +76,7 @@ ordering, or an exhaustive family of fixed two-target templates. -/
 inductive HybridRootEvidence (n roots : Nat) where
   | ordinary (certificate : RootCaseCertificate n roots)
   | grouped (certificate : GroupedRootCase n roots)
+  | activation (maxCycle fuel faces : Nat) (unsat : (groupedRootActivationFormula n roots maxCycle fuel faces).Unsat)
   | templates (count : roots+2 = n) (certificates : ∀ template, template.valid n → TargetTemplateCase n template)
 
 theorem hybrid_root_case_refutes (G : Network (Fin n)) (roots : Nat) (bound : roots ≤ n)
@@ -94,6 +95,9 @@ theorem hybrid_root_case_refutes (G : Network (Fin n)) (roots : Nat) (bound : ro
     exact proof.sound ⟨_,satisfied⟩
   | grouped proof =>
     exact grouped_root_assignment_refutes G roots proof.maxCycle proof.fuel proof.faces bound proof.sound normalized
+      disjoint noCycle noFixed smaller order root sorted
+  | activation maxCycle fuel faces unsat =>
+    exact grouped_root_activation_refutes G roots maxCycle fuel faces bound unsat normalized
       disjoint noCycle noFixed smaller order root sorted
   | templates count proofs =>
     exact two_target_template_refutations_sound G roots count proofs order root conditions normalized disjoint

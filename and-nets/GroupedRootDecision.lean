@@ -10,6 +10,8 @@ def groupedRootMain (args : List String) : IO UInt32 := do
   let checkOnly := args.head? == some "--check"
   let mapOnly := args.head? == some "--map"
   let rest := if checkOnly || mapOnly then args.drop 1 else args
+  let activation := rest.head? == some "--activation"
+  let rest := if activation then rest.drop 1 else rest
   let degreeMask := rest.head? == some "--degree-mask"
   let degreeSplit := rest.head? == some "--degree-split" || degreeMask
   let split ← if rest.head? == some "--split" || degreeSplit then do
@@ -22,6 +24,7 @@ def groupedRootMain (args : List String) : IO UInt32 := do
     if mask ≥ 4 then throw (IO.userError "Root split mask must be below four")
     pure (some mask)
   else pure none
+  if activation && split.isSome then throw (IO.userError "Activation encoding cannot be combined with a split")
   let rest := if degreeMask then rest.drop 3 else if split.isSome then rest.drop 2 else rest
   match rest with
   | [dimension, rootCount, maxCycle, fuel, faces, path] =>
@@ -37,7 +40,8 @@ def groupedRootMain (args : List String) : IO UInt32 := do
         | some m => groupedRootDegreeMaskAssertions n roots k depth faceDepth value m
         | none => if degreeSplit then groupedRootDegreeSplitAssertions n roots k depth faceDepth value
           else groupedRootSplitAssertions n roots k depth faceDepth value
-      | none => groupedRootAssertions n roots k depth faceDepth
+      | none => if activation then groupedRootActivationAssertions n roots k depth faceDepth
+        else groupedRootAssertions n roots k depth faceDepth
     let raw := compileNaryAssertions assertions
     if mapOnly then
       exportNetworkMap n raw path
@@ -53,7 +57,7 @@ def groupedRootMain (args : List String) : IO UInt32 := do
     IO.println s!"{formula.numLiterals} variables, {formula.clauses.size} clauses"
     return 0
   | _ =>
-    IO.eprintln "Usage: grouped_root_decision [--check|--map] [--split MASK|--degree-split DEGREE|--degree-mask DEGREE MASK] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
+    IO.eprintln "Usage: grouped_root_decision [--check|--map] [--activation|--split MASK|--degree-split DEGREE|--degree-mask DEGREE MASK] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
     return 2
 
 end AndNet

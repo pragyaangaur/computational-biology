@@ -419,6 +419,14 @@ def replayGroupedDegreeBatch (n roots maxCycle fuel faces : Nat) :
   | _, _ => pure none
 
 def replayHybridRootCase (n roots : Nat) (parts : List String) : IO (Option (HybridRootEvidence n roots)) := do
+  if let ["grouped-activation-root",maxCycle,fuel,faces,path] := parts then
+    let k ← parseNat maxCycle
+    let depth ← parseNat fuel
+    let faceDepth ← parseNat faces
+    let .proved actions unsat ← checkRangeCertificate (groupedRootActivationFormula n roots k depth faceDepth) path
+      | return none
+    IO.println s!"Positive roots {roots} (grouped activation): {actions} checked actions"
+    return some (.activation k depth faceDepth unsat)
   if let ["grouped-root",maxCycle,fuel,faces,path] := parts then
     let k ← parseNat maxCycle
     let depth ← parseNat fuel

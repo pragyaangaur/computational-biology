@@ -30,6 +30,8 @@ def command(arguments):
         return [str(executables / 'root_decision'), '--split', mask, flag, *case]
     if mode in ('root', 'strong-root', 'ordered-root', 'degree-root', 'pair-root', 'lex-root', 'compact-root', 'counter-root', 'exact-root', 'face-root', 'singleton-root', 'source-root', 'state-root', 'activation-root', 'union-root', 'sink-root', 'sink-union-root', 'source-three-root', 'source-three-union-root', 'parity-root', 'missing-root', 'missing-parity-root', 'cooccurring-root', 'blocker-root', 'flat-missing-root', 'flat-blocker-root', 'nary-missing-root', 'nary-blocker-root', 'nary-reachable-blocker-root'):
         return [str(executables / 'root_decision'), *(['--strong'] if mode == 'strong-root' else ['--ordered'] if mode == 'ordered-root' else ['--degree'] if mode == 'degree-root' else ['--pair'] if mode == 'pair-root' else ['--lex'] if mode == 'lex-root' else ['--compact'] if mode == 'compact-root' else ['--counter'] if mode == 'counter-root' else ['--exact'] if mode == 'exact-root' else ['--root-faces'] if mode == 'face-root' else ['--singleton-faces'] if mode == 'singleton-root' else ['--source'] if mode == 'source-root' else ['--state-ranks'] if mode == 'state-root' else ['--activation-ranks'] if mode == 'activation-root' else ['--union-ranks'] if mode == 'union-root' else ['--sink'] if mode == 'sink-root' else ['--sink-union'] if mode == 'sink-union-root' else ['--source-three'] if mode == 'source-three-root' else ['--source-three-union'] if mode == 'source-three-union-root' else ['--parity-closure'] if mode == 'parity-root' else ['--missing-sources'] if mode == 'missing-root' else ['--missing-parity'] if mode == 'missing-parity-root' else ['--cooccurring-sources'] if mode == 'cooccurring-root' else ['--omitted-blockers'] if mode == 'blocker-root' else ['--flat-missing-sources'] if mode == 'flat-missing-root' else ['--flat-omitted-blockers'] if mode == 'flat-blocker-root' else ['--nary-missing-sources'] if mode == 'nary-missing-root' else ['--nary-omitted-blockers'] if mode == 'nary-blocker-root' else ['--nary-reachable-blockers'] if mode == 'nary-reachable-blocker-root' else []), *parameters]
+    if mode == 'grouped-activation-root':
+        return [str(executables / 'grouped_root_decision'), '--activation', *parameters]
     if mode == 'grouped-root':
         return [str(executables / 'grouped_root_decision'), *parameters]
     if mode == 'target-template':
@@ -70,7 +72,7 @@ def merge(directory, run):
             continue
         if any(item['lrat_sha256'] == record['lrat_sha256'] for item in existing):
             continue
-        if record["arguments"][0] in ("grouped-root", "split-grouped-root", "split-degree-grouped-root", "split-degree-mask-grouped-root"):
+        if record["arguments"][0] in ("grouped-root", "grouped-activation-root", "split-grouped-root", "split-degree-grouped-root", "split-degree-mask-grouped-root"):
             subprocess.run(["lake", "build", "grouped_root_decision"], cwd=ROOT, check=True)
         if record["arguments"][0] == "target-template":
             subprocess.run(["lake", "build", "target_template_decision"], cwd=ROOT, check=True)

@@ -309,10 +309,11 @@ theorem grouped_root_assertions_valid (G : Network (Fin n)) (roots maxCycle fuel
     rw [Bool.eq_false_iff.mpr (fun present => conditions.noNegativeLoop i ((negative_atom_iff G i i).mp present))]
     rfl
 
-theorem grouped_root_assignment_refutes (G : Network (Fin n)) (roots maxCycle fuel faces : Nat)
+theorem grouped_root_relabel_refutes (G : Network (Fin n)) (roots maxCycle fuel faces : Nat)
     (bound : roots ≤ n)
-    (sound : ¬ ∃ assignment : InputAtom (Fin n) → Bool,
-      ∀ e ∈ groupedRootAssertions n roots maxCycle fuel faces, e.evaluate assignment = true)
+    (sound : ∀ H : Network (Fin n), (∀ a b, H.positive a b → ¬ H.negative a b) →
+      NoDerivativeNegativeCycle H →
+      (∀ e ∈ groupedRootAssertions n roots maxCycle fuel faces, e.evaluate (assignmentOfNetwork H) = true) → False)
     (normalized : ∀ i j s, UnaryRow G i j s → s = false)
     (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
     (noCycle : NoDerivativeNegativeCycle G) (noFixed : ∀ x, ¬ fixed G x)
@@ -329,7 +330,21 @@ theorem grouped_root_assignment_refutes (G : Network (Fin n)) (roots maxCycle fu
   have hConditions := finite_minimal_conditions H hDisjoint hNoCycle hNoFixed smaller
   have satisfied := grouped_root_assertions_valid H roots maxCycle fuel faces hConditions hNormalized hDisjoint
     hNoCycle hNoFixed smaller hOrder hRoot hGrouped hSorted
-  exact sound ⟨_,satisfied⟩
+  exact sound H hDisjoint hNoCycle satisfied
+
+theorem grouped_root_assignment_refutes (G : Network (Fin n)) (roots maxCycle fuel faces : Nat)
+    (bound : roots ≤ n)
+    (sound : ¬ ∃ assignment : InputAtom (Fin n) → Bool,
+      ∀ e ∈ groupedRootAssertions n roots maxCycle fuel faces, e.evaluate assignment = true)
+    (normalized : ∀ i j s, UnaryRow G i j s → s = false)
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G) (noFixed : ∀ x, ¬ fixed G x)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x)
+    (order : ∀ j i, G.positive j i → j.val < i.val)
+    (root : ∀ i, (∀ u, ¬ G.positive u i) ↔ i.val < roots)
+    (sorted : RootDegreeSorted G) : False :=
+  grouped_root_relabel_refutes G roots maxCycle fuel faces bound
+    (fun _ _ _ satisfied => sound ⟨_,satisfied⟩) normalized disjoint noCycle noFixed smaller order root sorted
 
 theorem grouped_root_formula_refutes (G : Network (Fin n)) (roots maxCycle fuel faces : Nat)
     (bound : roots ≤ n) (unsat : (groupedRootFormula n roots maxCycle fuel faces).Unsat)
@@ -343,6 +358,50 @@ theorem grouped_root_formula_refutes (G : Network (Fin n)) (roots maxCycle fuel 
   grouped_root_assignment_refutes G roots maxCycle fuel faces bound
     (nary_unsat_refutes _ ((numberFormula_unsat_iff _).mp unsat))
     normalized disjoint noCycle noFixed smaller order root sorted
+
+/-- Parity closure at the zero state and each one-row activation state.
+These constrain every cycle length at the selected states, including cycles
+longer than the explicit cycle enumeration. -/
+def groupedActivationParityAssertions (n roots : Nat) : List (Expr (InputAtom (Fin n))) :=
+  unionParityAssertions n [] ++
+  (((List.finRange n).filter fun i => roots ≤ i.val).flatMap fun i =>
+    (none :: (((List.finRange n).filter fun j => j.val < i.val).map some)).flatMap fun omitted =>
+      unionParityAssertions n [(i,omitted)])
+
+theorem grouped_activation_parity_valid (G : Network (Fin n)) (roots : Nat)
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b) (noCycle : NoDerivativeNegativeCycle G) :
+    ∀ e ∈ groupedActivationParityAssertions n roots, e.evaluate (assignmentOfNetwork G) = true := by
+  intro e member
+  rcases List.mem_append.mp member with zero | single
+  · exact union_parity_assertions_valid G [] disjoint noCycle e zero
+  · obtain ⟨i,_,rest⟩ := List.mem_flatMap.mp single
+    obtain ⟨omitted,_,found⟩ := List.mem_flatMap.mp rest
+    exact union_parity_assertions_valid G [(i,omitted)] disjoint noCycle e found
+
+def groupedRootActivationAssertions (n roots maxCycle fuel faces : Nat) : List (Expr (InputAtom (Fin n))) :=
+  groupedRootAssertions n roots maxCycle fuel faces ++ groupedActivationParityAssertions n roots
+
+def groupedRootActivationFormula (n roots maxCycle fuel faces : Nat) : Std.Sat.CNF Nat :=
+  numberFormula (compileNaryAssertions (groupedRootActivationAssertions n roots maxCycle fuel faces))
+
+theorem grouped_root_activation_refutes (G : Network (Fin n)) (roots maxCycle fuel faces : Nat)
+    (bound : roots ≤ n) (unsat : (groupedRootActivationFormula n roots maxCycle fuel faces).Unsat)
+    (normalized : ∀ i j s, UnaryRow G i j s → s = false)
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G) (noFixed : ∀ x, ¬ fixed G x)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x)
+    (order : ∀ j i, G.positive j i → j.val < i.val)
+    (root : ∀ i, (∀ u, ¬ G.positive u i) ↔ i.val < roots)
+    (sorted : RootDegreeSorted G) : False := by
+  apply grouped_root_relabel_refutes G roots maxCycle fuel faces bound _ normalized disjoint noCycle noFixed smaller order root sorted
+  intro H hDisjoint hNoCycle satisfied
+  apply nary_unsat_refutes _ ((numberFormula_unsat_iff _).mp unsat)
+  refine ⟨assignmentOfNetwork H,fun e member => ?_⟩
+  rcases List.mem_append.mp member with base | activation
+  · exact satisfied e base
+  · exact grouped_activation_parity_valid H roots hDisjoint hNoCycle e activation
+
+#print axioms grouped_root_activation_refutes
 
 def groupedRootSplitAssertions (n roots maxCycle fuel faces mask : Nat) : List (Expr (InputAtom (Fin n))) :=
   groupedRootAssertions n roots maxCycle fuel faces ++ rootSplitAssertions n roots mask

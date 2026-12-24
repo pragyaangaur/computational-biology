@@ -496,9 +496,12 @@ theorem grouped_first_target_monotone (G : Network (Fin n)) (roots : Nat) (prope
     simp [rootOutgoingWord]
   have head (k : Fin n) : (rootOutgoingWord G roots k).headD false = decide (G.positive k ⟨roots,proper⟩) := by
     simp [rootOutgoingWord,first_suffix_target_head n roots proper]
-  have active : (rootOutgoingWord G roots i).headD false = true := by simp [head,positive]
+  have active : (rootOutgoingWord G roots i).headD false = true := by
+    rw [head i]
+    exact decide_eq_true positive
   have result := bitWord_head_monotone _ _ same (sorted i j before increasing).1 active
-  simpa [head] using result
+  rw [head j] at result
+  exact of_decide_eq_true result
 
 theorem grouped_first_cut_exists (G : Network (Fin n)) (roots : Nat) (proper : roots < n)
     (sorted : RootPatternSorted G roots) :
@@ -525,7 +528,7 @@ def groupedCutKnownValue (roots cut : Nat) : InputAtom (Fin n) → Option Bool
   | _ => none
 
 theorem grouped_cut_known_valid (G : Network (Fin n)) (roots cut : Nat) (proper : roots < n)
-    (matches : ∀ j : Fin n, j.val < roots → (G.positive j ⟨roots,proper⟩ ↔ cut ≤ j.val)) :
+    (cutMatches : ∀ j : Fin n, j.val < roots → (G.positive j ⟨roots,proper⟩ ↔ cut ≤ j.val)) :
     ∀ a value, groupedCutKnownValue roots cut a = some value → assignmentOfNetwork G a = value := by
   classical
   intro a value known
@@ -538,7 +541,7 @@ theorem grouped_cut_known_valid (G : Network (Fin n)) (roots cut : Nat) (proper 
       have same : i = (⟨roots,proper⟩ : Fin n) := Fin.ext selected.2
       subst i
       apply Bool.eq_iff_iff.mpr
-      simpa [assignmentOfNetwork] using matches j selected.1
+      simpa [assignmentOfNetwork] using cutMatches j selected.1
     · contradiction
   | _ => contradiction
 
@@ -562,8 +565,8 @@ theorem grouped_root_cut_refutes (G : Network (Fin n)) (roots maxCycle fuel face
     (sorted : RootDegreeSorted G) : False := by
   apply grouped_root_relabel_refutes G roots maxCycle fuel faces (Nat.le_of_lt proper) _ normalized disjoint noCycle noFixed smaller order root sorted
   intro H grouped _ _ satisfied
-  obtain ⟨cut,bound,matches⟩ := grouped_first_cut_exists H roots proper grouped
-  have known := grouped_cut_known_valid H roots cut proper matches
+  obtain ⟨cut,bound,cutMatches⟩ := grouped_first_cut_exists H roots proper grouped
+  have known := grouped_cut_known_valid H roots cut proper cutMatches
   apply nary_unsat_refutes _ ((numberFormula_unsat_iff _).mp (unsat cut bound))
   refine ⟨assignmentOfNetwork H,fun e member => ?_⟩
   rcases List.mem_append.mp member with simplified | literal

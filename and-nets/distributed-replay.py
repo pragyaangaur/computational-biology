@@ -47,8 +47,12 @@ def make_plan(limit, prefer_run=""):
     cases, groups = {}, []
 
     def add(case_id, generator, arguments, record):
-        assert case_id not in cases
-        cases[case_id] = {'generator': generator, 'arguments': arguments, 'record': record}
+        case = {'generator': generator, 'arguments': arguments,
+                'record': {k: v for k, v in record.items() if k != 'degree_context'}}
+        if case_id in cases:
+            assert cases[case_id] == case
+        else:
+            cases[case_id] = case
 
     for n in range(limit + 1):
         dimension = str(n)

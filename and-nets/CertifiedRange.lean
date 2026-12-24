@@ -418,6 +418,21 @@ def replayGroupedDegreeBatch (n roots maxCycle fuel faces : Nat) :
       else tail.sound d ((List.mem_cons.mp member).resolve_left eq)⟩
   | _, _ => pure none
 
+structure GroupedCutBatch (n roots maxCycle fuel faces : Nat) (cuts : List Nat) : Type where
+  sound : ∀ cut ∈ cuts, (groupedRootCutFormula n roots maxCycle fuel faces cut).Unsat
+
+def replayGroupedCutBatch (n roots maxCycle fuel faces : Nat) :
+    (cuts : List Nat) → List String → IO (Option (GroupedCutBatch n roots maxCycle fuel faces cuts))
+  | [], [] => pure (some ⟨fun cut member => False.elim (List.not_mem_nil member)⟩)
+  | cut :: rest, path :: paths => do
+    let .proved actions unsat ← checkRangeCertificate (groupedRootCutFormula n roots maxCycle fuel faces cut) path | return none
+    IO.println s!"Positive roots {roots}, first-target cut {cut}: {actions} checked actions"
+    let some tail ← replayGroupedCutBatch n roots maxCycle fuel faces rest paths | return none
+    return some ⟨fun c member =>
+      if eq : c = cut then eq.symm ▸ unsat
+      else tail.sound c ((List.mem_cons.mp member).resolve_left eq)⟩
+  | _, _ => pure none
+
 def replayHybridRootCase (n roots : Nat) (parts : List String) : IO (Option (HybridRootEvidence n roots)) := do
   if let ["grouped-activation-root",maxCycle,fuel,faces,path] := parts then
     let k ← parseNat maxCycle
@@ -451,6 +466,12 @@ def replayHybridRootCase (n roots : Nat) (parts : List String) : IO (Option (Hyb
       · exact h1
       · exact h2
       · exact h3)))
+  if let "split-cut-grouped-root" :: maxCycle :: fuel :: faces :: paths := parts then
+    let k ← parseNat maxCycle
+    let depth ← parseNat fuel
+    let faceDepth ← parseNat faces
+    let some batch ← replayGroupedCutBatch n roots k depth faceDepth (List.range (roots+1)) paths | return none
+    return some (.cut k depth faceDepth (fun cut bound => batch.sound cut (List.mem_range.mpr (by omega))))
   if let "split-degree-grouped-root" :: maxCycle :: fuel :: faces :: paths := parts then
     let k ← parseNat maxCycle
     let depth ← parseNat fuel

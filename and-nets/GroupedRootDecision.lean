@@ -12,11 +12,12 @@ def groupedRootMain (args : List String) : IO UInt32 := do
   let rest := if checkOnly || mapOnly then args.drop 1 else args
   let activation := rest.head? == some "--activation"
   let rest := if activation then rest.drop 1 else rest
+  let cutSplit := rest.head? == some "--cut"
   let degreeMask := rest.head? == some "--degree-mask"
   let degreeSplit := rest.head? == some "--degree-split" || degreeMask
-  let split ← if rest.head? == some "--split" || degreeSplit then do
+  let split ← if rest.head? == some "--split" || degreeSplit || cutSplit then do
     let some mask := rest[1]?.bind String.toNat? | throw (IO.userError "Expected root split mask")
-    if !degreeSplit && mask ≥ 4 then throw (IO.userError "Root split mask must be below four")
+    if !degreeSplit && !cutSplit && mask ≥ 4 then throw (IO.userError "Root split mask must be below four")
     pure (some mask)
   else pure none
   let mask ← if degreeMask then do
@@ -33,12 +34,13 @@ def groupedRootMain (args : List String) : IO UInt32 := do
     let some k := maxCycle.toNat? | throw (IO.userError "Expected maximum cycle length")
     let some depth := fuel.toNat? | throw (IO.userError "Expected reachability depth")
     let some faceDepth := faces.toNat? | throw (IO.userError "Expected face depth")
-    if degreeSplit && split.any (fun d => decide (roots < d)) then
+    if (degreeSplit || cutSplit) && split.any (fun d => decide (roots < d)) then
       throw (IO.userError "First target input degree exceeds root count")
     let assertions := match split with
       | some value => match mask with
         | some m => groupedRootDegreeMaskAssertions n roots k depth faceDepth value m
-        | none => if degreeSplit then groupedRootDegreeSplitAssertions n roots k depth faceDepth value
+        | none => if cutSplit then groupedRootCutAssertions n roots k depth faceDepth value
+          else if degreeSplit then groupedRootDegreeSplitAssertions n roots k depth faceDepth value
           else groupedRootSplitAssertions n roots k depth faceDepth value
       | none => if activation then groupedRootActivationAssertions n roots k depth faceDepth
         else groupedRootAssertions n roots k depth faceDepth
@@ -57,7 +59,7 @@ def groupedRootMain (args : List String) : IO UInt32 := do
     IO.println s!"{formula.numLiterals} variables, {formula.clauses.size} clauses"
     return 0
   | _ =>
-    IO.eprintln "Usage: grouped_root_decision [--check|--map] [--activation|--split MASK|--degree-split DEGREE|--degree-mask DEGREE MASK] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
+    IO.eprintln "Usage: grouped_root_decision [--check|--map] [--activation|--split MASK|--degree-split DEGREE|--degree-mask DEGREE MASK|--cut CUT] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
     return 2
 
 end AndNet

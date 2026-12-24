@@ -77,6 +77,7 @@ inductive HybridRootEvidence (n roots : Nat) where
   | ordinary (certificate : RootCaseCertificate n roots)
   | grouped (certificate : GroupedRootCase n roots)
   | activation (maxCycle fuel faces : Nat) (unsat : (groupedRootActivationFormula n roots maxCycle fuel faces).Unsat)
+  | cut (maxCycle fuel faces : Nat) (unsat : ∀ cut, cut ≤ roots → (groupedRootCutFormula n roots maxCycle fuel faces cut).Unsat)
   | templates (count : roots+2 = n) (certificates : ∀ template, template.valid n → TargetTemplateCase n template)
 
 theorem hybrid_root_case_refutes (G : Network (Fin n)) (roots : Nat) (bound : roots ≤ n)
@@ -98,6 +99,10 @@ theorem hybrid_root_case_refutes (G : Network (Fin n)) (roots : Nat) (bound : ro
       disjoint noCycle noFixed smaller order root sorted
   | activation maxCycle fuel faces unsat =>
     exact grouped_root_activation_refutes G roots maxCycle fuel faces bound unsat normalized
+      disjoint noCycle noFixed smaller order root sorted
+  | cut maxCycle fuel faces unsat =>
+    have upper := minimum_root_count_strict_upper G roots bound root conditions disjoint noCycle noFixed smaller
+    exact grouped_root_cut_refutes G roots maxCycle fuel faces (by omega) unsat normalized
       disjoint noCycle noFixed smaller order root sorted
   | templates count proofs =>
     exact two_target_template_refutations_sound G roots count proofs order root conditions normalized disjoint

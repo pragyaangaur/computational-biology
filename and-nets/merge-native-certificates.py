@@ -20,6 +20,9 @@ def command(arguments):
     if mode == 'split-degree-grouped-root':
         *case, degree = parameters
         return [str(executables / 'grouped_root_decision'), '--degree-split', degree, *case]
+    if mode == 'split-cut-grouped-root':
+        *case, cut = parameters
+        return [str(executables / 'grouped_root_decision'), '--cut', cut, *case]
     if mode == 'split-grouped-root':
         *case, mask = parameters
         return [str(executables / 'grouped_root_decision'), '--split', mask, *case]
@@ -72,7 +75,7 @@ def merge(directory, run):
             continue
         if any(item['lrat_sha256'] == record['lrat_sha256'] for item in existing):
             continue
-        if record["arguments"][0] in ("grouped-root", "grouped-activation-root", "split-grouped-root", "split-degree-grouped-root", "split-degree-mask-grouped-root"):
+        if record["arguments"][0] in ("grouped-root", "grouped-activation-root", "split-grouped-root", "split-cut-grouped-root", "split-degree-grouped-root", "split-degree-mask-grouped-root"):
             subprocess.run(["lake", "build", "grouped_root_decision"], cwd=ROOT, check=True)
         if record["arguments"][0] == "target-template":
             subprocess.run(["lake", "build", "target_template_decision"], cwd=ROOT, check=True)

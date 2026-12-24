@@ -72,7 +72,7 @@ def make_plan(limit):
             for count in range(2, n-2 if use_templates else n-1):
                 if count not in mixed:
                     mode, parameters, groups = split_case_groups(split_roots[count])
-                    generator = 'grouped_root_decision' if mode in ('split-grouped-root', 'split-degree-grouped-root') else 'root_decision'
+                    generator = 'grouped_root_decision' if mode in ('split-grouped-root', 'split-cut-grouped-root', 'split-degree-grouped-root') else 'root_decision'
                     if generator == 'grouped_root_decision':
                         used_grouped = True
                     case_groups = []

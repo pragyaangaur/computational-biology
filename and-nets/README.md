@@ -82,7 +82,7 @@ Full fixed-point property verified in every dimension through 11
 Exact minimum counterexample dimension verified: 12
 ```
 
-The [research log](research-log.md) records the earlier campaigns, formula audits and verified composition controls.
+The [research log](research-log.md) records the earlier campaigns, formula audits and verified composition controls. The [Palomar mechanical preflight](https://github.com/pragyaangaur/computational-biology/actions/runs/51625138712) passed for the static structural, witness and certificate-composition theorems. The executable range replay separately supplies the lower-range evidence; registry submission is pending.
 
 ## Related work
 

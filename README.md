@@ -28,8 +28,12 @@ I'm Pragyaan Gaur. This collection began with the biology problems listed on [Le
 
 | Manuscript | Proof and data | Review status |
 |---|---|---|
-| [The minimum dimension of an and-net without a fixed point or a local negative cycle is twelve](and-nets/paper/paper.pdf) | [LaTeX](and-nets/paper/paper.tex) · [Lean replay](and-nets/experiments/native-range-11.txt) | Manuscript prepared; independent human review pending. |
+| [The minimum dimension of an and-net without a fixed point or a local negative cycle is twelve](and-nets/paper/paper.pdf) | [LaTeX](and-nets/paper/paper.tex) · [Lean replay](and-nets/experiments/native-range-11.txt) | Manuscript prepared. Independent proof; [Palomar mechanical preflight passed](https://github.com/pragyaangaur/computational-biology/actions/runs/51625138712). |
 | [Critical thresholds for the canonical sequence of discretised Luria–Delbrück mutation laws](luria-delbruck/paper/paper.pdf) | [LaTeX](luria-delbruck/paper/paper.tex) · [Lean](luria-delbruck/LuriaDelbruck/Proof.lean) · [Mathematical argument](luria-delbruck/docs/proof.md) | Registered in Palomar as [PALOMAR-2026-12-21-000006, v1](https://data.palomar-registry.org/versions/PALOMAR-2026-12-21-000006.json), for the original pinned snapshot. |
+
+## Research provenance
+
+Both projects include independent proofs and explicitly cite earlier community work. The original Luria–Delbrück registration is preserved at its exact commit; the consolidated [research snapshot](https://github.com/pragyaangaur/computational-biology/tree/da5310f7982f89399370d234fe745f898880ac75) contains the full current source, manuscripts, logs and certificate manifests.
 
 ## Selected results
 

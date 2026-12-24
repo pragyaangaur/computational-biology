@@ -85,7 +85,7 @@ Use the GitHub Actions workflow form with `limit=10` and `reuse_run=51547163341`
 | 11 | Structural first-target cutoffs for roots 4 and 5 | [51565692506](https://github.com/pragyaangaur/computational-biology/actions/runs/51565692506) |
 | 11 | Four remaining structural cutoff masks | [51566995719](https://github.com/pragyaangaur/computational-biology/actions/runs/51566995719) |
 
-Fifteen of the eighteen first-target degree cases have direct audited Lean certificates. Root count six, degree one is covered by all four audited mask certificates ([final audit](https://github.com/pragyaangaur/computational-biology/actions/runs/51562402075)). Thus root count six is completely covered; only degree one in root counts four and five remains unresolved. Root count four has degree-one masks zero and one audited; root count five has masks zero, one and two audited. Three masks remain.
+Fifteen of the eighteen first-target degree cases have direct audited Lean certificates. Root count six, degree one is covered by all four audited mask certificates ([final audit](https://github.com/pragyaangaur/computational-biology/actions/runs/51562402075)). Thus root count six is completely covered; only degree one in root counts four and five remains unresolved. Both root counts now have masks zero, one and two covered by audited degree-specific or reusable whole-root certificates. Only mask three remains in each case.
 
 | Positive roots | Audited first-target degrees | Outstanding degrees |
 |---:|---|---|

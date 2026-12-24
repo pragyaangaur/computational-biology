@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -54,6 +55,11 @@ def native_cases(records):
     return single, roots, anchors, internal
 
 
+def checked_action_count(record):
+    match = re.search(r'(\d+) actions', record.get('lean_checker', ''))
+    return int(match[1]) if match else record['clauses']
+
+
 def complete_split_cases(records):
     """Collect exhaustive root masks and degree partitions, including refined degrees."""
     groups, degrees, seconds = {}, {}, {}
@@ -83,7 +89,8 @@ def complete_split_cases(records):
 
     def retain(dimension, roots, batch):
         old = complete.get((dimension, roots))
-        if old is None or sum(r['clauses'] for r in batch) < sum(r['clauses'] for r in old):
+        cost = checked_action_count if dimension >= 11 else lambda record: record['clauses']
+        if old is None or sum(cost(r) for r in batch) < sum(cost(r) for r in old):
             complete[dimension, roots] = batch
 
     for (dimension, roots, mode, _, _, _), batch in groups.items():
@@ -286,6 +293,10 @@ def replay(limit):
                     if previous is None or record['clauses'] < previous['clauses']:
                         mixed_roots[count] = record
             split_roots = {count: batch for (n,count), batch in splits.items() if n == dimension}
+            if dimension >= 11:
+                for count, batch in split_roots.items():
+                    if count in mixed_roots and sum(checked_action_count(r) for r in batch) < checked_action_count(mixed_roots[count]):
+                        del mixed_roots[count]
             available = set(mixed_roots) | set(split_roots)
             full = set(range(2, dimension-1)) <= available
             use_templates = (not full and set(range(2, dimension-2)) <= available

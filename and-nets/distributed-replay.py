@@ -14,6 +14,7 @@ from native_refinement import write_refinement
 ROOT = Path(__file__).resolve().parent
 replay_module = runpy.run_path(str(ROOT / 'replay-native.py'))
 native_cases = replay_module['native_cases']
+checked_action_count = replay_module['checked_action_count']
 regenerate = replay_module['regenerate']
 complete_split_cases = replay_module['complete_split_cases']
 complete_template_cases = replay_module['complete_template_cases']
@@ -75,6 +76,10 @@ def make_plan(limit, prefer_run=""):
                 if count not in mixed or root_priority(record) < root_priority(mixed[count]):
                     mixed[count] = record
         split_roots = {count: batch for (dimension,count), batch in splits.items() if dimension == n}
+        if n >= 11:
+            for count, batch in split_roots.items():
+                if count in mixed and sum(checked_action_count(r) for r in batch) < checked_action_count(mixed[count]):
+                    del mixed[count]
         available = set(mixed) | set(split_roots)
         full = set(range(2, n-1)) <= available
         use_templates = (not full and set(range(2, n-2)) <= available

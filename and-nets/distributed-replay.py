@@ -50,7 +50,7 @@ def make_plan(limit, prefer_run=""):
 
     def add(case_id, generator, arguments, record):
         case = {'generator': generator, 'arguments': arguments,
-                'record': {k: v for k, v in record.items() if k != 'degree_context'}}
+                'record': {k: v for k, v in record.items() if k not in ('degree_context', 'source_context')}}
         if case_id in cases:
             assert cases[case_id] == case
         else:

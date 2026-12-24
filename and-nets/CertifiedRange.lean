@@ -429,17 +429,30 @@ structure GroupedCutBatch (n roots maxCycle fuel faces : Nat) (cuts : List Nat) 
   sound : ∀ cut ∈ cuts, GroupedCutCase n roots maxCycle fuel faces cut
 
 structure SecondSourceBatch (n roots maxCycle fuel faces cut mask : Nat) (sources : List Nat) : Type where
-  sound : ∀ source ∈ sources, (groupedRootSecondSourceFormula n roots maxCycle fuel faces cut mask source).Unsat
+  sound : ∀ source ∈ sources, GroupedSecondSourceCase n roots maxCycle fuel faces cut mask source
+
+def replaySecondSourceCase (n roots maxCycle fuel faces cut mask source : Nat) (description : String) :
+    IO (Option (GroupedSecondSourceCase n roots maxCycle fuel faces cut mask source)) := do
+  if description.startsWith "pair:" then
+    if proper : roots+1 < n then
+      if nonempty : 0 < roots then
+        let .proved actions unsat ← checkRangeCertificate (groupedRootSecondPairFormula n roots maxCycle fuel faces cut mask 0 (decide (roots-1 = source))) (description.drop 5).toString | return none
+        IO.println s!"Positive roots {roots}, cut {cut}, mask {mask}, second target source {source}: {actions} checked reused parent-pair actions"
+        return some (GroupedSecondSourceCase.ofPairUnsat proper nonempty unsat)
+      else return none
+    else return none
+  let .proved actions unsat ← checkRangeCertificate (groupedRootSecondSourceFormula n roots maxCycle fuel faces cut mask source) description | return none
+  IO.println s!"Positive roots {roots}, cut {cut}, mask {mask}, second target source {source}: {actions} checked actions"
+  return some (GroupedSecondSourceCase.ofUnsat unsat)
 
 def replaySecondSourceBatch (n roots maxCycle fuel faces cut mask : Nat) :
     (sources : List Nat) → List String → IO (Option (SecondSourceBatch n roots maxCycle fuel faces cut mask sources))
   | [], [] => pure (some ⟨fun source member => False.elim (List.not_mem_nil member)⟩)
-  | source :: rest, path :: paths => do
-    let .proved actions unsat ← checkRangeCertificate (groupedRootSecondSourceFormula n roots maxCycle fuel faces cut mask source) path | return none
-    IO.println s!"Positive roots {roots}, cut {cut}, mask {mask}, second target source {source}: {actions} checked actions"
+  | source :: rest, description :: paths => do
+    let some certificate ← replaySecondSourceCase n roots maxCycle fuel faces cut mask source description | return none
     let some tail ← replaySecondSourceBatch n roots maxCycle fuel faces cut mask rest paths | return none
     return some ⟨fun s member =>
-      if eq : s = source then eq.symm ▸ unsat
+      if eq : s = source then eq.symm ▸ certificate
       else tail.sound s ((List.mem_cons.mp member).resolve_left eq)⟩
   | _, _ => pure none
 
@@ -450,7 +463,7 @@ def replayGroupedSecondMaskCase (n roots maxCycle fuel faces cut mask second : N
       if proper : roots+1 < n then
         let paths := (description.drop 8).toString.splitOn "+"
         let some batch ← replaySecondSourceBatch n roots maxCycle fuel faces cut mask (List.range (roots+2)) paths | return none
-        return some (h.symm ▸ GroupedSecondMaskCase.ofSources proper (fun source bound => batch.sound source (List.mem_range.mpr (by omega))))
+        return some (h.symm ▸ GroupedSecondMaskCase.ofSourceCases proper (fun source bound => batch.sound source (List.mem_range.mpr (by omega))))
       else return none
     else return none
   if description.startsWith "pair:" then

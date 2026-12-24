@@ -123,15 +123,17 @@ def GroupedSecondMaskCase.ofPair
     subst e
     exact split_literal_valid _ _ _ rfl
 
-def GroupedSecondMaskCase.ofSources (proper : roots+1 < n)
-    (unsat : ∀ source, source ≤ roots+1 → (groupedRootSecondSourceFormula n roots maxCycle fuel faces cut mask source).Unsat) :
-    GroupedSecondMaskCase n roots maxCycle fuel faces cut mask 0 := by
+structure GroupedSecondSourceCase (n roots maxCycle fuel faces cut mask source : Nat) : Type where
+  sound : ∀ assignment : InputAtom (Fin n) → Bool,
+    (∀ a value, secondSourceKnownValue roots source a = some value → assignment a = value) →
+    (∀ e ∈ groupedRootSecondMaskAssertions n roots maxCycle fuel faces cut mask 0, e.evaluate assignment = true) → False
+
+def GroupedSecondSourceCase.ofUnsat
+    (unsat : (groupedRootSecondSourceFormula n roots maxCycle fuel faces cut mask source).Unsat) :
+    GroupedSecondSourceCase n roots maxCycle fuel faces cut mask source := by
   refine ⟨?_⟩
-  rintro ⟨assignment,satisfied⟩
-  have second : ∀ e ∈ groupedSecondTargetAssertions n roots 0, e.evaluate assignment = true :=
-    fun e member => satisfied e (List.mem_append_right _ member)
-  obtain ⟨source,bound,known⟩ := second_source_covers n roots proper assignment second
-  apply nary_unsat_refutes _ ((numberFormula_unsat_iff _).mp (unsat source bound))
+  intro assignment known satisfied
+  apply nary_unsat_refutes _ ((numberFormula_unsat_iff _).mp unsat)
   refine ⟨assignment,fun e member => ?_⟩
   rcases List.mem_append.mp member with simplified | literal
   · obtain ⟨original,belongs,rfl⟩ := List.mem_map.mp (List.mem_filter.mp simplified).1
@@ -143,6 +145,41 @@ def GroupedSecondMaskCase.ofSources (proper : roots+1 < n)
     have jBefore : j.val < roots+1 := of_decide_eq_true (List.mem_filter.mp jMember).2
     apply split_literal_valid
     exact known (.pos j i) _ (by simp [secondSourceKnownValue,iValue,jBefore])
+
+/-- The binary shared-parent refutation discharges every exact-source case
+whose unique second parent gives the corresponding binary value. -/
+def GroupedSecondSourceCase.ofPairUnsat (proper : roots+1 < n) (nonempty : 0 < roots)
+    (unsat : (groupedRootSecondPairFormula n roots maxCycle fuel faces cut mask 0 (decide (roots-1 = source))).Unsat) :
+    GroupedSecondSourceCase n roots maxCycle fuel faces cut mask source := by
+  refine ⟨?_⟩
+  intro assignment known satisfied
+  have value : (lastRootToSecondTarget n roots).evaluate assignment = decide (roots-1 = source) := by
+    simp only [lastRootToSecondTarget,dif_pos ⟨nonempty,proper⟩,positiveAtom,Expr.evaluate]
+    apply known
+    have before : roots-1 < roots+1 := by omega
+    simp [secondSourceKnownValue,before]
+  apply nary_unsat_refutes _ ((numberFormula_unsat_iff _).mp unsat)
+  refine ⟨assignment,fun e member => ?_⟩
+  rcases List.mem_append.mp member with base | extra
+  · exact satisfied e base
+  · have same := List.mem_singleton.mp extra
+    subst e
+    exact split_literal_valid _ _ _ value
+
+def GroupedSecondMaskCase.ofSourceCases (proper : roots+1 < n)
+    (cases : ∀ source, source ≤ roots+1 → GroupedSecondSourceCase n roots maxCycle fuel faces cut mask source) :
+    GroupedSecondMaskCase n roots maxCycle fuel faces cut mask 0 := by
+  refine ⟨?_⟩
+  rintro ⟨assignment,satisfied⟩
+  have second : ∀ e ∈ groupedSecondTargetAssertions n roots 0, e.evaluate assignment = true :=
+    fun e member => satisfied e (List.mem_append_right _ member)
+  obtain ⟨source,bound,known⟩ := second_source_covers n roots proper assignment second
+  exact (cases source bound).sound assignment known satisfied
+
+def GroupedSecondMaskCase.ofSources (proper : roots+1 < n)
+    (unsat : ∀ source, source ≤ roots+1 → (groupedRootSecondSourceFormula n roots maxCycle fuel faces cut mask source).Unsat) :
+    GroupedSecondMaskCase n roots maxCycle fuel faces cut mask 0 :=
+  GroupedSecondMaskCase.ofSourceCases proper (fun source bound => GroupedSecondSourceCase.ofUnsat (unsat source bound))
 
 def GroupedCutMaskCase.ofSecondCases
     (cases : ∀ second, second < 4 → GroupedSecondMaskCase n roots maxCycle fuel faces cut mask second) :

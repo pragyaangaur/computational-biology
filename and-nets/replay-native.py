@@ -142,8 +142,11 @@ def complete_split_cases(records):
                                 refinements.append(subcases[second])
                             elif {0, 1} <= set(pair_cases):
                                 refinements.extend(pair_cases[bit] for bit in (0, 1))
-                            elif second == 0 and set(range(roots+2)) <= set(source_cases):
-                                refinements.extend(source_cases[source] for source in range(roots+2))
+                            elif second == 0 and all(source in source_cases or int(source == roots-1) in pair_cases
+                                                     for source in range(roots+2)):
+                                refinements.extend(source_cases[source] if source in source_cases else
+                                    {**pair_cases[int(source == roots-1)], 'source_context': source}
+                                    for source in range(roots+2))
                             else:
                                 break
                         else:
@@ -185,7 +188,14 @@ def split_case_label(mode, record):
         return 'root-mask-' + record['arguments'][-1]
     label = '-'.join(record['arguments'][6:])
     if mode == 'split-cut-grouped-root':
-        kind = 'cut' if record['arguments'][0] in ('split-cut-grouped-root', 'split-structural-cut-grouped-root', 'split-structural-cut-mask-grouped-root', 'split-second-structural-cut-mask-grouped-root', 'split-pair-second-structural-cut-mask-grouped-root', 'split-source-second-structural-cut-mask-grouped-root') else 'degree'
+        kind = {
+            'split-cut-grouped-root': 'cut',
+            'split-structural-cut-grouped-root': 'structural-cut',
+            'split-structural-cut-mask-grouped-root': 'structural-mask',
+            'split-second-structural-cut-mask-grouped-root': 'second',
+            'split-pair-second-structural-cut-mask-grouped-root': 'pair',
+            'split-source-second-structural-cut-mask-grouped-root': 'source',
+        }.get(record['arguments'][0], 'degree')
         return f'{kind}-{label}'
     return label
 
@@ -210,8 +220,9 @@ def split_case_description(mode, group, paths):
                 second_paths = []
                 for second in range(4):
                     subcases = by_second[second]
-                    if all(r['arguments'][0] == 'split-source-second-structural-cut-mask-grouped-root' for r, _ in subcases):
-                        second_paths.append('parents:' + '+'.join(path for _, path in subcases))
+                    if any(r['arguments'][0] == 'split-source-second-structural-cut-mask-grouped-root' for r, _ in subcases):
+                        assert all(r['arguments'][0] in ('split-source-second-structural-cut-mask-grouped-root', 'split-pair-second-structural-cut-mask-grouped-root') for r, _ in subcases)
+                        second_paths.append('parents:' + '+'.join('pair:' + path if r['arguments'][0] == 'split-pair-second-structural-cut-mask-grouped-root' else path for r, path in subcases))
                     elif len(subcases) == 2:
                         assert all(r['arguments'][0] == 'split-pair-second-structural-cut-mask-grouped-root' for r, _ in subcases)
                         second_paths.append('pair:' + '+'.join(path for _, path in subcases))

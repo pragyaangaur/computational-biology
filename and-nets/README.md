@@ -80,6 +80,7 @@ Use the GitHub Actions workflow form with `limit=9` to replay the latest complet
 | 11 | Refine root count 4, degree 1 | [51551625501](https://github.com/pragyaangaur/computational-biology/actions/runs/51551625501) |
 | 11 | Refine root count 5, degrees 1–2 | [51551632218](https://github.com/pragyaangaur/computational-biology/actions/runs/51551632218) |
 | 11 | Refine root count 6, degrees 1–2 | [51551638731](https://github.com/pragyaangaur/computational-biology/actions/runs/51551638731) |
+| 11 | Grouped roots 4–6, single-activation parity closure | [51554877162](https://github.com/pragyaangaur/computational-biology/actions/runs/51554877162) |
 
 Thirteen of the eighteen first-target degree cases have passed Lean LRAT checking and the [independent formula audit](https://github.com/pragyaangaur/computational-biology/actions/runs/51551530757). The remaining five degrees are under selective refinement.
 

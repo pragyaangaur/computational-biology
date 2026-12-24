@@ -1,0 +1,57 @@
+Dimension 0: 1 checked actions
+Dimension 1: 38 checked actions
+Dimension 2: 142 checked actions
+Full fixed-point property verified in every dimension through 3
+Dimension 0: 1 checked actions
+Dimension 1: 38 checked actions
+Dimension 2: 142 checked actions
+Positive roots 2 (split-source-root): 2972, 2758, 3146, 2931 checked actions across four cases
+Full fixed-point property verified in every dimension through 4
+Dimension 0: 1 checked actions
+Dimension 1: 38 checked actions
+Dimension 2: 142 checked actions
+Positive roots 2 (split-two-target-source-root): 2972, 2758 checked actions across two necessary cases
+Full fixed-point property verified in every dimension through 4
+Dimension 0: 1 checked actions
+Dimension 1: 38 checked actions
+Dimension 2: 142 checked actions
+Positive roots 2 (split-two-target-root-one-mask): 2758 checked actions in the only necessary case
+Full fixed-point property verified in every dimension through 4
+Dimension 0: 1 checked actions
+Dimension 1: 38 checked actions
+Dimension 2: 142 checked actions
+Positive roots 2 (nary-blocker-root): 1864 checked actions
+Full fixed-point property verified in every dimension through 4
+Dimension 0: 1 checked actions
+Dimension 1: 38 checked actions
+Dimension 2: 142 checked actions
+Full fixed-point property verified in every dimension through 4
+Dimension 0: 1 checked actions
+Dimension 1: 38 checked actions
+Dimension 2: 142 checked actions
+Positive roots 2 (grouped-root): 1744 checked actions
+Full fixed-point property verified in every dimension through 4
+Dimension 0: 1 checked actions
+Dimension 1: 38 checked actions
+Dimension 2: 142 checked actions
+Positive roots 2 (split-grouped-root): 2844, 2841, 2738, 2841 checked actions
+Full fixed-point property verified in every dimension through 4
+Dimension 0: 1 checked actions
+Dimension 1: 38 checked actions
+Dimension 2: 142 checked actions
+Positive roots 2, first target degree 0: 2759 checked actions
+Positive roots 2, first target degree 1: 2835 checked actions
+Positive roots 2, first target degree 2: 2834 checked actions
+Full fixed-point property verified in every dimension through 4
+Dimension 0: 1 checked actions
+Dimension 1: 38 checked actions
+Dimension 2: 142 checked actions
+Positive roots 2, first target degree 0: 2759 checked actions
+Positive roots 2, first target degree 1: 2851, 2846, 2743, 2846 checked actions across four masks
+Positive roots 2, first target degree 2: 2834 checked actions
+Full fixed-point property verified in every dimension through 4
+Dimension 0: 1 checked actions
+Dimension 1: 38 checked actions
+Dimension 2: 142 checked actions
+Positive roots 2 (grouped activation): 3977 checked actions
+Full fixed-point property verified in every dimension through 4

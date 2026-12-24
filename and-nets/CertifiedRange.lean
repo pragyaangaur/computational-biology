@@ -419,17 +419,27 @@ def replayGroupedDegreeBatch (n roots maxCycle fuel faces : Nat) :
   | _, _ => pure none
 
 structure GroupedCutBatch (n roots maxCycle fuel faces : Nat) (cuts : List Nat) : Type where
-  sound : ∀ cut ∈ cuts, (groupedRootCutFormula n roots maxCycle fuel faces cut).Unsat
+  sound : ∀ cut ∈ cuts, GroupedCutCase n roots maxCycle fuel faces cut
+
+def replayGroupedCutCase (n roots maxCycle fuel faces cut : Nat) (description : String) :
+    IO (Option (GroupedCutCase n roots maxCycle fuel faces cut)) := do
+  if description.startsWith "degree:" then
+    if proper : roots < n then
+      let some certificate ← replayGroupedDegreeCase n roots maxCycle fuel faces (roots-cut) (description.drop 7).toString | return none
+      return some (GroupedCutCase.ofDegree proper certificate)
+    else return none
+  let .proved actions unsat ← checkRangeCertificate (groupedRootCutFormula n roots maxCycle fuel faces cut) description | return none
+  IO.println s!"Positive roots {roots}, first-target cut {cut}: {actions} checked actions"
+  return some (GroupedCutCase.ofUnsat unsat)
 
 def replayGroupedCutBatch (n roots maxCycle fuel faces : Nat) :
     (cuts : List Nat) → List String → IO (Option (GroupedCutBatch n roots maxCycle fuel faces cuts))
   | [], [] => pure (some ⟨fun cut member => False.elim (List.not_mem_nil member)⟩)
-  | cut :: rest, path :: paths => do
-    let .proved actions unsat ← checkRangeCertificate (groupedRootCutFormula n roots maxCycle fuel faces cut) path | return none
-    IO.println s!"Positive roots {roots}, first-target cut {cut}: {actions} checked actions"
+  | cut :: rest, description :: paths => do
+    let some certificate ← replayGroupedCutCase n roots maxCycle fuel faces cut description | return none
     let some tail ← replayGroupedCutBatch n roots maxCycle fuel faces rest paths | return none
     return some ⟨fun c member =>
-      if eq : c = cut then eq.symm ▸ unsat
+      if eq : c = cut then eq.symm ▸ certificate
       else tail.sound c ((List.mem_cons.mp member).resolve_left eq)⟩
   | _, _ => pure none
 

@@ -545,6 +545,53 @@ theorem grouped_cut_known_valid (G : Network (Fin n)) (roots cut : Nat) (proper 
     · contradiction
   | _ => contradiction
 
+/-- A fixed root cutoff has exactly `roots-cut` positive inputs. This lets
+an already checked degree certificate discharge its corresponding cutoff. -/
+theorem grouped_cut_degree_covers (n roots cut : Nat) (proper : roots < n)
+    (assignment : InputAtom (Fin n) → Bool)
+    (known : ∀ a value, groupedCutKnownValue roots cut a = some value → assignment a = value) :
+    ∀ e ∈ groupedDegreeAssertions n roots (roots-cut), e.evaluate assignment = true := by
+  let prefix := (List.finRange n).take roots
+  let predicate := fun j : Fin n => decide (cut ≤ j.val)
+  have length : prefix.length = roots := by simp [prefix,Nat.min_eq_left (Nat.le_of_lt proper)]
+  have index_value (i : Nat) (h : i < prefix.length) : prefix[i].val = i := by
+    simp [prefix,List.getElem_take]
+  have early : (prefix.take cut).filter predicate = [] := by
+    apply List.filter_eq_nil_iff.mpr
+    intro j member
+    obtain ⟨i,bound,rfl⟩ := List.mem_take_iff_getElem.mp member
+    have before : i < cut := by omega
+    simp [predicate,index_value,Nat.not_le_of_lt before]
+  have late : (prefix.drop cut).filter predicate = prefix.drop cut := by
+    apply List.filter_eq_self.mpr
+    intro j member
+    obtain ⟨i,bound,rfl⟩ := List.mem_drop_iff_getElem.mp member
+    simp [predicate,index_value]
+  have count : ((groupedFirstTargetInputs n roots).filter (Expr.evaluate assignment)).length = roots-cut := by
+    simp only [groupedFirstTargetInputs,dif_pos proper,List.filter_map,List.length_map]
+    change (prefix.filter (fun j => (positiveAtom j ⟨roots,proper⟩).evaluate assignment)).length = roots-cut
+    have equal : prefix.filter (fun j => (positiveAtom j ⟨roots,proper⟩).evaluate assignment) = prefix.filter predicate := by
+      apply List.filter_congr
+      intro j member
+      obtain ⟨i,bound,rfl⟩ := List.mem_take_iff_getElem.mp member
+      have before : i < roots := by omega
+      simp only [List.getElem_finRange,Fin.val_cast,Fin.val_mk]
+      change assignment (.pos _ _) = decide (cut ≤ i)
+      exact known _ _ (by simp [groupedCutKnownValue,before])
+    rw [equal,← List.take_append_drop cut prefix,List.filter_append,early,late]
+    simp [length]
+  intro e member
+  simp only [groupedDegreeAssertions,List.mem_cons,List.not_mem_nil,or_false] at member
+  rcases member with rfl | rfl
+  · apply split_literal_valid
+    apply (at_least_expr_iff assignment _ _).mpr
+    omega
+  · apply split_literal_valid
+    apply Bool.eq_false_iff.mpr
+    intro holds
+    have impossible := (at_least_expr_iff assignment _ _).mp holds
+    omega
+
 def groupedRootCutAssertions (n roots maxCycle fuel faces cut : Nat) : List (Expr (InputAtom (Fin n))) :=
   ((groupedRootAssertions n roots maxCycle fuel faces).map (Expr.simplifyWith (groupedCutKnownValue roots cut))).filter
     (fun e => match e with | .constant true => false | _ => true) ++
@@ -554,8 +601,31 @@ def groupedRootCutAssertions (n roots maxCycle fuel faces cut : Nat) : List (Exp
 def groupedRootCutFormula (n roots maxCycle fuel faces cut : Nat) : Std.Sat.CNF Nat :=
   numberFormula (compileNaryAssertions (groupedRootCutAssertions n roots maxCycle fuel faces cut))
 
-theorem grouped_root_cut_refutes (G : Network (Fin n)) (roots maxCycle fuel faces : Nat)
-    (proper : roots < n) (unsat : ∀ cut, cut ≤ roots → (groupedRootCutFormula n roots maxCycle fuel faces cut).Unsat)
+structure GroupedCutCase (n roots maxCycle fuel faces cut : Nat) : Type where
+  sound : ∀ assignment : InputAtom (Fin n) → Bool,
+    (∀ a value, groupedCutKnownValue roots cut a = some value → assignment a = value) →
+    (∀ e ∈ groupedRootAssertions n roots maxCycle fuel faces, e.evaluate assignment = true) → False
+
+def GroupedCutCase.ofUnsat
+    (unsat : (groupedRootCutFormula n roots maxCycle fuel faces cut).Unsat) :
+    GroupedCutCase n roots maxCycle fuel faces cut := by
+  refine ⟨?_⟩
+  intro assignment known satisfied
+  apply nary_unsat_refutes _ ((numberFormula_unsat_iff _).mp unsat)
+  refine ⟨assignment,fun e member => ?_⟩
+  rcases List.mem_append.mp member with simplified | literal
+  · obtain ⟨original,belongs,rfl⟩ := List.mem_map.mp (List.mem_filter.mp simplified).1
+    rw [Expr.simplify_with_eval _ _ known]
+    exact satisfied original belongs
+  · obtain ⟨i,iMember,rest⟩ := List.mem_flatMap.mp literal
+    obtain ⟨j,jMember,rfl⟩ := List.mem_map.mp rest
+    have iValue : i.val = roots := of_decide_eq_true (List.mem_filter.mp iMember).2
+    have jBefore : j.val < roots := of_decide_eq_true (List.mem_filter.mp jMember).2
+    apply split_literal_valid
+    exact known (.pos j i) _ (by simp [groupedCutKnownValue,iValue,jBefore])
+
+theorem grouped_root_cut_cases_refute (G : Network (Fin n)) (roots maxCycle fuel faces : Nat)
+    (proper : roots < n) (cases : ∀ cut, cut ≤ roots → GroupedCutCase n roots maxCycle fuel faces cut)
     (normalized : ∀ i j s, UnaryRow G i j s → s = false)
     (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
     (noCycle : NoDerivativeNegativeCycle G) (noFixed : ∀ x, ¬ fixed G x)
@@ -567,18 +637,19 @@ theorem grouped_root_cut_refutes (G : Network (Fin n)) (roots maxCycle fuel face
   intro H grouped _ _ satisfied
   obtain ⟨cut,bound,cutMatches⟩ := grouped_first_cut_exists H roots proper grouped
   have known := grouped_cut_known_valid H roots cut proper cutMatches
-  apply nary_unsat_refutes _ ((numberFormula_unsat_iff _).mp (unsat cut bound))
-  refine ⟨assignmentOfNetwork H,fun e member => ?_⟩
-  rcases List.mem_append.mp member with simplified | literal
-  · obtain ⟨original,belongs,rfl⟩ := List.mem_map.mp (List.mem_filter.mp simplified).1
-    rw [Expr.simplify_with_eval _ _ known]
-    exact satisfied original belongs
-  · obtain ⟨i,iMember,rest⟩ := List.mem_flatMap.mp literal
-    obtain ⟨j,jMember,rfl⟩ := List.mem_map.mp rest
-    have iValue : i.val = roots := of_decide_eq_true (List.mem_filter.mp iMember).2
-    have jBefore : j.val < roots := of_decide_eq_true (List.mem_filter.mp jMember).2
-    apply split_literal_valid
-    exact known (.pos j i) _ (by simp [groupedCutKnownValue,iValue,jBefore])
+  exact (cases cut bound).sound (assignmentOfNetwork H) known satisfied
+
+theorem grouped_root_cut_refutes (G : Network (Fin n)) (roots maxCycle fuel faces : Nat)
+    (proper : roots < n) (unsat : ∀ cut, cut ≤ roots → (groupedRootCutFormula n roots maxCycle fuel faces cut).Unsat)
+    (normalized : ∀ i j s, UnaryRow G i j s → s = false)
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G) (noFixed : ∀ x, ¬ fixed G x)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x)
+    (order : ∀ j i, G.positive j i → j.val < i.val)
+    (root : ∀ i, (∀ u, ¬ G.positive u i) ↔ i.val < roots)
+    (sorted : RootDegreeSorted G) : False :=
+  grouped_root_cut_cases_refute G roots maxCycle fuel faces proper
+    (fun cut bound => GroupedCutCase.ofUnsat (unsat cut bound)) normalized disjoint noCycle noFixed smaller order root sorted
 
 #print axioms grouped_root_cut_refutes
 

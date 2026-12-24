@@ -54,6 +54,17 @@ def GroupedDegreeCase.ofMasks
   · exact satisfied e base
   · exact split e extra
 
+def GroupedCutCase.ofDegree (proper : roots < n)
+    (certificate : GroupedDegreeCase n roots maxCycle fuel faces (roots-cut)) :
+    GroupedCutCase n roots maxCycle fuel faces cut := by
+  refine ⟨?_⟩
+  intro assignment known satisfied
+  apply certificate.sound
+  refine ⟨assignment,fun e member => ?_⟩
+  rcases List.mem_append.mp member with base | degree
+  · exact satisfied e base
+  · exact grouped_cut_degree_covers n roots cut proper assignment known e degree
+
 def GroupedRootCase.ofDegreeCases (maxCycle fuel faces : Nat)
     (cases : ∀ degree, degree ≤ roots → GroupedDegreeCase n roots maxCycle fuel faces degree) :
     GroupedRootCase n roots := by
@@ -77,7 +88,7 @@ inductive HybridRootEvidence (n roots : Nat) where
   | ordinary (certificate : RootCaseCertificate n roots)
   | grouped (certificate : GroupedRootCase n roots)
   | activation (maxCycle fuel faces : Nat) (unsat : (groupedRootActivationFormula n roots maxCycle fuel faces).Unsat)
-  | cut (maxCycle fuel faces : Nat) (unsat : ∀ cut, cut ≤ roots → (groupedRootCutFormula n roots maxCycle fuel faces cut).Unsat)
+  | cut (maxCycle fuel faces : Nat) (cases : ∀ cut, cut ≤ roots → GroupedCutCase n roots maxCycle fuel faces cut)
   | templates (count : roots+2 = n) (certificates : ∀ template, template.valid n → TargetTemplateCase n template)
 
 theorem hybrid_root_case_refutes (G : Network (Fin n)) (roots : Nat) (bound : roots ≤ n)
@@ -100,9 +111,9 @@ theorem hybrid_root_case_refutes (G : Network (Fin n)) (roots : Nat) (bound : ro
   | activation maxCycle fuel faces unsat =>
     exact grouped_root_activation_refutes G roots maxCycle fuel faces bound unsat normalized
       disjoint noCycle noFixed smaller order root sorted
-  | cut maxCycle fuel faces unsat =>
+  | cut maxCycle fuel faces cases =>
     have upper := minimum_root_count_strict_upper G roots bound root conditions disjoint noCycle noFixed smaller
-    exact grouped_root_cut_refutes G roots maxCycle fuel faces (by omega) unsat normalized
+    exact grouped_root_cut_cases_refute G roots maxCycle fuel faces (by omega) cases normalized
       disjoint noCycle noFixed smaller order root sorted
   | templates count proofs =>
     exact two_target_template_refutations_sound G roots count proofs order root conditions normalized disjoint

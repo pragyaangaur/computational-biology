@@ -369,7 +369,7 @@ theorem grouped_degree_covers (n roots : Nat) (assignment : InputAtom (Fin n) �
   have inputsBound : inputs.length ≤ roots := by
     simp only [inputs,groupedFirstTargetInputs,List.length_map,List.length_take]
     exact Nat.min_le_left _ _
-  have bound : degree ≤ roots := (List.length_filter_le _ _).trans inputsBound
+  have bound : degree ≤ roots := Nat.le_trans (List.length_filter_le _ _) inputsBound
   refine ⟨degree,bound,?_⟩
   intro e member
   simp only [groupedDegreeAssertions,List.mem_cons,List.not_mem_nil,or_false] at member

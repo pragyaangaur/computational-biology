@@ -36,7 +36,7 @@ jobs:
           python3 - <<'PYCODE'
           import json, os
           cases = json.loads(os.environ['INPUT_CASES'])
-          assert all(c[0] in ('base','minimum','anchor','internal','root','strong','strong-root','ordered-root','degree-root','pair-root','lex-root','compact-root','counter-root','exact-root','face-root','singleton-root','source-root','state-root','activation-root','union-root','sink-root','sink-union-root','source-three-root','source-three-union-root','parity-root','missing-root','missing-parity-root','cooccurring-root','blocker-root','flat-missing-root','flat-blocker-root','nary-missing-root','nary-blocker-root','nary-reachable-blocker-root','target-template','grouped-root','grouped-activation-root','split-grouped-root','split-cut-grouped-root','split-structural-cut-grouped-root','split-structural-cut-mask-grouped-root','split-second-structural-cut-mask-grouped-root','split-pair-second-structural-cut-mask-grouped-root','split-degree-grouped-root','split-degree-mask-grouped-root','split-source-root','split-state-root','split-source-three-root','split-missing-root','expanded','ranked','ranked-anchor','ordered-anchor','compact-anchor','ranked-internal') and all(type(v) is int and v >= 0 for v in c[1:]) for c in cases)
+          assert all(c[0] in ('base','minimum','anchor','internal','root','strong','strong-root','ordered-root','degree-root','pair-root','lex-root','compact-root','counter-root','exact-root','face-root','singleton-root','source-root','state-root','activation-root','union-root','sink-root','sink-union-root','source-three-root','source-three-union-root','parity-root','missing-root','missing-parity-root','cooccurring-root','blocker-root','flat-missing-root','flat-blocker-root','nary-missing-root','nary-blocker-root','nary-reachable-blocker-root','target-template','grouped-root','grouped-activation-root','split-grouped-root','split-cut-grouped-root','split-structural-cut-grouped-root','split-structural-cut-mask-grouped-root','split-second-structural-cut-mask-grouped-root','split-pair-second-structural-cut-mask-grouped-root','split-source-second-structural-cut-mask-grouped-root','split-degree-grouped-root','split-degree-mask-grouped-root','split-source-root','split-state-root','split-source-three-root','split-missing-root','expanded','ranked','ranked-anchor','ordered-anchor','compact-anchor','ranked-internal') and all(type(v) is int and v >= 0 for v in c[1:]) for c in cases)
           cases = [{'label':'-'.join(map(str,c)), 'args':' '.join(map(str,c))} for c in cases]
           with open(os.environ['GITHUB_OUTPUT'],'a') as f:
               f.write('cases=' + json.dumps(cases) + '\n')
@@ -62,7 +62,7 @@ jobs:
           export PATH="$HOME/.elan/bin:$PATH"
           lake build shared_decision internal_anchor_decision root_decision certified_range
           if [ "${FORMULA_ARGS%% *}" = target-template ]; then lake build target_template_decision; fi
-          if [[ "${FORMULA_ARGS%% *}" = grouped-root || "${FORMULA_ARGS%% *}" = grouped-activation-root || "${FORMULA_ARGS%% *}" = split-grouped-root || "${FORMULA_ARGS%% *}" = split-cut-grouped-root || "${FORMULA_ARGS%% *}" = split-structural-cut-grouped-root || "${FORMULA_ARGS%% *}" = split-structural-cut-mask-grouped-root || "${FORMULA_ARGS%% *}" = split-second-structural-cut-mask-grouped-root || "${FORMULA_ARGS%% *}" = split-pair-second-structural-cut-mask-grouped-root || "${FORMULA_ARGS%% *}" = split-degree-grouped-root || "${FORMULA_ARGS%% *}" = split-degree-mask-grouped-root ]]; then lake build grouped_root_decision; fi
+          if [[ "${FORMULA_ARGS%% *}" = grouped-root || "${FORMULA_ARGS%% *}" = grouped-activation-root || "${FORMULA_ARGS%% *}" = split-grouped-root || "${FORMULA_ARGS%% *}" = split-cut-grouped-root || "${FORMULA_ARGS%% *}" = split-structural-cut-grouped-root || "${FORMULA_ARGS%% *}" = split-structural-cut-mask-grouped-root || "${FORMULA_ARGS%% *}" = split-second-structural-cut-mask-grouped-root || "${FORMULA_ARGS%% *}" = split-pair-second-structural-cut-mask-grouped-root || "${FORMULA_ARGS%% *}" = split-source-second-structural-cut-mask-grouped-root || "${FORMULA_ARGS%% *}" = split-degree-grouped-root || "${FORMULA_ARGS%% *}" = split-degree-mask-grouped-root ]]; then lake build grouped_root_decision; fi
       - name: Build CaDiCaL
         if: inputs.solver == 'cadical'
         run: |
@@ -119,6 +119,9 @@ jobs:
           elif [ "${args[0]}" = split-degree-mask-grouped-root ]; then
             generator=.lake/build/bin/grouped_root_decision
             args=(--degree-mask "${args[6]}" "${args[7]}" "${args[@]:1:5}")
+          elif [ "${args[0]}" = split-source-second-structural-cut-mask-grouped-root ]; then
+            generator=.lake/build/bin/grouped_root_decision
+            args=(--source-second-cut-mask "${args[6]}" "${args[7]}" "${args[8]}" "${args[9]}" "${args[@]:1:5}")
           elif [ "${args[0]}" = split-pair-second-structural-cut-mask-grouped-root ]; then
             generator=.lake/build/bin/grouped_root_decision
             args=(--pair-second-cut-mask "${args[6]}" "${args[7]}" "${args[8]}" "${args[9]}" "${args[@]:1:5}")

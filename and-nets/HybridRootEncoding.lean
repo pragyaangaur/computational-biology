@@ -123,6 +123,27 @@ def GroupedSecondMaskCase.ofPair
     subst e
     exact split_literal_valid _ _ _ rfl
 
+def GroupedSecondMaskCase.ofSources (proper : roots+1 < n)
+    (unsat : ∀ source, source ≤ roots+1 → (groupedRootSecondSourceFormula n roots maxCycle fuel faces cut mask source).Unsat) :
+    GroupedSecondMaskCase n roots maxCycle fuel faces cut mask 0 := by
+  refine ⟨?_⟩
+  rintro ⟨assignment,satisfied⟩
+  have second : ∀ e ∈ groupedSecondTargetAssertions n roots 0, e.evaluate assignment = true :=
+    fun e member => satisfied e (List.mem_append_right _ member)
+  obtain ⟨source,bound,known⟩ := second_source_covers n roots proper assignment second
+  apply nary_unsat_refutes _ ((numberFormula_unsat_iff _).mp (unsat source bound))
+  refine ⟨assignment,fun e member => ?_⟩
+  rcases List.mem_append.mp member with simplified | literal
+  · obtain ⟨original,belongs,rfl⟩ := List.mem_map.mp (List.mem_filter.mp simplified).1
+    rw [Expr.simplify_with_eval _ _ known]
+    exact satisfied original belongs
+  · obtain ⟨i,iMember,rest⟩ := List.mem_flatMap.mp literal
+    obtain ⟨j,jMember,rfl⟩ := List.mem_map.mp rest
+    have iValue : i.val = roots+1 := of_decide_eq_true (List.mem_filter.mp iMember).2
+    have jBefore : j.val < roots+1 := of_decide_eq_true (List.mem_filter.mp jMember).2
+    apply split_literal_valid
+    exact known (.pos j i) _ (by simp [secondSourceKnownValue,iValue,jBefore])
+
 def GroupedCutMaskCase.ofSecondCases
     (cases : ∀ second, second < 4 → GroupedSecondMaskCase n roots maxCycle fuel faces cut mask second) :
     GroupedCutMaskCase n roots maxCycle fuel faces cut mask := by

@@ -739,6 +739,96 @@ def groupedRootSecondPairAssertions (n roots maxCycle fuel faces cut mask second
 def groupedRootSecondPairFormula (n roots maxCycle fuel faces cut mask second : Nat) (shared : Bool) : Std.Sat.CNF Nat :=
   numberFormula (compileNaryAssertions (groupedRootSecondPairAssertions n roots maxCycle fuel faces cut mask second shared))
 
+/-- For second-target mask zero, at most one positive input is present.
+A sentinel at the target index denotes an empty positive input set. -/
+def secondSourceKnownValue (roots source : Nat) : InputAtom (Fin n) → Option Bool
+  | .pos j i => if j.val < roots+1 ∧ i.val = roots+1 then some (decide (j.val = source)) else none
+  | _ => none
+
+theorem second_source_covers (n roots : Nat) (proper : roots+1 < n) (assignment : InputAtom (Fin n) → Bool)
+    (satisfied : ∀ e ∈ groupedSecondTargetAssertions n roots 0, e.evaluate assignment = true) :
+    ∃ source, source ≤ roots+1 ∧ ∀ a value, secondSourceKnownValue roots source a = some value → assignment a = value := by
+  let target : Fin n := ⟨roots+1,proper⟩
+  let active := (secondTargetInputs n roots).filter (Expr.evaluate assignment)
+  have notTwo : (atLeastExpr (secondTargetInputs n roots) 2).evaluate assignment = false := by
+    have holds := satisfied (splitLiteral (atLeastExpr (secondTargetInputs n roots) 2) false) (by simp [groupedSecondTargetAssertions])
+    simpa [splitLiteral,Expr.evaluate] using holds
+  have bound : active.length ≤ 1 := by
+    by_cases enough : 2 ≤ active.length
+    · have yes := (at_least_expr_iff assignment (secondTargetInputs n roots) 2).mpr enough
+      rw [notTwo] at yes
+      contradiction
+    · omega
+  have active_member (j : Fin n) (before : j.val < roots+1)
+      (present : (positiveAtom j target).evaluate assignment = true) : positiveAtom j target ∈ active := by
+    apply List.mem_filter.mpr
+    refine ⟨?_,present⟩
+    apply List.mem_flatMap.mpr
+    refine ⟨target,List.mem_filter.mpr ⟨List.mem_finRange _,by simp [target]⟩,?_⟩
+    apply List.mem_map.mpr
+    exact ⟨j,List.mem_filter.mpr ⟨List.mem_finRange _,by simpa [target] using before⟩,rfl⟩
+  have unique (j k : Fin n) (jBefore : j.val < roots+1) (kBefore : k.val < roots+1)
+      (jTrue : (positiveAtom j target).evaluate assignment = true)
+      (kTrue : (positiveAtom k target).evaluate assignment = true) : j = k := by
+    have jMem := active_member j jBefore jTrue
+    have kMem := active_member k kBefore kTrue
+    have equal : positiveAtom j target = positiveAtom k target := by
+      cases shape : active with
+      | nil => simp [shape] at jMem
+      | cons a tail =>
+        have empty : tail = [] := by
+          apply List.length_eq_zero_iff.mp
+          rw [shape] at bound
+          simp only [List.length_cons] at bound
+          omega
+        subst tail
+        simp [shape] at jMem kMem
+        exact jMem.trans kMem.symm
+    simpa [positiveAtom] using equal
+  have choice : ∃ source, source ≤ roots+1 ∧ ∀ j : Fin n, j.val < roots+1 →
+      (positiveAtom j target).evaluate assignment = decide (j.val = source) := by
+    by_cases found : ∃ j : Fin n, j.val < roots+1 ∧ (positiveAtom j target).evaluate assignment = true
+    · obtain ⟨j,before,present⟩ := found
+      refine ⟨j.val,by omega,?_⟩
+      intro k kBefore
+      by_cases same : k.val = j.val
+      · have eq : k = j := Fin.ext same
+        subst k
+        simp [present]
+      · simp only [same,decide_false]
+        apply Bool.eq_false_iff.mpr
+        intro activeK
+        exact same (congrArg Fin.val (unique k j kBefore before activeK present))
+    · refine ⟨roots+1,Nat.le_refl _,?_⟩
+      intro j before
+      simp only [Nat.ne_of_lt before,decide_false]
+      apply Bool.eq_false_iff.mpr
+      intro present
+      exact found ⟨j,before,present⟩
+  obtain ⟨source,sourceBound,agrees⟩ := choice
+  refine ⟨source,sourceBound,?_⟩
+  intro a value known
+  cases a with
+  | pos j i =>
+    simp only [secondSourceKnownValue] at known
+    split at known
+    · rename_i selected
+      cases known
+      have same : i = target := Fin.ext selected.2
+      subst i
+      exact agrees j selected.1
+    · contradiction
+  | _ => contradiction
+
+def groupedRootSecondSourceAssertions (n roots maxCycle fuel faces cut mask source : Nat) : List (Expr (InputAtom (Fin n))) :=
+  ((groupedRootSecondMaskAssertions n roots maxCycle fuel faces cut mask 0).map (Expr.simplifyWith (secondSourceKnownValue roots source))).filter
+    (fun e => match e with | .constant true => false | _ => true) ++
+    (((List.finRange n).filter fun i => i.val = roots+1).flatMap fun i =>
+      ((List.finRange n).filter fun j => j.val < roots+1).map fun j => splitLiteral (positiveAtom j i) (decide (j.val = source)))
+
+def groupedRootSecondSourceFormula (n roots maxCycle fuel faces cut mask source : Nat) : Std.Sat.CNF Nat :=
+  numberFormula (compileNaryAssertions (groupedRootSecondSourceAssertions n roots maxCycle fuel faces cut mask source))
+
 theorem grouped_structural_cut_assertions_valid (assignment : InputAtom (Fin n) → Bool)
     (known : ∀ a value, groupedCutStructuralKnownValue roots cut a = some value → assignment a = value)
     (satisfied : ∀ e ∈ groupedRootAssertions n roots maxCycle fuel faces, e.evaluate assignment = true) :

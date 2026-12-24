@@ -428,8 +428,31 @@ def replayGroupedDegreeBatch (n roots maxCycle fuel faces : Nat) :
 structure GroupedCutBatch (n roots maxCycle fuel faces : Nat) (cuts : List Nat) : Type where
   sound : ∀ cut ∈ cuts, GroupedCutCase n roots maxCycle fuel faces cut
 
+structure SecondSourceBatch (n roots maxCycle fuel faces cut mask : Nat) (sources : List Nat) : Type where
+  sound : ∀ source ∈ sources, (groupedRootSecondSourceFormula n roots maxCycle fuel faces cut mask source).Unsat
+
+def replaySecondSourceBatch (n roots maxCycle fuel faces cut mask : Nat) :
+    (sources : List Nat) → List String → IO (Option (SecondSourceBatch n roots maxCycle fuel faces cut mask sources))
+  | [], [] => pure (some ⟨fun source member => False.elim (List.not_mem_nil member)⟩)
+  | source :: rest, path :: paths => do
+    let .proved actions unsat ← checkRangeCertificate (groupedRootSecondSourceFormula n roots maxCycle fuel faces cut mask source) path | return none
+    IO.println s!"Positive roots {roots}, cut {cut}, mask {mask}, second target source {source}: {actions} checked actions"
+    let some tail ← replaySecondSourceBatch n roots maxCycle fuel faces cut mask rest paths | return none
+    return some ⟨fun s member =>
+      if eq : s = source then eq.symm ▸ unsat
+      else tail.sound s ((List.mem_cons.mp member).resolve_left eq)⟩
+  | _, _ => pure none
+
 def replayGroupedSecondMaskCase (n roots maxCycle fuel faces cut mask second : Nat) (description : String) :
     IO (Option (GroupedSecondMaskCase n roots maxCycle fuel faces cut mask second)) := do
+  if description.startsWith "parents:" then
+    if h : second = 0 then
+      if proper : roots+1 < n then
+        let paths := (description.drop 8).toString.splitOn "+"
+        let some batch ← replaySecondSourceBatch n roots maxCycle fuel faces cut mask (List.range (roots+2)) paths | return none
+        return some (h.symm ▸ GroupedSecondMaskCase.ofSources proper (fun source bound => batch.sound source (List.mem_range.mpr (by omega))))
+      else return none
+    else return none
   if description.startsWith "pair:" then
     let [p0,p1] := (description.drop 5).toString.splitOn "+" | return none
     let .proved a0 h0 ← checkRangeCertificate (groupedRootSecondPairFormula n roots maxCycle fuel faces cut mask second false) p0 | return none

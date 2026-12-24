@@ -3061,5 +3061,39 @@
     "lrat_sha256": "d09ae21794c3da45ab17e75b856491c247bb00a21ee190630ff325684a21ee5d",
     "lean_checker": "Grouped root partition formal formula LRAT verified (2991155 clauses, 8759117 actions)",
     "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/51551638731"
+  },
+  {
+    "arguments": [
+      "grouped-root",
+      "10",
+      "4",
+      "5",
+      "0",
+      "2"
+    ],
+    "variables": 237505,
+    "clauses": 1630400,
+    "cnf_sha256": "bf6a08ecda4a56591622e8cc76b8768044dbbad7b0766722c927fffe2b7e0c42",
+    "lrat_sha256": "3893668ad876393749c5b0559b454485cf8dd0049372f83fa2d3a4828cf6c49d",
+    "lean_checker": "Grouped root partition formal formula LRAT verified (1630400 clauses, 3917822 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/51560493760"
+  },
+  {
+    "arguments": [
+      "split-degree-mask-grouped-root",
+      "11",
+      "4",
+      "5",
+      "0",
+      "2",
+      "1",
+      "0"
+    ],
+    "variables": 406196,
+    "clauses": 2779600,
+    "cnf_sha256": "e301d3ef17b5fa6ce88d1405f4cf8d0207712209844324af0e0b83e4b4616b20",
+    "lrat_sha256": "e6540bcfa54abcb9c12156313c292e0dcdd2b25e1edd73048288b47b7968408f",
+    "lean_checker": "Grouped root partition formal formula LRAT verified (2779600 clauses, 15520624 actions)",
+    "ci_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/51551625501"
   }
 ]

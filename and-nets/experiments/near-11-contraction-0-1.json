@@ -1,0 +1,16 @@
+{
+  "dimension": 11,
+  "rows": [
+    {"positive": [], "negative": [9, 10]},
+    {"positive": [], "negative": [4, 5]},
+    {"positive": [], "negative": [1, 7]},
+    {"positive": [4], "negative": []},
+    {"positive": [5], "negative": [2, 8]},
+    {"positive": [0, 6], "negative": []},
+    {"positive": [0], "negative": []},
+    {"positive": [], "negative": [1, 4, 9]},
+    {"positive": [1], "negative": []},
+    {"positive": [2, 10], "negative": [0]},
+    {"positive": [], "negative": [0, 3, 6, 8]}
+  ]
+}

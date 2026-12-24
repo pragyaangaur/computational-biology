@@ -1,0 +1,19 @@
+{
+  "arguments": [
+    "target-template",
+    "6",
+    "2",
+    "4",
+    "6",
+    "4",
+    "0",
+    "1"
+  ],
+  "variables": 10724,
+  "clauses": 61760,
+  "cnf_sha256": "1d30c564a99753ff51b664cde0e32107af61e3e05fa69094185e4386cc525455",
+  "lrat_sha256": "2bee8a2e07cba4ae33c7834805efeab9f4b797c4af69fbb1ae11744ea572d0b2",
+  "lean_checker": "Two-target template formal formula LRAT verified (61760 clauses, 11232 actions)",
+  "source_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50509418933/job/155850179584",
+  "commit": "8fa3cf8"
+}

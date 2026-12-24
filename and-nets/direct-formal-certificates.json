@@ -1,0 +1,58 @@
+[
+  {
+    "dimension": 0,
+    "variables": 1,
+    "clauses": 2,
+    "cnf_sha256": "51a56adba97a49c01f215c3f4cd21fea1cf12b369748daa3990d3f7bd83948d0",
+    "lrat_sha256": "8cd7608dabe9d3657bb3270cd5a679a5b006f753f4eaf378ab90e9f7dc279370",
+    "lean_checker": "Direct formal formula LRAT verified (2 clauses, 1 actions)"
+  },
+  {
+    "dimension": 1,
+    "variables": 22,
+    "clauses": 62,
+    "cnf_sha256": "e0c04c26775b8f44e5673609a319d0d5c6d8fea92de8c138c435c696a78d5452",
+    "lrat_sha256": "92eecc674f22ea32d302e4f1b34d8566605dafa0645ba4355c69871965100e7e",
+    "lean_checker": "Direct formal formula LRAT verified (62 clauses, 38 actions)"
+  },
+  {
+    "dimension": 2,
+    "variables": 93,
+    "clauses": 306,
+    "cnf_sha256": "b5d0393253f1e59667baaa7c5c474badcc9f75f5609fa05d60e4a371d0bcec21",
+    "lrat_sha256": "81a2233536676a842c3a5d7b1729084d39634cd850f3aa5237bfaee7785ae1af",
+    "lean_checker": "Direct formal formula LRAT verified (306 clauses, 142 actions)"
+  },
+  {
+    "dimension": 3,
+    "variables": 279,
+    "clauses": 1184,
+    "cnf_sha256": "52e867077c9e517d0e54420d94e200427e8b156b00ce7721673da3edfca04307",
+    "lrat_sha256": "7ef5ddaae7ad2863fc4c7fe4e1b9b2b527a521fb44f0da9ead19ba7c8a02fab3",
+    "lean_checker": "Direct formal formula LRAT verified (1184 clauses, 483 actions)"
+  },
+  {
+    "dimension": 4,
+    "variables": 829,
+    "clauses": 4624,
+    "cnf_sha256": "5d27d4ad7ba59557a37a37ead1b394ef1f1293fe2fc6b4b1981cb4c5546f9860",
+    "lrat_sha256": "a7bd691c1cf0c82842ed70358e6ff8d03b3057b1f59ee60d8d0c69af8ecfc86e",
+    "lean_checker": "Direct formal formula LRAT verified (4624 clauses, 7650 actions)"
+  },
+  {
+    "dimension": 5,
+    "variables": 2884,
+    "clauses": 20870,
+    "cnf_sha256": "685c487b0ea0a2babb6a69789ed56d526790fcb8577481d465dd4f42a353e795",
+    "lrat_sha256": "8c976f8e9920a25e0a6ad6da9690e0cbf9a2c0fd8a6fcbc5a6d76822ee85734c",
+    "lean_checker": "Direct formal formula LRAT verified (20870 clauses, 107984 actions)"
+  },
+  {
+    "dimension": 6,
+    "variables": 12958,
+    "clauses": 117754,
+    "cnf_sha256": "9d644a418f4cd8df33837343153f617e659bdd0c46ccd173e0bc690bff097086",
+    "lrat_sha256": "cc5180620f15561c9e7aea585e2bd41a4b664ed9fe10015614c54b140fcc5b54",
+    "lean_checker": "Direct formal formula LRAT verified (117754 clauses, 5762487 actions)"
+  }
+]

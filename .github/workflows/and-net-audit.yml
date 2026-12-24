@@ -1,0 +1,52 @@
+name: Audit remote and-net certificate records
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: JSON list of [workflow run ID, native or anchored]
+        required: true
+        type: string
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Install Lean
+        run: |
+          curl --fail --silent --show-error --location https://raw.githubusercontent.com/leanprover/elan/v4.2.4/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Reconstruct and verify formula checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNS: ${{ inputs.runs }}
+        run: |
+          python3 - <<'PYCODE'
+          import json, os, subprocess
+          from pathlib import Path
+          runs = json.loads(os.environ['RUNS'])
+          assert runs and all(type(run) is int and run > 0 and kind in ('native', 'anchored')
+                              for run, kind in runs)
+          repo = os.environ['GITHUB_REPOSITORY']
+          for run, kind in runs:
+              directory = Path(os.environ['RUNNER_TEMP']) / str(run)
+              directory.mkdir()
+              patterns = ['--pattern', 'native-*'] if kind == 'native' else []
+              subprocess.run(['gh', 'run', 'download', str(run), '--repo', repo,
+                              *patterns, '--dir', str(directory)], check=True)
+              script = 'merge-native-certificates.py' if kind == 'native' else 'merge-certificates.py'
+              subprocess.run(['python3', 'and-nets/' + script, str(directory),
+                              f'https://github.com/{repo}/actions/runs/{run}'], check=True)
+          PYCODE
+          mkdir -p "$RUNNER_TEMP/audited"
+          cp and-nets/*certificates*.json "$RUNNER_TEMP/audited/"
+          git diff --stat
+          python3 and-nets/coverage.py | tee "$RUNNER_TEMP/audited/coverage.jsonl"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: audited-certificate-manifests
+          path: ${{ runner.temp }}/audited/

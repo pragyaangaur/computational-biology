@@ -1,0 +1,6 @@
+2026-12-19T13:38:43.6191871Z info: RuetWitness.lean:188:0: 'AndNet.rows_fixed_point_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-19T13:38:43.6193172Z info: RuetWitness.lean:189:0: 'AndNet.rows_no_derivative_negative_cycle' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-19T13:38:43.6194517Z info: RuetWitness.lean:190:0: 'AndNet.ruet_counterexample' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-19T13:38:44.2201300Z info: CertifiedRange.lean:320:0: 'AndNet.exact_minimum_from_range' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-19T13:38:44.2202012Z info: CertifiedRange.lean:321:0: 'AndNet.ruet_is_minimum_of_range' depends on axioms: [propext, Classical.choice, Quot.sound]
+2026-12-19T13:39:28.9184836Z Full fixed-point property verified in every dimension through 3

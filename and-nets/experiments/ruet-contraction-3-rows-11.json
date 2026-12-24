@@ -1,0 +1,209 @@
+{
+  "description": "Restricted witness searches; solver statuses are exploratory and do not establish a lower bound.",
+  "source_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50490137909",
+  "seed": "ruet-12.json",
+  "row_width": 3,
+  "minimum_positive_closure": true,
+  "random_seed": 391,
+  "seconds_per_subset": 20,
+  "results": [
+    {
+      "merged": [
+        0,
+        1
+      ],
+      "subsets": 120,
+      "solver_status_counts": {
+        "20": 120
+      },
+      "max_refinement_rounds": 99
+    },
+    {
+      "merged": [
+        0,
+        2
+      ],
+      "subsets": 120,
+      "solver_status_counts": {
+        "20": 120
+      },
+      "max_refinement_rounds": 100
+    },
+    {
+      "merged": [
+        0,
+        4
+      ],
+      "subsets": 120,
+      "solver_status_counts": {
+        "20": 120
+      },
+      "max_refinement_rounds": 118
+    },
+    {
+      "merged": [
+        0,
+        5
+      ],
+      "subsets": 120,
+      "solver_status_counts": {
+        "20": 120
+      },
+      "max_refinement_rounds": 147
+    },
+    {
+      "merged": [
+        0,
+        6
+      ],
+      "subsets": 120,
+      "solver_status_counts": {
+        "20": 120
+      },
+      "max_refinement_rounds": 147
+    },
+    {
+      "merged": [
+        0,
+        7
+      ],
+      "subsets": 120,
+      "solver_status_counts": {
+        "20": 120
+      },
+      "max_refinement_rounds": 139
+    },
+    {
+      "merged": [
+        0,
+        8
+      ],
+      "subsets": 120,
+      "solver_status_counts": {
+        "20": 120
+      },
+      "max_refinement_rounds": 139
+    },
+    {
+      "merged": [
+        0,
+        9
+      ],
+      "subsets": 120,
+      "solver_status_counts": {
+        "20": 120
+      },
+      "max_refinement_rounds": 127
+    },
+    {
+      "merged": [
+        0,
+        10
+      ],
+      "subsets": 120,
+      "solver_status_counts": {
+        "20": 120
+      },
+      "max_refinement_rounds": 116
+    },
+    {
+      "merged": [
+        0,
+        11
+      ],
+      "subsets": 120,
+      "solver_status_counts": {
+        "20": 120
+      },
+      "max_refinement_rounds": 108
+    },
+    {
+      "merged": [
+        4,
+        5
+      ],
+      "subsets": 120,
+      "solver_status_counts": {
+        "20": 120
+      },
+      "max_refinement_rounds": 164
+    },
+    {
+      "merged": [
+        4,
+        6
+      ],
+      "subsets": 120,
+      "solver_status_counts": {
+        "20": 120
+      },
+      "max_refinement_rounds": 164
+    },
+    {
+      "merged": [
+        4,
+        7
+      ],
+      "subsets": 120,
+      "solver_status_counts": {
+        "20": 120
+      },
+      "max_refinement_rounds": 148
+    },
+    {
+      "merged": [
+        4,
+        8
+      ],
+      "subsets": 120,
+      "solver_status_counts": {
+        "20": 120
+      },
+      "max_refinement_rounds": 148
+    },
+    {
+      "merged": [
+        4,
+        9
+      ],
+      "subsets": 120,
+      "solver_status_counts": {
+        "20": 120
+      },
+      "max_refinement_rounds": 140
+    },
+    {
+      "merged": [
+        4,
+        11
+      ],
+      "subsets": 120,
+      "solver_status_counts": {
+        "20": 120
+      },
+      "max_refinement_rounds": 147
+    },
+    {
+      "merged": [
+        5,
+        7
+      ],
+      "subsets": 120,
+      "solver_status_counts": {
+        "20": 120
+      },
+      "max_refinement_rounds": 151
+    },
+    {
+      "merged": [
+        5,
+        9
+      ],
+      "subsets": 120,
+      "solver_status_counts": {
+        "20": 120
+      },
+      "max_refinement_rounds": 135
+    }
+  ]
+}

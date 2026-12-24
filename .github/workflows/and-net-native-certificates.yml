@@ -1,0 +1,291 @@
+name: Direct Lean-generated and-net certificates
+on:
+  workflow_dispatch:
+    inputs:
+      cases:
+        description: JSON list of generator arguments such as [ ["minimum",7,6,1,1] ]
+        type: string
+        required: true
+        default: '[["minimum",7,6,1,1]]'
+      seconds:
+        description: Proof-producing solver time per case
+        type: number
+        required: true
+        default: 3600
+      solver:
+        description: Proof-producing SAT solver
+        type: choice
+        options: [cadical, kissat]
+        default: cadical
+      configuration:
+        description: CaDiCaL search configuration
+        type: choice
+        options: [default, unsat]
+        default: default
+      seed:
+        description: Solver random seed
+        type: number
+        default: 0
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    outputs:
+      cases: ${{ steps.matrix.outputs.cases }}
+    steps:
+      - id: matrix
+        env:
+          INPUT_CASES: ${{ inputs.cases }}
+        run: |
+          python3 - <<'PYCODE'
+          import json, os
+          cases = json.loads(os.environ['INPUT_CASES'])
+          assert all(c[0] in ('base','minimum','anchor','internal','root','strong','strong-root','ordered-root','degree-root','pair-root','lex-root','compact-root','counter-root','exact-root','face-root','singleton-root','source-root','state-root','activation-root','union-root','sink-root','sink-union-root','source-three-root','source-three-union-root','parity-root','missing-root','missing-parity-root','cooccurring-root','blocker-root','flat-missing-root','flat-blocker-root','nary-missing-root','nary-blocker-root','nary-reachable-blocker-root','target-template','grouped-root','grouped-activation-root','split-grouped-root','split-cut-grouped-root','split-structural-cut-grouped-root','split-structural-cut-mask-grouped-root','split-second-structural-cut-mask-grouped-root','split-pair-second-structural-cut-mask-grouped-root','split-source-second-structural-cut-mask-grouped-root','split-degree-grouped-root','split-degree-mask-grouped-root','split-source-root','split-state-root','split-source-three-root','split-missing-root','expanded','ranked','ranked-anchor','ordered-anchor','compact-anchor','ranked-internal') and all(type(v) is int and v >= 0 for v in c[1:]) for c in cases)
+          cases = [{'label':'-'.join(map(str,c)), 'args':' '.join(map(str,c))} for c in cases]
+          with open(os.environ['GITHUB_OUTPUT'],'a') as f:
+              f.write('cases=' + json.dumps(cases) + '\n')
+          PYCODE
+  prove:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include: ${{ fromJSON(needs.prepare.outputs.cases) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Install Lean and compile generator
+        working-directory: and-nets
+        env:
+          FORMULA_ARGS: ${{ matrix.args }}
+        run: |
+          curl --fail --silent --show-error --location https://raw.githubusercontent.com/leanprover/elan/v4.2.4/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          lake build shared_decision internal_anchor_decision root_decision certified_range
+          if [ "${FORMULA_ARGS%% *}" = target-template ]; then lake build target_template_decision; fi
+          if [[ "${FORMULA_ARGS%% *}" = grouped-root || "${FORMULA_ARGS%% *}" = grouped-activation-root || "${FORMULA_ARGS%% *}" = split-grouped-root || "${FORMULA_ARGS%% *}" = split-cut-grouped-root || "${FORMULA_ARGS%% *}" = split-structural-cut-grouped-root || "${FORMULA_ARGS%% *}" = split-structural-cut-mask-grouped-root || "${FORMULA_ARGS%% *}" = split-second-structural-cut-mask-grouped-root || "${FORMULA_ARGS%% *}" = split-pair-second-structural-cut-mask-grouped-root || "${FORMULA_ARGS%% *}" = split-source-second-structural-cut-mask-grouped-root || "${FORMULA_ARGS%% *}" = split-degree-grouped-root || "${FORMULA_ARGS%% *}" = split-degree-mask-grouped-root ]]; then lake build grouped_root_decision; fi
+      - name: Build CaDiCaL
+        if: inputs.solver == 'cadical'
+        run: |
+          git clone --depth 1 --branch rel-3.0.1 https://github.com/arminbiere/cadical.git "$RUNNER_TEMP/cadical"
+          cd "$RUNNER_TEMP/cadical"
+          test "$(git rev-parse HEAD)" = c60730422e758ef1cebe7aeddf2dda31c996bf04
+          ./configure
+          make -j2
+          echo "$RUNNER_TEMP/cadical/build" >> "$GITHUB_PATH"
+      - name: Build Kissat and the DRAT converter
+        if: inputs.solver == 'kissat'
+        run: |
+          git clone --depth 1 --branch rel-4.0.5 https://github.com/arminbiere/kissat.git "$RUNNER_TEMP/kissat"
+          cd "$RUNNER_TEMP/kissat"
+          test "$(git rev-parse HEAD)" = 33c079a734580d31b0b11ed1552e7579b00ffe95
+          ./configure
+          make -j2
+          git clone https://github.com/marijnheule/drat-trim.git "$RUNNER_TEMP/drat-trim"
+          cd "$RUNNER_TEMP/drat-trim"
+          git checkout --detach 2e3b2dc0ecf938addbd779d42877b6ed69d9a985
+          make
+          echo "$RUNNER_TEMP/kissat/build" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/drat-trim" >> "$GITHUB_PATH"
+      - name: Compile and verify native formula
+        id: certificate
+        working-directory: and-nets
+        env:
+          FORMULA_ARGS: ${{ matrix.args }}
+          SOLVER: ${{ inputs.solver }}
+          SOLVER_SEED: ${{ inputs.seed }}
+          SOLVER_CONFIGURATION: ${{ inputs.configuration }}
+          SOLVER_SECONDS: ${{ inputs.seconds }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/result"
+          read -r -a args <<< "$FORMULA_ARGS"
+          generator=.lake/build/bin/shared_decision
+          if [ "${args[0]}" = internal ]; then
+            generator=.lake/build/bin/internal_anchor_decision
+            args=("${args[@]:1}")
+          elif [ "${args[0]}" = ranked-internal ]; then
+            generator=.lake/build/bin/internal_anchor_decision
+            args=(--ranked "${args[@]:1}")
+          elif [ "${args[0]}" = grouped-activation-root ]; then
+            generator=.lake/build/bin/grouped_root_decision
+            args=(--activation "${args[@]:1}")
+          elif [ "${args[0]}" = grouped-root ]; then
+            generator=.lake/build/bin/grouped_root_decision
+            args=("${args[@]:1}")
+          elif [ "${args[0]}" = target-template ]; then
+            generator=.lake/build/bin/target_template_decision
+            args=("${args[@]:1}")
+          elif [ "${args[0]}" = root ]; then
+            generator=.lake/build/bin/root_decision
+            args=("${args[@]:1}")
+          elif [ "${args[0]}" = split-degree-mask-grouped-root ]; then
+            generator=.lake/build/bin/grouped_root_decision
+            args=(--degree-mask "${args[6]}" "${args[7]}" "${args[@]:1:5}")
+          elif [ "${args[0]}" = split-source-second-structural-cut-mask-grouped-root ]; then
+            generator=.lake/build/bin/grouped_root_decision
+            args=(--source-second-cut-mask "${args[6]}" "${args[7]}" "${args[8]}" "${args[9]}" "${args[@]:1:5}")
+          elif [ "${args[0]}" = split-pair-second-structural-cut-mask-grouped-root ]; then
+            generator=.lake/build/bin/grouped_root_decision
+            args=(--pair-second-cut-mask "${args[6]}" "${args[7]}" "${args[8]}" "${args[9]}" "${args[@]:1:5}")
+          elif [ "${args[0]}" = split-second-structural-cut-mask-grouped-root ]; then
+            generator=.lake/build/bin/grouped_root_decision
+            args=(--second-cut-mask "${args[6]}" "${args[7]}" "${args[8]}" "${args[@]:1:5}")
+          elif [ "${args[0]}" = split-structural-cut-mask-grouped-root ]; then
+            generator=.lake/build/bin/grouped_root_decision
+            args=(--structural-cut-mask "${args[6]}" "${args[7]}" "${args[@]:1:5}")
+          elif [ "${args[0]}" = split-structural-cut-grouped-root ]; then
+            generator=.lake/build/bin/grouped_root_decision
+            args=(--structural-cut "${args[6]}" "${args[@]:1:5}")
+          elif [ "${args[0]}" = split-cut-grouped-root ]; then
+            generator=.lake/build/bin/grouped_root_decision
+            args=(--cut "${args[6]}" "${args[@]:1:5}")
+          elif [ "${args[0]}" = split-degree-grouped-root ]; then
+            generator=.lake/build/bin/grouped_root_decision
+            args=(--degree-split "${args[6]}" "${args[@]:1:5}")
+          elif [ "${args[0]}" = split-grouped-root ]; then
+            generator=.lake/build/bin/grouped_root_decision
+            args=(--split "${args[6]}" "${args[@]:1:5}")
+          elif [[ "${args[0]}" = split-*-root ]]; then
+            generator=.lake/build/bin/root_decision
+            case "${args[0]}" in
+              split-source-root) flag=--source ;;
+              split-state-root) flag=--state-ranks ;;
+              split-source-three-root) flag=--source-three ;;
+              split-missing-root) flag=--missing-sources ;;
+              *) exit 2 ;;
+            esac
+            args=(--split "${args[6]}" "$flag" "${args[@]:1:5}")
+          elif [ "${args[0]}" = missing-root ]; then
+            generator=.lake/build/bin/root_decision
+            args=(--missing-sources "${args[@]:1}")
+          elif [ "${args[0]}" = nary-missing-root ]; then
+            generator=.lake/build/bin/root_decision
+            args=(--nary-missing-sources "${args[@]:1}")
+          elif [ "${args[0]}" = nary-reachable-blocker-root ]; then
+            generator=.lake/build/bin/root_decision
+            args=(--nary-reachable-blockers "${args[@]:1}")
+          elif [ "${args[0]}" = nary-blocker-root ]; then
+            generator=.lake/build/bin/root_decision
+            args=(--nary-omitted-blockers "${args[@]:1}")
+          elif [ "${args[0]}" = flat-missing-root ]; then
+            generator=.lake/build/bin/root_decision
+            args=(--flat-missing-sources "${args[@]:1}")
+          elif [ "${args[0]}" = flat-blocker-root ]; then
+            generator=.lake/build/bin/root_decision
+            args=(--flat-omitted-blockers "${args[@]:1}")
+          elif [ "${args[0]}" = blocker-root ]; then
+            generator=.lake/build/bin/root_decision
+            args=(--omitted-blockers "${args[@]:1}")
+          elif [ "${args[0]}" = cooccurring-root ]; then
+            generator=.lake/build/bin/root_decision
+            args=(--cooccurring-sources "${args[@]:1}")
+          elif [ "${args[0]}" = missing-parity-root ]; then
+            generator=.lake/build/bin/root_decision
+            args=(--missing-parity "${args[@]:1}")
+          elif [ "${args[0]}" = parity-root ]; then
+            generator=.lake/build/bin/root_decision
+            args=(--parity-closure "${args[@]:1}")
+          elif [ "${args[0]}" = source-three-root ]; then
+            generator=.lake/build/bin/root_decision
+            args=(--source-three "${args[@]:1}")
+          elif [ "${args[0]}" = source-three-union-root ]; then
+            generator=.lake/build/bin/root_decision
+            args=(--source-three-union "${args[@]:1}")
+          elif [ "${args[0]}" = sink-root ]; then
+            generator=.lake/build/bin/root_decision
+            args=(--sink "${args[@]:1}")
+          elif [ "${args[0]}" = sink-union-root ]; then
+            generator=.lake/build/bin/root_decision
+            args=(--sink-union "${args[@]:1}")
+          elif [ "${args[0]}" = union-root ]; then
+            generator=.lake/build/bin/root_decision
+            args=(--union-ranks "${args[@]:1}")
+          elif [ "${args[0]}" = activation-root ]; then
+            generator=.lake/build/bin/root_decision
+            args=(--activation-ranks "${args[@]:1}")
+          elif [ "${args[0]}" = state-root ]; then
+            generator=.lake/build/bin/root_decision
+            args=(--state-ranks "${args[@]:1}")
+          elif [ "${args[0]}" = source-root ]; then
+            generator=.lake/build/bin/root_decision
+            args=(--source "${args[@]:1}")
+          elif [ "${args[0]}" = singleton-root ]; then
+            generator=.lake/build/bin/root_decision
+            args=(--singleton-faces "${args[@]:1}")
+          elif [ "${args[0]}" = face-root ]; then
+            generator=.lake/build/bin/root_decision
+            args=(--root-faces "${args[@]:1}")
+          elif [ "${args[0]}" = exact-root ]; then
+            generator=.lake/build/bin/root_decision
+            args=(--exact "${args[@]:1}")
+          elif [ "${args[0]}" = counter-root ]; then
+            generator=.lake/build/bin/root_decision
+            args=(--counter "${args[@]:1}")
+          elif [ "${args[0]}" = compact-root ]; then
+            generator=.lake/build/bin/root_decision
+            args=(--compact "${args[@]:1}")
+          elif [ "${args[0]}" = lex-root ]; then
+            generator=.lake/build/bin/root_decision
+            args=(--lex "${args[@]:1}")
+          elif [ "${args[0]}" = pair-root ]; then
+            generator=.lake/build/bin/root_decision
+            args=(--pair "${args[@]:1}")
+          elif [ "${args[0]}" = degree-root ]; then
+            generator=.lake/build/bin/root_decision
+            args=(--degree "${args[@]:1}")
+          elif [ "${args[0]}" = ordered-root ]; then
+            generator=.lake/build/bin/root_decision
+            args=(--ordered "${args[@]:1}")
+          elif [ "${args[0]}" = strong-root ]; then
+            generator=.lake/build/bin/root_decision
+            args=(--strong "${args[@]:1}")
+          fi
+          "$generator" "${args[@]}" "$RUNNER_TEMP/problem.cnf"
+          set +e
+          if [ "$SOLVER_CONFIGURATION" != default ] && [ "$SOLVER" != cadical ]; then exit 2; fi
+          solver_flags=()
+          if [ "$SOLVER_CONFIGURATION" = unsat ]; then solver_flags+=(--unsat); fi
+          if [ "$SOLVER" = kissat ]; then
+            kissat --time="$SOLVER_SECONDS" --seed="$SOLVER_SEED" "$RUNNER_TEMP/problem.cnf" "$RUNNER_TEMP/proof.drat" > "$RUNNER_TEMP/result/solver.log"
+            code=$?
+          else
+            cadical "${solver_flags[@]}" --lrat --binary --seed="$SOLVER_SEED" -t "$SOLVER_SECONDS" "$RUNNER_TEMP/problem.cnf" "$RUNNER_TEMP/proof.lrat" > "$RUNNER_TEMP/result/solver.log"
+            code=$?
+          fi
+          set -e
+          echo "$code" > "$RUNNER_TEMP/result/status.txt"
+          if [ "$code" = 20 ]; then
+            if [ "$SOLVER" = kissat ]; then
+              python3 - <<'PYCODE'
+          import os
+          from pathlib import Path
+          from kissat_proof import convert
+          root = Path(os.environ['RUNNER_TEMP'])
+          convert(root / 'problem.cnf', root / 'proof.drat', root / 'proof.lrat')
+          PYCODE
+            fi
+            "$generator" --check "${args[@]}" "$RUNNER_TEMP/proof.lrat" > "$RUNNER_TEMP/result/lean.txt"
+            python3 native-record.py "$RUNNER_TEMP" "$FORMULA_ARGS" --solver "$SOLVER" --seed "$SOLVER_SEED" --configuration "$SOLVER_CONFIGURATION"
+            echo "verified=true" >> "$GITHUB_OUTPUT"
+          elif [ "$code" = 10 ]; then
+            "$generator" --map "${args[@]}" "$RUNNER_TEMP/input-map.txt"
+            python3 native-model.py "$RUNNER_TEMP/input-map.txt" "$RUNNER_TEMP/result/solver.log" "$RUNNER_TEMP/result/candidate.json"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-${{ matrix.label }}
+          path: ${{ runner.temp }}/result/
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        if: steps.certificate.outputs.verified == 'true'
+        continue-on-error: true
+        with:
+          name: checked-lrat-${{ matrix.label }}
+          path: ${{ runner.temp }}/proof.lrat
+          retention-days: 7
+          compression-level: 1

@@ -1,0 +1,16 @@
+name: And-net Palomar mechanical preflight
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  palomar-preflight:
+    uses: PalomarRegistry/PalomarSubmission/.github/workflows/submission.yml@caa497978142027688f3644be6a876fc0a797180
+    with:
+      repository: ${{ github.repository }}
+      commit: ${{ github.sha }}
+      pipeline_commit: caa497978142027688f3644be6a876fc0a797180
+      request_id: andnetpre001
+      mode: full
+      execution_profile: palomar-standard-v1
+      options: '{"project_path":"and-nets","comparator_config_path":"and-nets/comparator.json","formalization_metadata_path":"and-nets/formalization.yaml","authorization_relationship":"I am a responsible author or maintainer"}'

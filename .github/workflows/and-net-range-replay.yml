@@ -1,0 +1,182 @@
+name: Distributed Lean fixed-point range replay
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: Largest dimension with complete native certificate coverage
+        type: number
+        required: true
+        default: 8
+      reuse_run:
+        description: Optional prior range replay with available checked proof artifacts
+        type: string
+        default: ""
+      prefer_run:
+        description: Optional native proof run whose audited root records should take precedence
+        type: string
+        default: ""
+permissions:
+  contents: read
+  actions: read
+jobs:
+  plan:
+    runs-on: ubuntu-24.04
+    outputs:
+      cases: ${{ steps.plan.outputs.cases }}
+      has_missing: ${{ steps.plan.outputs.has_missing }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Plan full range
+        id: plan
+        env:
+          LIMIT: ${{ inputs.limit }}
+          REUSE_RUN: ${{ inputs.reuse_run }}
+          PREFER_RUN: ${{ inputs.prefer_run }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 and-nets/distributed-replay.py plan "$LIMIT" "$RUNNER_TEMP/plan.json" --prefer-run "$PREFER_RUN"
+          python3 - <<'PYCODE'
+          import json, os, re, subprocess
+          from pathlib import Path
+          directory = Path(os.environ['RUNNER_TEMP'])
+          plan_path = directory / 'plan.json'
+          plan = json.loads(plan_path.read_text())
+          source = os.environ['REUSE_RUN'].strip()
+          previous = {}
+          repo = os.environ['GITHUB_REPOSITORY']
+          if source:
+              assert source.isdecimal()
+              run = json.loads(subprocess.check_output(['gh', 'run', 'view', source, '--repo', repo,
+                                                        '--json', 'status,conclusion'], text=True))
+              assert run['status'] in ('queued', 'in_progress', 'completed')
+              subprocess.run(['gh', 'run', 'download', source, '--repo', repo, '--name', 'range-plan',
+                              '--dir', str(directory / 'previous')], check=True)
+              previous = json.loads((directory / 'previous/plan.json').read_text())['cases']
+          def fingerprint(case):
+              return (case['generator'], case['arguments'], case['record']['cnf_sha256'],
+                      case['record'].get('refinement'))
+          artifact_names = {}
+          def run_artifacts(run):
+              if run not in artifact_names:
+                  result = subprocess.run(['gh', 'api', '--paginate',
+                      f'repos/{repo}/actions/runs/{run}/artifacts?per_page=100',
+                      '--jq', '.artifacts[] | select(.expired == false) | .name'], text=True, capture_output=True)
+                  artifact_names[run] = set(result.stdout.splitlines()) if result.returncode == 0 else set()
+              return artifact_names[run]
+          matrix = []
+          for key, case in plan['cases'].items():
+              reuse, artifact, kind = '', '', ''
+              prior_artifact = 'proof-' + key
+              if key in previous and fingerprint(case) == fingerprint(previous[key]):
+                  if prior_artifact in run_artifacts(source):
+                      reuse, artifact, kind = source, prior_artifact, 'range'
+                  else:
+                      prior = previous[key]
+                      prior_source, retained = prior.get('reused_from'), prior.get('reused_artifact')
+                      if prior_source and retained in run_artifacts(prior_source):
+                          reuse, artifact = prior_source, retained
+                          kind = prior.get('reused_kind', 'native' if retained.startswith('checked-lrat-') else 'range')
+              if not reuse:
+                  record = case['record']
+                  match = re.fullmatch(r'https://github\.com/' + re.escape(repo) + r'/actions/runs/(\d+)',
+                                       record.get('ci_run', ''))
+                  native_artifact = 'checked-lrat-' + '-'.join(record.get('arguments', []))
+                  if match and native_artifact in run_artifacts(match[1]):
+                      reuse, artifact, kind = match[1], native_artifact, 'native'
+              if reuse:
+                  case['reused_from'] = reuse
+                  case['reused_artifact'] = artifact
+                  case['reused_kind'] = kind
+              else:
+                  matrix.append({'id': key, 'solver': case['record'].get('solver', 'cadical')})
+          plan_path.write_text(json.dumps(plan, indent=2) + '\n')
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              f.write('cases=' + json.dumps(matrix) + '\n')
+              f.write('has_missing=' + str(bool(matrix)).lower() + '\n')
+          PYCODE
+      - uses: actions/upload-artifact@v4
+        with:
+          name: range-plan
+          path: ${{ runner.temp }}/plan.json
+          retention-days: 7
+  prove:
+    needs: plan
+    if: needs.plan.outputs.has_missing == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        case: ${{ fromJSON(needs.plan.outputs.cases) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/download-artifact@v4
+        with:
+          name: range-plan
+          path: ${{ runner.temp }}/plan
+      - name: Install Lean
+        run: |
+          curl --fail --silent --show-error --location https://raw.githubusercontent.com/leanprover/elan/v4.2.4/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Build CaDiCaL
+        if: matrix.case.solver != 'kissat'
+        run: |
+          git clone --depth 1 --branch rel-3.0.1 https://github.com/arminbiere/cadical.git "$RUNNER_TEMP/cadical"
+          cd "$RUNNER_TEMP/cadical"
+          test "$(git rev-parse HEAD)" = c60730422e758ef1cebe7aeddf2dda31c996bf04
+          ./configure
+          make -j2
+          echo "$RUNNER_TEMP/cadical/build" >> "$GITHUB_PATH"
+      - name: Build Kissat and the DRAT converter
+        if: matrix.case.solver == 'kissat'
+        run: |
+          git clone --depth 1 --branch rel-4.0.5 https://github.com/arminbiere/kissat.git "$RUNNER_TEMP/kissat"
+          cd "$RUNNER_TEMP/kissat"
+          test "$(git rev-parse HEAD)" = 33c079a734580d31b0b11ed1552e7579b00ffe95
+          ./configure
+          make -j2
+          git clone https://github.com/marijnheule/drat-trim.git "$RUNNER_TEMP/drat-trim"
+          cd "$RUNNER_TEMP/drat-trim"
+          git checkout --detach 2e3b2dc0ecf938addbd779d42877b6ed69d9a985
+          make
+          echo "$RUNNER_TEMP/kissat/build" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/drat-trim" >> "$GITHUB_PATH"
+      - name: Regenerate and check proof
+        env:
+          CASE: ${{ matrix.case.id }}
+        run: python3 and-nets/distributed-replay.py case "$RUNNER_TEMP/plan/plan.json" "$CASE" "$RUNNER_TEMP/checked"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: proof-${{ matrix.case.id }}
+          path: ${{ runner.temp }}/checked/proof.lrat
+          retention-days: 7
+          compression-level: 1
+  compose:
+    needs: [plan, prove]
+    if: ${{ always() && needs.plan.result == 'success' && (needs.prove.result == 'success' || needs.prove.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/download-artifact@v4
+        with:
+          name: range-plan
+          path: ${{ runner.temp }}/plan
+      - name: Install Lean
+        run: |
+          curl --fail --silent --show-error --location https://raw.githubusercontent.com/leanprover/elan/v4.2.4/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Compose checked mathematical statements
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          python3 and-nets/distributed-replay.py compose "$RUNNER_TEMP/plan/plan.json" "$RUNNER_TEMP/proofs" --run-id "$GITHUB_RUN_ID" 2>&1 | tee "$RUNNER_TEMP/range.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: composed-range-transcript
+          path: ${{ runner.temp }}/range.txt
+          retention-days: 30

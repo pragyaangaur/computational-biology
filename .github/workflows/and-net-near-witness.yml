@@ -1,0 +1,132 @@
+name: Remote repair searches around dimension-eleven candidates
+on:
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: Candidate filename under and-nets/experiments
+        type: string
+        required: true
+        default: near-11-contraction-0-2.json
+      modes:
+        description: JSON list of subset sizes, exact changed-row distances, or tabu search
+        type: string
+        default: '["subset-2","subset-3","tabu"]'
+      shards:
+        description: Consecutive JSON shard indices for independent searches
+        type: string
+        default: '[0]'
+      minimum_closure:
+        description: Use verified minimum-counterexample closure and source constraints
+        type: boolean
+        default: false
+      seconds_per_subset:
+        description: Solver time for each exact row subset
+        type: number
+        default: 20
+      distance_seconds:
+        description: Solver budget for an entire exact row-distance search
+        type: number
+        default: 3600
+      tabu_seconds:
+        description: Time for the heuristic tabu search
+        type: number
+        default: 1200
+permissions:
+  contents: read
+jobs:
+  search:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: ${{ fromJSON(inputs.modes) }}
+        shard: ${{ fromJSON(inputs.shards) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Build search program
+        env:
+          MODE: ${{ matrix.mode }}
+        run: |
+          case "$MODE" in
+            subset-2|subset-3|subset-4|subset-5|subset-6|distance-5|distance-6|distance-7|distance-8|distance-9|distance-10|distance-11|tabu) ;;
+            *) exit 2 ;;
+          esac
+          if [ "$MODE" = tabu ]; then
+            c++ -std=c++20 -O3 and-nets/tabu-search.cpp -o "$RUNNER_TEMP/search"
+          else
+            git clone --depth 1 --branch rel-3.0.1 https://github.com/arminbiere/cadical.git "$RUNNER_TEMP/cadical"
+            cd "$RUNNER_TEMP/cadical"
+            test "$(git rev-parse HEAD)" = c60730422e758ef1cebe7aeddf2dda31c996bf04
+            ./configure
+            make -j2
+            cd "$GITHUB_WORKSPACE"
+            c++ -std=c++20 -O3 -I"$RUNNER_TEMP/cadical/src" and-nets/subset-search.cpp "$RUNNER_TEMP/cadical/build/libcadical.a" -o "$RUNNER_TEMP/search"
+          fi
+      - name: Check the starting network and search its neighborhood
+        working-directory: and-nets
+        env:
+          SEED_FILE: ${{ inputs.seed }}
+          SUBSET_SECONDS: ${{ inputs.seconds_per_subset }}
+          TABU_SECONDS: ${{ inputs.tabu_seconds }}
+          DISTANCE_SECONDS: ${{ inputs.distance_seconds }}
+          MODE: ${{ matrix.mode }}
+          SHARD: ${{ matrix.shard }}
+          SHARDS: ${{ inputs.shards }}
+          MINIMUM_CLOSURE: ${{ inputs.minimum_closure }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/result"
+          python3 - <<'PYCODE'
+          import json, os, re
+          from pathlib import Path
+          name = os.environ['SEED_FILE']
+          shards = json.loads(os.environ["SHARDS"])
+          assert shards == list(range(len(shards))) and 1 <= len(shards) <= 16
+          assert int(os.environ["SHARD"]) in shards
+          (Path(os.environ["RUNNER_TEMP"]) / "shard-count.txt").write_text(str(len(shards)))
+          assert re.fullmatch(r'near-11[-a-z0-9]*\.json', name)
+          obj = json.loads((Path('experiments') / name).read_text())
+          assert obj['dimension'] == len(obj['rows']) == 11
+          data = '11\n'
+          for row in obj['rows']:
+              for sign in ('positive', 'negative'):
+                  assert len(set(row[sign])) == len(row[sign]) and all(0 <= j < 11 for j in row[sign])
+              data += ' '.join(str(sum(1 << j for j in row[sign])) for sign in ('positive', 'negative')) + '\n'
+          (Path(os.environ['RUNNER_TEMP']) / 'seed.txt').write_text(data)
+          PYCODE
+          set +e
+          python3 verify.py "experiments/$SEED_FILE" > "$RUNNER_TEMP/result/seed-verification.json"
+          seed_status=$?
+          set -e
+          if [ "$seed_status" = 0 ]; then
+            cp "experiments/$SEED_FILE" "$RUNNER_TEMP/result/witness.json"
+          else
+            shard_count=$(cat "$RUNNER_TEMP/shard-count.txt")
+            closure=plain
+            if [ "$MINIMUM_CLOSURE" = true ]; then closure=minimum-closure; fi
+            python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); assert r["dimension"] == 11 and r["states_checked"] == 2048' "$RUNNER_TEMP/result/seed-verification.json"
+            set +e
+            if [ "$MODE" = tabu ]; then
+              "$RUNNER_TEMP/search" "$RUNNER_TEMP/seed.txt" "$TABU_SECONDS" "$((571 + SHARD))" "$RUNNER_TEMP/result/witness.json" | tee "$RUNNER_TEMP/result/search.log"
+              code=${PIPESTATUS[0]}
+            elif [[ "$MODE" == distance-* ]]; then
+              "$RUNNER_TEMP/search" "$RUNNER_TEMP/seed.txt" "${MODE#distance-}" "$DISTANCE_SECONDS" 571 "$RUNNER_TEMP/result/witness.json" "$SHARD" "$shard_count" "$closure" distance | tee "$RUNNER_TEMP/result/search.log"
+              code=${PIPESTATUS[0]}
+            else
+              "$RUNNER_TEMP/search" "$RUNNER_TEMP/seed.txt" "${MODE#subset-}" "$SUBSET_SECONDS" 571 "$RUNNER_TEMP/result/witness.json" "$SHARD" "$shard_count" "$closure" | tee "$RUNNER_TEMP/result/search.log"
+              code=${PIPESTATUS[0]}
+            fi
+            set -e
+            echo "$code" > "$RUNNER_TEMP/result/status.txt"
+            if [ "$code" != 0 ] && [ "$code" != 1 ]; then exit "$code"; fi
+          fi
+          if [ -f "$RUNNER_TEMP/result/witness.json" ]; then
+            set -o pipefail
+            python3 verify.py "$RUNNER_TEMP/result/witness.json" | tee "$RUNNER_TEMP/result/verification.json"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ inputs.shards == '[0]' && format('near-witness-{0}', matrix.mode) || format('near-witness-{0}-shard-{1}', matrix.mode, matrix.shard) }}
+          path: ${{ runner.temp }}/result/
+          if-no-files-found: warn

@@ -1,0 +1,17 @@
+{
+  "arguments": [
+    "nary-reachable-blocker-root",
+    "4",
+    "2",
+    "4",
+    "0",
+    "1"
+  ],
+  "variables": 4704,
+  "clauses": 23746,
+  "cnf_sha256": "66618d21a53da0cc99fc053e7ee916886bd04704b648e7411980670254b5ed3a",
+  "lrat_sha256": "a0c2f84e80acc8c290e657a0d1fb69e7d3310d262a292c4bbdd34acbcd60e01d",
+  "lean_checker": "Root partition formal formula LRAT verified (23746 clauses, 1864 actions)",
+  "source_run": "https://github.com/pragyaangaur/computational-biology/actions/runs/50505745335/job/155839324613",
+  "commit": "cce3592"
+}

@@ -1,0 +1,222 @@
+name: Anchored and-net certificate search
+on:
+  workflow_dispatch:
+    inputs:
+      dimension:
+        description: Dimension of a minimal counterexample
+        type: choice
+        options: ["10", "11"]
+        required: true
+        default: "10"
+      length_min:
+        description: Minimum cycle anchor length
+        type: number
+        default: 2
+      length_max:
+        description: Maximum cycle anchor length
+        type: number
+        default: 10
+      anchor_pairs:
+        description: Optional JSON list of anchor pairs to restrict the search
+        type: string
+        default: '[]'
+      expanded_zero_faces:
+        description: Add expanded negative equations and all zero-face propagation
+        type: boolean
+        default: false
+      face_rank:
+        description: Add signed SCC ranking on single-coordinate face witnesses
+        type: boolean
+        default: false
+      max_cycle:
+        description: Maximum cycle length constrained in the initial CNF
+        type: number
+        required: true
+        default: 6
+      seconds:
+        description: Solver time per anchor in seconds
+        type: number
+        required: true
+        default: 900
+      strong_zero_faces:
+        description: Include explicit positive propagation at zero-face witnesses
+        type: boolean
+        required: true
+        default: true
+      root_count_split:
+        description: Partition each anchor by number of vertices with no positive inputs
+        type: boolean
+        required: true
+        default: false
+      root_counts:
+        description: Optional JSON list of positive root counts to search
+        type: string
+        default: '[]'
+      anchor_sign_split:
+        description: Split each anchor by every feasible odd cycle sign mask
+        type: boolean
+        required: true
+        default: false
+      triangle_split:
+        description: Search only unresolved negative triangles split by external indegree
+        type: boolean
+        required: true
+        default: false
+      solver_seed:
+        description: CaDiCaL random seed
+        type: number
+        required: true
+        default: 0
+      triangle_large_count_split:
+        description: Refine the three-or-more external indegree alternative
+        type: boolean
+        default: false
+      triangle_count_split:
+        description: Split the nonunary external indegree into two or at least three
+        type: boolean
+        default: false
+      triangle_input_split:
+        description: Search the nonunary triangle subcases split by positive inputs
+        type: boolean
+        required: true
+        default: false
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    outputs:
+      cases: ${{ steps.remaining.outputs.cases }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Select uncertified cases
+        id: remaining
+        env:
+          REQUESTED_PAIRS: ${{ inputs.anchor_pairs }}
+          REQUESTED_ROOTS: ${{ inputs.root_counts }}
+        run: |
+          python3 - <<'PYCODE'
+          import json, os
+          from pathlib import Path
+          dimension = int('${{ inputs.dimension }}')
+          manifest = Path(f'and-nets/certificates-{dimension}-partial.json')
+          completed = {(r['length'], r['distance']) for r in json.loads(manifest.read_text())
+                       if 'lean_checker' in r} if manifest.exists() else set()
+          large_count_split = '${{ inputs.triangle_large_count_split }}' == 'true'
+          count_split = '${{ inputs.triangle_count_split }}' == 'true' or large_count_split
+          input_split = '${{ inputs.triangle_input_split }}' == 'true' or count_split
+          split = '${{ inputs.triangle_split }}' == 'true' or input_split
+          sign_split = '${{ inputs.anchor_sign_split }}' == 'true'
+          root_split = '${{ inputs.root_count_split }}' == 'true'
+          assert sum((split, sign_split, root_split)) <= 1
+          if split:
+              import sys
+              sys.path.insert(0, 'and-nets')
+              from coverage import covered_cases
+              completed |= covered_cases(dimension)
+          lengths = range(max(2, int('${{ inputs.length_min }}')), min(dimension - 1, int('${{ inputs.length_max }}')) + 1)
+          cases = [{'length': k, 'distance': d, 'degree': degree, 'input_kind': kind}
+                   for k in ([3] if split else lengths)
+                   for d in range(1, k) if (k, d) not in completed
+                   for degree in (['three', 'four-plus'] if large_count_split else ['two', 'three-plus'] if count_split else ['multiple'] if input_split else (['unary', 'multiple'] if split else ['whole']))
+                   for kind in (['negative-only', 'has-positive'] if input_split else ['whole'])]
+          if input_split:
+              split_manifest = Path(f'and-nets/certificates-{dimension}-triangle-subcases.json')
+              records = json.loads(split_manifest.read_text()) if split_manifest.exists() else []
+              checked = {(r['length'], r['distance'], r.get('anchor_external_degree'), r.get('anchor_external_inputs'))
+                         for r in records if 'lean_checker' in r and r.get('triangle_min_degree') and r.get('external_lex_leader')}
+              cases = [c for c in cases if (c['length'], c['distance'], c['degree'], c['input_kind']) not in checked
+                       and (c['length'], c['distance'], 'multiple', c['input_kind']) not in checked
+                       and (not large_count_split or (c['length'], c['distance'], 'three-plus', c['input_kind']) not in checked)]
+          if sign_split:
+              sign_manifest = Path(f'and-nets/certificates-{dimension}-sign-subcases.json')
+              records = json.loads(sign_manifest.read_text()) if sign_manifest.exists() else []
+              finished = {(r['length'],r['distance'],r['anchor_sign']) for r in records
+                          if 'lean_checker' in r}
+              cases = [dict(case, sign=mask) for case in cases if case['length'] >= 4
+                       for mask in range(1 << case['length']) if mask.bit_count() >= 3 and mask.bit_count() % 2
+                       and (case['length'],case['distance'],mask) not in finished]
+          else:
+              cases = [dict(case, sign='whole') for case in cases]
+          if root_split:
+              root_manifest = Path(f'and-nets/certificates-{dimension}-root-subcases.json')
+              records = json.loads(root_manifest.read_text()) if root_manifest.exists() else []
+              finished = {(r['length'],r['distance'],r['positive_root_count']) for r in records
+                          if 'lean_checker' in r}
+              counts = json.loads(os.environ['REQUESTED_ROOTS']) or list(range(2,dimension))
+              assert all(type(r) is int and 2 <= r < dimension for r in counts)
+              cases = [dict(case, roots=r) for case in cases for r in counts
+                       if (case['length'],case['distance'],r) not in finished]
+          else:
+              cases = [dict(case, roots='whole') for case in cases]
+          requested_pairs = json.loads(os.environ['REQUESTED_PAIRS'])
+          assert all(type(k) is int and type(d) is int and 2 <= k < dimension and 1 <= d < k for k,d in requested_pairs)
+          if requested_pairs:
+              allowed = set(map(tuple, requested_pairs))
+              cases = [case for case in cases if (case['length'], case['distance']) in allowed]
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              f.write('cases=' + json.dumps(cases) + '\n')
+          PYCODE
+  cases:
+    needs: prepare
+    if: needs.prepare.outputs.cases != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 7
+      matrix:
+        include: ${{ fromJSON(needs.prepare.outputs.cases) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Install Lean
+        run: |
+          curl --fail --silent --show-error --location https://raw.githubusercontent.com/leanprover/elan/v4.2.4/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+          sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Build CaDiCaL 3.0.1
+        run: |
+          git clone --depth 1 --branch rel-3.0.1 https://github.com/arminbiere/cadical.git "$RUNNER_TEMP/cadical"
+          cd "$RUNNER_TEMP/cadical"
+          test "$(git rev-parse HEAD)" = c60730422e758ef1cebe7aeddf2dda31c996bf04
+          ./configure
+          make -j2
+          echo "$RUNNER_TEMP/cadical/build" >> "$GITHUB_PATH"
+      - name: Search and independently check certificate
+        working-directory: and-nets
+        run: |
+          lean --version
+          cadical --version
+          flags=()
+          if [ "${{ inputs.strong_zero_faces }}" = true ]; then
+            flags+=(--face-closure --multi-zero-closure --descendant-closure --zero-face-order)
+          fi
+          if [ "${{ inputs.expanded_zero_faces }}" = true ]; then
+            flags+=(--anchored-collapsed --collapsed-zero-faces --all-zero-faces --anchor-complement-faces)
+          fi
+          if [ "${{ inputs.face_rank }}" = true ]; then
+            flags+=(--face-rank)
+          fi
+          if [ "${{ inputs.root_count_split }}" = true ]; then
+            flags+=(--positive-root-count "${{ matrix.roots }}")
+            if [ "${{ matrix.length }}" = 3 ]; then
+              flags+=(--anchor-sign 7 --anchor-external-order --anchor-faces --triangle-min-degree --external-lex-leader)
+            fi
+          fi
+          if [ "${{ inputs.anchor_sign_split }}" = true ]; then
+            flags+=(--anchor-sign "${{ matrix.sign }}")
+          fi
+          if [ "${{ inputs.triangle_split }}" = true ] || [ "${{ inputs.triangle_input_split }}" = true ] || [ "${{ inputs.triangle_count_split }}" = true ] || [ "${{ inputs.triangle_large_count_split }}" = true ]; then
+            flags+=(--anchor-sign 7 --anchor-external-order --anchor-faces --anchor-external-degree "${{ matrix.degree }}")
+          fi
+          if [ "${{ inputs.triangle_input_split }}" = true ] || [ "${{ inputs.triangle_count_split }}" = true ] || [ "${{ inputs.triangle_large_count_split }}" = true ]; then
+            flags+=(--anchor-complement-faces --triangle-min-degree --external-lex-leader --anchor-external-inputs "${{ matrix.input_kind }}")
+          fi
+          python3 certify-anchors.py ${{ inputs.dimension }} --workers 1 --length-min ${{ matrix.length }} --length-max ${{ matrix.length }} --distance ${{ matrix.distance }} --timeout ${{ inputs.seconds }} --solver-seed ${{ inputs.solver_seed }} --reduce --signature --switch-unary --shortest-anchor --positive-closure --context-reduce --symbolic-faces --faces 2 --max-cycle ${{ inputs.max_cycle }} --binary "${flags[@]}" --output "$RUNNER_TEMP/result.json"
+      - name: Preserve case result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: result-${{ matrix.length }}-${{ matrix.distance }}-${{ matrix.degree }}-${{ matrix.input_kind }}-${{ matrix.sign }}-${{ matrix.roots }}
+          path: ${{ runner.temp }}/result.json
+          if-no-files-found: warn

@@ -14,7 +14,7 @@
 \begin{document}
 \maketitle
 \begin{abstract}
-The canonical sequence of the discretised Lea--Coulson mutation law is governed by the function $\psi_\gamma(x)=x(x^{-\gamma}-(x+1)^{-\gamma})$. Pakes conjectured the existence of a decreasing sequence of positive critical exponents at which the integer mode of this function changes. We prove that every adjacent equality has a unique positive solution, that these solutions decrease strictly to zero, and that the signs of all adjacent differences are determined by them. This resolves the conjecture and extends the sufficient range for discrete self-decomposability in Pakes's theorem to $\gamma\geq\gamma_0$, including the boundary. For truncation sizes at least three and positive scale, the threshold is also necessary. The analytical proof and the finite canonical-sequence criterion have been formalized in Lean 4.
+The canonical sequence of the discretised Lea--Coulson mutation law is governed by the function $\psi_\gamma(x)=x(x^{-\gamma}-(x+1)^{-\gamma})$. Pakes conjectured the existence of a decreasing sequence of positive critical exponents at which the integer mode of this function changes. We prove that every adjacent equality has a unique positive solution, that these solutions decrease strictly to zero, and that the signs of all adjacent differences are determined by them. This gives an independent proof of the conjecture and extends the sufficient range for discrete self-decomposability in Pakes's theorem to $\gamma\geq\gamma_0$, including the boundary. For truncation sizes at least three and positive scale, the threshold is also necessary. The analytical proof and the finite canonical-sequence criterion have been formalized in Lean 4.
 \end{abstract}
 
 \noindent\textbf{Keywords:} Luria--Delbr\"uck distribution, Lea--Coulson, discrete self-decomposability, mutation counts, Lean 4.
@@ -28,7 +28,7 @@ In the discretised model, let $\nu$ and $\mu$ be the growth rates of the normal 
 \end{equation}
 Pakes proved a sufficient condition for discrete self-decomposability when $\gamma\geq\gamma^*\approx0.3663733$. Following Theorem 1 of \cite{pakes}, he proposed a sequence of smaller critical values based on numerical evidence. These values separate the different modes of the canonical sequence and are expected to give the sharper sufficient condition $\gamma>\gamma_0$.
 
-We settle both claims using two elementary arguments. Strict concavity in the exponent identifies the unique crossing of each adjacent pair. The sign of the derivative in the spatial variable then orders these crossings and gives their convergence to zero. The proof applies to all positive exponents and all integer arguments in the question. It also treats the terminal coefficient of the finite canonical sequence explicitly.
+An earlier community Lean submission by ChaloupeMusic \cite{priorlean} establishes the crossing claims and strict adjacent signs. We provide an independent proof using two elementary arguments and formalize the endpoint and sharp finite canonical-sequence corollaries explicitly. Strict concavity in the exponent identifies the unique crossing of each adjacent pair. The sign of the derivative in the spatial variable then orders these crossings and gives their convergence to zero. The proof applies to all positive exponents and all integer arguments in the question. It also treats the terminal coefficient of the finite canonical sequence explicitly.
 
 \section{The threshold theorem}
 \begin{theorem}\label{thm:threshold}
@@ -135,6 +135,7 @@ The result is analytical and requires no experimental data. The accompanying Lea
 \bibitem{luria} S. E. Luria and M. Delbr\"uck. Mutations of bacteria from virus sensitivity to virus resistance. \emph{Genetics}, 28(6):491--511, 1943. \href{https://doi.org/10.1093/genetics/28.6.491}{doi:10.1093/genetics/28.6.491}.
 \bibitem{lea} D. E. Lea and C. A. Coulson. The distribution of the numbers of mutants in bacterial populations. \emph{Journal of Genetics}, 49:264--285, 1949. \href{https://doi.org/10.1007/BF02986080}{doi:10.1007/BF02986080}.
 \bibitem{pakes} A. G. Pakes. Mutant number laws and infinite divisibility. \emph{Axioms}, 11(11):584, 2022. \href{https://doi.org/10.3390/axioms11110584}{doi:10.3390/axioms11110584}.
+\bibitem{priorlean} ChaloupeMusic, Lean proof of the critical-threshold conjecture, \href{https://github.com/lefttosolve-bio/left-to-solve-biology/pull/6}{Left to Solve Biology PR 6}, 10 December 2026 (revised 11 December 2026).
 \bibitem{lefttosolve} Left to Solve. Critical values for the mode of the canonical sequence of discretised Lea--Coulson (Luria--Delbruck) mutant-number laws. \url{https://lefttosolve.com/biology/p/luria-delbruck-dsd-threshold}. Accessed December 2026.
 \end{thebibliography}
 \end{document}

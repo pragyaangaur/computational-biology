@@ -1,0 +1,35 @@
+{
+  "challenge_module": "AndNetPalomarChallenge",
+  "solution_module": "AndNetPalomarSolution",
+  "theorem_names": [
+    "AndNet.simultaneous_localization_iff",
+    "AndNet.zero_faces_of_smaller_fixed",
+    "AndNet.positive_acyclic",
+    "AndNet.positive_closure_of_no_negative_cycle",
+    "AndNet.ruet_counterexample",
+    "AndNet.ruet_is_minimum_of_range"
+  ],
+  "definition_names": [
+    "AndNet.output",
+    "AndNet.fixed",
+    "AndNet.positiveLocal",
+    "AndNet.negativeLocal",
+    "AndNet.requiredPositive",
+    "AndNet.requiredNegative",
+    "AndNet.flip",
+    "AndNet.DerivativePositive",
+    "AndNet.DerivativeNegative",
+    "AndNet.NoNegativeCycle",
+    "AndNet.NoDerivativeNegativeCycle",
+    "AndNet.acyclic",
+    "AndNet.ZeroFacesFixed",
+    "AndNet.FixedPointCounterexample",
+    "AndNet.IsMinimumCounterexampleDimension"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ],
+  "enable_nanoda": true
+}

@@ -1,0 +1,151 @@
+{
+  "version": "v0.4",
+  "project": {
+    "name": "Structural reductions and certificate composition for fixed-point-free and-nets",
+    "description": "For Boolean conjunction networks, we prove the simultaneous-localization criterion, fixed points on zero faces under the smaller-network hypothesis, acyclicity of positive dependencies and exclusion of internal negative arcs in positive ancestor sets under the stated minimality hypotheses. We verify existence of Ruet’s dimension-twelve counterexample and show that fixed-point evidence through dimension eleven implies exact minimum twelve. The lower-range evidence is supplied by a separate executable Lean LRAT replay, which completed successfully on 24 December 2026; the Comparator submission checks the static declarations, including the stated lower-range hypothesis.",
+    "authors": [
+      "Pragyaan Gaur"
+    ],
+    "responsible_maintainers": [
+      "Pragyaan Gaur"
+    ],
+    "license": "MIT"
+  },
+  "repository": {
+    "role": "substantive-development"
+  },
+  "classification": {
+    "arxiv": [
+      "math.CO",
+      "cs.DM",
+      "q-bio.MN"
+    ],
+    "msc2020": [
+      "05C20",
+      "37B15",
+      "92C42"
+    ]
+  },
+  "sources": [
+    {
+      "title": "Negative local feedbacks in Boolean networks",
+      "authors": [
+        "Paul Ruet"
+      ],
+      "type": "paper",
+      "id": "https://arxiv.org/abs/1512.01573",
+      "location": "Twelve-variable and-net counterexample",
+      "relationship": "formalizes"
+    },
+    {
+      "title": "From kernels in directed graphs to fixed points and negative cycles in Boolean networks",
+      "authors": [
+        "Adrien Richard",
+        "Paul Ruet"
+      ],
+      "type": "paper",
+      "id": "https://doi.org/10.1016/j.dam.2012.10.022",
+      "location": "Fixed-point question for and-nets",
+      "relationship": "extends"
+    }
+  ],
+  "related_formalizations": [],
+  "status": {
+    "scope": "The static Lean reductions, dimension-twelve witness and conditional exact-minimum composition theorem. The certificate-driven FixedRange 11 is constructed by a separately completed executable replay (GitHub Actions run 51589703813); it is not a closed exported theorem in this Comparator entry.",
+    "sorry_count": 0,
+    "sorry_in_definitions": 0,
+    "axioms": [
+      "propext",
+      "Quot.sound",
+      "Classical.choice"
+    ],
+    "main_results": [
+      {
+        "declaration": "AndNet.simultaneous_localization_iff",
+        "file": "PositiveClosure.lean",
+        "sorry_count": 0,
+        "axioms": [
+          "propext",
+          "Quot.sound",
+          "Classical.choice"
+        ],
+        "comparator_config": "comparator.json"
+      },
+      {
+        "declaration": "AndNet.zero_faces_of_smaller_fixed",
+        "file": "PositiveClosure.lean",
+        "sorry_count": 0,
+        "axioms": [
+          "propext",
+          "Quot.sound",
+          "Classical.choice"
+        ],
+        "comparator_config": "comparator.json"
+      },
+      {
+        "declaration": "AndNet.positive_acyclic",
+        "file": "PositiveClosure.lean",
+        "sorry_count": 0,
+        "axioms": [
+          "propext",
+          "Quot.sound",
+          "Classical.choice"
+        ],
+        "comparator_config": "comparator.json"
+      },
+      {
+        "declaration": "AndNet.positive_closure_of_no_negative_cycle",
+        "file": "PositiveClosure.lean",
+        "sorry_count": 0,
+        "axioms": [
+          "propext",
+          "Quot.sound",
+          "Classical.choice"
+        ],
+        "comparator_config": "comparator.json"
+      },
+      {
+        "declaration": "AndNet.ruet_counterexample",
+        "file": "RuetWitness.lean",
+        "sorry_count": 0,
+        "axioms": [
+          "propext",
+          "Quot.sound",
+          "Classical.choice"
+        ],
+        "comparator_config": "comparator.json"
+      },
+      {
+        "declaration": "AndNet.ruet_is_minimum_of_range",
+        "file": "CertifiedRange.lean",
+        "sorry_count": 0,
+        "axioms": [
+          "propext",
+          "Quot.sound",
+          "Classical.choice"
+        ],
+        "comparator_config": "comparator.json"
+      }
+    ]
+  },
+  "automation": {
+    "methods": [
+      {
+        "method": "agent",
+        "models": [
+          "GPT-6"
+        ],
+        "framework": "Codex",
+        "tool_setup": "Assisted development of the mathematical reductions, Lean proof and verified encoders, remote SAT/LRAT searches, manuscript and mechanical checks."
+      }
+    ],
+    "notes": "The user directed the research. Independent human mathematical review is pending."
+  },
+  "fidelity": {
+    "divergences": "The localization criterion is stated for a family of global arcs in the conjunction graph. The minimum theorem explicitly takes FixedRange 11 as an argument. The verified executable certificate replay establishes that evidence separately and prints the exact result."
+  },
+  "review": {
+    "status": "agent-reviewed",
+    "notes": "Definitions and static statements were checked against the mathematical formulation. The complete executable replay succeeded at https://github.com/pragyaangaur/computational-biology/actions/runs/51589703813. Independent human review remains pending."
+  }
+}

@@ -1,30 +1,94 @@
-# Minimum dimension of a fixed-point-free and-net without local negative cycles
+# Minimum dimension of a fixed-point-free and-net
 
-An and-net is a Boolean network whose component functions are conjunctions of positive or negative literals. The question is the least dimension in which such a network can avoid both a fixed point and a negative cycle in every local interaction graph. Ruet's construction has dimension twelve. Tonello, Farcot and Chaouiya exclude all Boolean networks of dimensions up to five. The catalogue entry is [Left to Solve](https://lefttosolve.com/biology/p/and-net-no-local-negative-cycle-no-fixed-point-min-dimension).
+A question from mathematical biology about the relationship between gene regulation, local feedback, and fixed points.
 
-The current searches exclude dimensions six, seven, eight and nine through SAT certificates. An exact derivative checker has reproduced Ruet's dimension-twelve witness. Further search for smaller witnesses is active.
+[Read the paper (PDF)](paper/paper.pdf) · [LaTeX source](paper/paper.tex) · [Complete Lean replay](experiments/native-range-11.txt)
 
-- [Ruet (2016)](https://arxiv.org/abs/1512.01573), Negative local feedbacks in Boolean networks.
-- [Tonello, Farcot and Chaouiya (2018)](https://arxiv.org/abs/1803.02095), Local negative circuits and cyclic attractors in Boolean networks with at most five components.
+![Ruet's signed regulatory graph and adjacency matrix](../figures/ruet-network.png)
 
-## Replay
+Ruet's construction has twelve coordinates. Blue arrows and matrix entries represent positive inputs, and red entries represent negative inputs. The exact construction is recorded in [ruet-12.json](ruet-12.json).
 
-The lower-bound encoding and its correctness argument are in [encoding.md](encoding.md). Run `./replay.sh 6` and `./replay.sh 7` from this directory with CaDiCaL 3.0.1 and the repository's Lean toolchain. Each command regenerates the DIMACS formula and its LRAT certificate, then rechecks the certificate using Lean's independently verified LRAT checker. The hashes and audit results are recorded in [certificates.json](certificates.json).
+## The problem
 
-Run `python3 verify.py ruet-12.json` to check the known upper-bound witness by evaluating every state and every local graph. The current certified interval is $10\leq d_\wedge\leq12$.
+An **and-net** is a Boolean network $f:\{0,1\}^n\to\{0,1\}^n$ whose component functions are conjunctions of positive and negative input literals. For disjoint positive and negative input sets $P_i,N_i$,
 
-The anchored search uses the internally local negative-cycle theorem stated in Ruet's Theorem 1(4), along with a reduction lemma for uniform outgoing signs. The proof of the reduction and the case partition appears in [encoding.md](encoding.md). The `anchor-search.py` driver searches individual cases, and `certify-anchors.py` replays their LRAT certificates with the same independent checker.
+$$ f_i(x)=\prod_{j\in P_i}x_j\prod_{j\in N_i}(1-x_j). $$
 
-For dimension eight, the exhaustive anchored cases were all refuted and independently checked. Their 21 CNF and LRAT checksum pairs and Lean checker results are in [certificates-8.json](certificates-8.json). To regenerate them, from the repository root run `python3 and-nets/certify-anchors.py 8 --reduce --output /tmp/and8-certificates.json`.
+A signed interaction arc is local at a state when flipping its source changes the target output. A negative local cycle has an odd number of negative arcs.
 
-For dimension nine, all 28 anchored cases have now been excluded. The case list and checked binary LRAT hashes are in [certificates-9.json](certificates-9.json). The shortest-anchor and unary-switching reductions used for this bound are justified in [encoding.md](encoding.md). The resulting interval is $10\leq d_\wedge\leq12$.
+Find the least dimension $d_\wedge$ admitting an and-net with no fixed point and no negative cycle in any local interaction graph. See the [Left to Solve problem](https://lefttosolve.com/biology/p/and-net-no-local-negative-cycle-no-fixed-point-min-dimension).
 
-The consolidated case certificates can be independently regenerated with `python3 and-nets/replay-list.py and-nets/certificates-9.json --workers 2` from the repository root. This script checks that each generated CNF matches the original checksum before giving a newly produced certificate to Lean. The individual cases use the exact options recorded in their manifest.
+## Current result
 
-The local end-to-end check `./verify-bound.sh` regenerates and rechecks the lower-bound certificates and evaluates the upper-bound witness. It prints the certified enclosure as its last line. This local workflow uses CaDiCaL and Lean, and the individual cases can be replayed separately.
+**The exact minimum is $d_\wedge=12$, verified in Lean.** Every and-net of dimension at most eleven without negative local cycles has a fixed point. Ruet’s dimension-twelve witness attains the bound. The [complete range replay](https://github.com/pragyaangaur/computational-biology/actions/runs/51589703813) passed on December 24, 2026, and the [verification transcript](experiments/native-range-11.txt) records the exact-minimum statement. The mathematical theorem is [`AndNet.ruet_is_minimum_of_range`](CertifiedRange.lean#L49).
 
-Sixteen of the 36 dimension-ten shortest-anchor cases have been independently excluded, including the length-two case and every length-eight and length-nine case. The checked certificate hashes are recorded in [certificates-10-partial.json](certificates-10-partial.json). It can be replayed with `python3 and-nets/replay-list.py and-nets/certificates-10-partial.json`. The positive-edge closure and negative-input expansion documented in [encoding.md](encoding.md) are additional exact search restrictions.
+| Dimension | Evidence | Status |
+|---:|---|---|
+| 0–11 | Complete native Lean range replay | Verified |
+| 10 | All 36 shortest-anchor cases excluded with independently Lean-checked LRAT certificates. The full generator reduction is a written argument. | Computationally excluded |
+| 10 | All six ordinary root counts (2–7) and all 35 two-target templates are covered by audited Lean-checked certificates. | Full range replay verified |
+| 11 | All seven ordinary root counts (2–8), including the final split families. | Full range replay verified |
+| 11 | All 56 two-target templates have now passed independent audit and Lean LRAT checking. | Certificate family complete |
+| 12 | Ruet's explicit counterexample, with no fixed points and no local negative cycles. | Verified in Lean |
 
-The [positive-closure formalization](PositiveClosure.lean) can be checked directly with `lean and-nets/PositiveClosure.lean` from the repository root. The three reduction theorems report only standard Lean axioms.
+The [dimension-ten and -eleven coverage report](coverage.py) audits the anchored partitions. The exact upper bound is also checked directly against all Boolean states by the [witness checker](verify.py).
 
-At the pause on 19 December 2026, the remaining 20 dimension-ten cases are exactly the anchor lengths three through seven. The symbolic two-coordinate face encoding produced the last four high-anchor refutations. Dimension eleven remains open. No smaller witness was found, and the certified interval is still 10 to 12.
+## Structural results
+
+The formalization develops several reductions for a minimum counterexample. They are used to tighten SAT encodings and partition the remaining cases.
+
+| Result | Lean source |
+|---|---|
+| Positive dependencies are acyclic, and minimal signed networks have strong connectivity and reduced rows. | [PositiveClosure](PositiveClosure.lean) · [MinimalEncoding](MinimalEncoding.lean) |
+| At least two positive-edge sinks and at least two omitted positive sources per row are necessary. | [SinglePositiveSink](SinglePositiveSink.lean) · [TwoPositiveSources](TwoPositiveSources.lean) |
+| At a zero-face fixed point, two reachable omitted-source blockers must occur in a row outside the alternating reachable set. | [TwoPositiveSources](TwoPositiveSources.lean) |
+| Every two-target positive graph has a canonical four-class template with at least two exclusive sources per target. | [TwoTargetTemplates](TwoTargetTemplates.lean) |
+| Root labels can be sorted by positive outgoing patterns while preserving topological order and the ordering of the targets. | [GroupedRootOrdering](GroupedRootOrdering.lean) |
+| Checked root and template refutations compose into a proof of the entire dimensional range. | [HybridRootEncoding](HybridRootEncoding.lean) · [CertifiedRange](CertifiedRange.lean) |
+| Ruet's signed network is a dimension-twelve `FixedPointCounterexample`. | [RuetWitness](RuetWitness.lean) |
+
+## Verification
+
+| Artifact | Purpose |
+|---|---|
+| [Native certificate manifest](native-formal-certificates.json) | Exact generated CNF hashes, LRAT hashes, checked action counts, and source runs. |
+| [Direct formal certificates](direct-formal-certificates.json) | Direct native refutations in dimensions zero through six. |
+| [Exact-minimum range replay](experiments/native-range-11.txt) | The complete fixed-point theorem through dimension eleven and exact minimum 12. |
+| [Dimension-ten range replay](experiments/native-range-10.txt) | Independent complete fixed-point theorem through dimension ten. |
+| [Template range control](experiments/target-template-range-control.txt) · [Grouped-root range control](experiments/grouped-root-range-control.txt) | End-to-end verified composition of the newer proof families. |
+| [Anchored SAT encoding](encoding.md) · [Research log](research-log.md) | Mathematical reduction, search history, and evidence for the independent computational lower bound. |
+
+The Lean-native compiler generates the formula from mathematical assertions, checks an LRAT refutation, and uses the soundness of the checked assertions to derive the fixed-point theorem. The accepted axioms are `propext`, `Classical.choice`, and `Quot.sound`.
+
+### Reproduce remotely
+
+The large calculations are intended for GitHub-hosted runners. The [distributed range replay](../.github/workflows/and-net-range-replay.yml) regenerates or reuses checked proof certificates and composes them in Lean. The [certificate audit](../.github/workflows/and-net-audit.yml) independently reproduces formula hashes from completed remote jobs.
+
+Use the GitHub Actions workflow form with `limit=11`, `reuse_run=51589703813`, and `prefer_run=51560493760` to replay the established exact minimum. Local work is limited to source editing and lightweight metadata inspection; computation and proof replay stay on the hosted runners. See the [overnight handoff](overnight-2026-12-19.md) for the preceding search and resume instructions.
+
+### Complete dimension-eleven certificate family
+
+All ordinary root counts 2–8 and all 56 two-target templates are now covered by independently audited, Lean-checked certificates. The last two branches were completed by the following proofs.
+
+| Positive roots | Final excluded case | Checked LRAT actions | Independent audit |
+|---:|---|---:|---|
+| 4 | First-target degree one, mask three | 28,113,958 | [51579693676](https://github.com/pragyaangaur/computational-biology/actions/runs/51579693676) |
+| 5 | First-target degree one, mask three, second source 3 (distinct from first parent 4) | 20,200,424 | [51586925160](https://github.com/pragyaangaur/computational-biology/actions/runs/51586925160) |
+
+The [complete dimension-eleven range replay](https://github.com/pragyaangaur/computational-biology/actions/runs/51589703813) succeeded using 156 distinct certificate records and 387,038,840 recorded LRAT actions. The Lean transcript ends with the following two lines.
+
+```text
+Full fixed-point property verified in every dimension through 11
+Exact minimum counterexample dimension verified: 12
+```
+
+The [research log](research-log.md) records the earlier campaigns, formula audits and verified composition controls.
+
+## Related work
+
+An earlier computational proof by Gavin Lewis and contributors ([integration PR 1153](https://github.com/lefttosolve-bio/left-to-solve-biology/pull/1153)) and a subsequent closed Lean exact-minimum theorem ([PR 703](https://github.com/lefttosolve-bio/left-to-solve-biology/pull/703), December 15, 2026) establish the same claimed bound using a conflict-graph approach. This repository independently develops a root-count and target-template partition, Lean-native CNF compilation and streaming LRAT certificate replay.
+
+- Patrick Ruet, [Negative local feedbacks in Boolean networks](https://arxiv.org/abs/1512.01573) (2016).
+- Tonello, Farcot, and Chaouiya, [Local negative circuits and cyclic attractors in Boolean networks with at most five components](https://arxiv.org/abs/1803.02095) (2018).
+
+The [research log](research-log.md) preserves the detailed sequence of structural results, solver attempts, certificate audits and candidate searches. Earlier search timeouts are retained as historical records.

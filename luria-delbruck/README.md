@@ -1,6 +1,10 @@
 # Luria-Delbrück thresholds
 
-This project proves the critical-threshold conjecture for the canonical sequence of discretised Lea-Coulson mutation counts. Anthony G. Pakes posed the conjecture following Theorem 1 in his 2022 paper [Mutant Number Laws and Infinite Divisibility](https://doi.org/10.3390/axioms11110584).
+This project independently proves the critical-threshold conjecture for the canonical sequence of discretised Lea-Coulson mutation counts. Anthony G. Pakes posed the conjecture following Theorem 1 in his 2022 paper [Mutant Number Laws and Infinite Divisibility](https://doi.org/10.3390/axioms11110584).
+
+![Numerically approximated critical thresholds for the canonical mutation sequence](../figures/luria-thresholds.png)
+
+[Read the research paper](paper/paper.pdf) · [Lean proof](LuriaDelbruck/Proof.lean) · [Mathematical argument](docs/proof.md)
 
 ## Result
 
@@ -42,4 +46,8 @@ An existing cache of the pinned dependencies can also be used by setting `MATHLI
 
 ## Source and status
 
-The conjecture is listed on [Left to Solve](https://lefttosolve.com/biology/p/luria-delbruck-dsd-threshold). The underlying population genetics model is from the published paper cited above. The result is verified locally in Lean and awaits independent review and submission to the site.
+The conjecture is listed on [Left to Solve](https://lefttosolve.com/biology/p/luria-delbruck-dsd-threshold). The underlying population genetics model is from the published paper cited above. The complete conjecture and canonical-sequence criterion are verified in Lean. An earlier community Lean submission [PR 6](https://github.com/lefttosolve-bio/left-to-solve-biology/pull/6) (December 10, 2026) proves the crossing theorem and strict adjacent signs. Our additional explicitly formalized results are the tie cases and finite canonical-sequence criterion, including the endpoint and necessity. These are consequences of the crossing signs. Left to Solve review of the earlier submission remains pending.
+
+## Palomar
+
+The public submission snapshot is commit `e395dfbca4cadcac43c59142d4d235935a62bdcb`. The [official mechanical preflight](https://github.com/pragyaangaur/computational-biology/actions/runs/50460751903) passed. The public registry confirms [PALOMAR-2026-12-21-000006, version 1](https://data.palomar-registry.org/versions/PALOMAR-2026-12-21-000006.json) as registered. The registered snapshot predates the current manuscript's added citation to prior community work.

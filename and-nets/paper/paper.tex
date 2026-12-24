@@ -1,0 +1,185 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{amsmath,amssymb,amsthm,booktabs,array,graphicx}
+\usepackage[margin=27mm]{geometry}
+\usepackage[hidelinks]{hyperref}
+\usepackage{url}
+\renewcommand{\ttdefault}{lmr}
+\setlength{\emergencystretch}{2em}
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newcommand{\B}{\{0,1\}}
+\newcommand{\N}{\mathbb N}
+\newcommand{\pos}{P}
+\newcommand{\negset}{N}
+\title{The minimum dimension of an and-net without a fixed point or a local negative cycle is twelve}
+\author{Pragyaan Gaur\\National Institute of Technology Agartala, India\\\texttt{pragyaangaur12@gmail.com}}
+\date{December 2026}
+\hypersetup{pdftitle={The minimum dimension of an and-net without a fixed point or a local negative cycle is twelve},pdfauthor={Pragyaan Gaur}}
+\begin{document}
+\maketitle
+\begin{abstract}
+An and-net is a Boolean network in which every component is a conjunction of signed input literals. Ruet constructed a twelve-variable and-net possessing neither a fixed point nor a negative cycle in any local interaction graph. We establish its minimum possible dimension by independently excluding all dimensions below twelve. The lower bound uses structural reductions of minimal counterexamples, symmetry partitions of the positive interaction graph, and exhaustive satisfiability refutations. The formula encoders, coverage of the partitions, and LRAT checker are formalized in Lean 4. A complete successful replay checks 156 distinct certificate records and combines the resulting fixed-point theorem through dimension eleven with a formal verification of Ruet's witness. The result is a computer-assisted proof, with a reproducible executable Lean certificate replay.
+\end{abstract}
+\noindent\textbf{Keywords:} Boolean networks, and-nets, gene regulation, negative circuits, fixed points, SAT, LRAT, Lean 4.
+
+\section{Introduction}
+Boolean networks provide a discrete representation of regulatory interactions in which a component can be active or inactive. Fixed points describe configurations that remain unchanged under the update rules. Local interaction graphs record the signed influences that are active in a particular state, and their circuits relate the structure of the rules to the possible dynamics.
+
+Richard and Ruet studied the fixed-point question for and-nets through kernels in directed graphs \cite{richardruet}. Ruet subsequently exhibited an and-net on twelve variables with no fixed point and with no negative local cycle \cite{ruet}. Tonello, Farcot and Chaouiya ruled out counterexamples to the stronger local-cycle condition in general Boolean networks through five components \cite{tonello}. We address the exact minimum for the and-net class, as posed in the Left to Solve biology catalogue \cite{lts}. Earlier community work includes Lewis's Python proof and offline replay \cite{moistgavin} and a subsequent Lean formalization by bigdog69-lab \cite{priorlean}. The latter uses a conflict-graph reduction, compressed binary resolution certificates and a closed exact-minimum theorem. Our contribution is an independent root-count and target-template approach with Lean-generated CNFs, verified partition coverage and an executable streaming LRAT replay.
+
+\begin{theorem}\label{thm:main}
+Let $f:\B^n\to\B^n$ be an and-net. If $n\leq 11$ and every local interaction graph of $f$ has no negative directed cycle, then $f$ has a fixed point. There is an and-net of dimension $12$ with neither a fixed point nor a negative local cycle. Consequently the least dimension of such an and-net is exactly $12$.
+\end{theorem}
+
+The first assertion is established by the certificate-based argument below. The second uses Ruet's construction, for which we verify the two required properties in the same formal model.
+
+\section{Definitions and local cycles}
+For $i\in\{0,\ldots,n-1\}$, let $P_i,N_i\subseteq\{0,\ldots,n-1\}$ denote respectively the positive and negative input sets of row $i$. Define
+\[
+ f_i(x)=\bigwedge_{j\in P_i}x_j\ \wedge\!
+         \bigwedge_{j\in N_i}\neg x_j .
+\]
+An empty conjunction is true. A row containing both signs of one input is constantly false, so the general formal model allows overlapping input sets and treats those rows by reduction. A fixed point is a state $x$ satisfying $f_i(x)=x_i$ for every $i$.
+
+In the local graph at $x$, the arc $j\to i$ is positive when increasing coordinate $j$ from zero to one changes output $i$ from zero to one. It is negative when the same change takes output $i$ from one to zero. The other coordinates are held fixed at their values in $x$. A directed cycle is negative when it contains an odd number of negative arcs. Loops count as cycles of length one.
+
+For disjoint input signs, an arc is active exactly when its source is an input of the row and every other input literal of that row is satisfied. This observation permits a concise state-independent encoding of the condition that a fixed global cycle cannot be active at a common state.
+
+\begin{lemma}[Localization]\label{lem:local}
+Let $C$ be a simple cycle of the signed global graph with disjoint signs. Write $a(i)$ for the predecessor of vertex $i$ on $C$. The cycle is simultaneously active at some state if and only if
+\[
+ \left(\bigcup_{i\in C} P_i\setminus\{a(i)\}\right)
+ \cap
+ \left(\bigcup_{i\in C} N_i\setminus\{a(i)\}\right)
+ =\varnothing .
+\]
+\end{lemma}
+\begin{proof}
+All off-predecessor positive literals must be true and all off-predecessor negative literals must be false. A variable required with both values makes simultaneous activity impossible. Otherwise assign the variables in the first union the value one, those in the second union zero, and all other variables arbitrarily.
+\end{proof}
+
+This is the delocalizing-triple criterion used by Ruet \cite{ruet}. The formalization proves the analogous simultaneous-localization result for any chosen family of arcs and connects it to the discrete derivative predicates.
+
+\section{Structural reductions}
+Suppose a counterexample exists and take one of least dimension. The restrictions in this section are applied only to such minimal networks. They are proved before introducing any symmetry breaking or SAT variables.
+
+\paragraph{Faces and smaller networks.}
+Fix values of some coordinates and simplify the remaining conjunctions. The local derivative graph of the restricted function is the induced graph on free coordinates, at the corresponding state of the original network. Therefore the restricted network also has no negative local cycle. By minimality it has a fixed point within that face, meaning the free coordinates agree with their updates. If the fixed coordinates also agree with their updates there, it is a fixed point of the original system.
+
+In particular, a constant row can be removed by fixing its coordinate to its constant value. A row with a positive self-input can be removed by fixing the coordinate to zero. A source strongly connected component of a non-strongly-connected global graph can first be solved independently, then removed by fixing its coordinates to that solution. These operations contradict minimality. Consequently a minimal counterexample is strongly connected, has no constant rows or positive self-inputs, and has disjoint sign sets.
+
+\paragraph{Substitution and normalization.}
+If every outgoing arc of a vertex is positive, its conjunction can be substituted for the corresponding positive literal in all dependent rows. Fixed points correspond by setting the eliminated coordinate to its defining expression. At a state of the reduced network, lift to an original state with the eliminated coordinate equal to one. Each active substituted edge can be replaced by an active two-edge path through the eliminated vertex, with the same sign. A negative local cycle would lift to a negative closed walk and hence contain a negative simple cycle. Similarly, a unary row with only negative outgoing arcs can be eliminated by substituting the complement of its single literal, lifting with the eliminated coordinate zero. These reductions force minimal networks to possess negative outgoing arcs at every vertex. Unary rows can be normalized by coordinate complementation along their dependency chains and cycles, preserving signed cycle parity and fixed points.
+
+\paragraph{Positive ancestry.}
+The subgraph of positive arcs is acyclic. Otherwise fix every vertex on a positive directed cycle to zero. Their outputs are then zero and a fixed point of the remaining face extends to the full network, contradicting minimality.
+
+For a vertex $v$, let $A_v$ contain $v$ and all its positive ancestors. Restrict the coordinate $v$ to zero and take a fixed point of this face. The output at $v$ must be one. Positive requirements propagate backwards along the acyclic positive graph, forcing every proper ancestor to have both state and output one. A negative arc between two proper ancestors would contradict this. A negative arc from $v$ to a proper ancestor, together with a positive path back to $v$, would be a negative local cycle at that state. This rules out negative arcs internal to $A_v$. It also excludes global cycles with exactly one negative arc.
+
+The implementation incorporates further proved refinements using zero-face witnesses, positive sinks, omitted inputs and alternating reachability. In particular a minimum counterexample has at least two positive-edge sinks, and the appropriate source-omission and blocker constraints are derived in \texttt{SinglePositiveSink.lean} and \texttt{TwoPositiveSources.lean}. Each such constraint is required to hold for every relevant minimal counterexample before it is used to restrict a formula.
+
+\section{Exhaustive partition and SAT encoding}
+At each dimension we use induction on the fixed-point property in smaller dimensions. For dimensions zero through six the final replay uses direct finite encodings; dimension seven uses a minimum-counterexample encoding. Larger dimensions use root-count partitions, where a positive root is a vertex with no positive input.
+
+Acyclicity allows the positive graph to be ordered topologically, with roots first. The root-count reductions cover the ordinary cases and treat the extreme counts separately. The outgoing positive patterns of roots can be ordered lexicographically, while positive ancestor counts and negative indegrees order the other vertices. This relabeling is justified in Lean, so imposing the corresponding inequalities cannot remove every representative of an admissible network.
+
+When exactly two vertices receive positive inputs, the structural restrictions imply that every positive edge goes from a root to one of those two targets. Each root has one of four outgoing patterns: neither target, only the first, only the second, or both. The two exclusive classes each have at least two members. Sort these four classes and encode their boundaries by three integers. The resulting exhaustive template count at dimension $n$ is $\binom{n-3}{3}$ (for $n\geq 6$), giving 35 templates at $n=10$ and 56 at $n=11$. The reduction and the coverage theorem are in \texttt{TwoTargetTemplates.lean}.
+
+For each ordinary root count, the SAT variables include the possible signs of regulatory arcs. Additional variables describe Boolean gates, positive ancestry, local ranking conditions and face-fixed states. Assertions encode the necessary conditions for minimal counterexamples. For example, at each required state a no-fixed-point constraint asserts that some output differs from its state coordinate. A selected global negative cycle must have a conflicting off-predecessor literal requirement, as in Lemma~\ref{lem:local}. Face witnesses assert agreement on every free coordinate. Each asserted expression is compiled to a conjunction of clauses with auxiliary Boolean variables for subexpressions; the compilation and variable numbering are proved sound.
+
+Some formulas include only selected cycle constraints and additional necessary conditions. Exact correspondence between satisfiability and valid counterexamples is not required for the lower bound: every actual counterexample must induce a satisfying assignment. Unsatisfiability therefore suffices.
+
+The hard dimension-eleven root counts were split further by positive degree at the first target, by masks describing a final target's positive inputs, and by the second target's positive inputs. In the last branch the first two positive-input targets each have one positive parent, the first target is not a source of the second, and the two parents are distinct. Each exhaustive split, including its use of earlier certificates across compatible branches, is itself formalized. The final replay combines the ordinary root families and all 56 two-target templates.
+
+\section{Certified computation}
+Each CNF is generated by the Lean implementation from its mathematical assertion list. CaDiCaL is used as a proof-producing SAT solver. The refutation is an LRAT (linear resolution asymmetric tautology) certificate \cite{lrat}, whose addition and deletion actions are checked in \texttt{StreamingLRAT.lean}. The checker returns evidence of unsatisfiability only after accepting the refutation. Its correctness rests on the soundness of the verified operations and formula compilation. Solver heuristics and reported solver status are not used as a proof of unsatisfiability.
+
+\begin{table}[ht]
+\centering
+\caption{Distinct records selected for the successful final range replay and their recorded checked LRAT actions.}
+\label{tab:counts}
+\begin{tabular}{rrr}
+\toprule Dimension & Records & Recorded LRAT actions\\
+\midrule
+0--6 & 7 & 5,878,785\\
+7 & 1 & 3,805,857\\
+8 & 5 & 7,370,978\\
+9 & 6 & 22,993,713\\
+10 & 41 & 28,010,333\\
+11 & 96 & 318,979,174\\
+\midrule
+Total & 156 & 387,038,840\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The manifest includes generator parameters, CNF and LRAT SHA-256 digests, checked action counts and originating workflow runs. The final proof plan is determined by the available exhaustive families; Table~\ref{tab:counts} describes the chosen records, rather than every exploratory search ever performed. The two particularly difficult final branches were independently refuted with 28,113,958 actions (root count four, degree-one mask three) and 20,200,424 actions (root count five, the final distinct-parent source case). Independent alternative source and parent-pair certificates were obtained as well.
+
+\paragraph{Logical composition.}
+The formal proposition \texttt{FixedRange n} provides a proof that every network of dimension $m\leq n$ with no negative derivative cycle has a fixed point. At each inductive step, the compiled CNF soundness theorems and the exhaustive partitions turn checked unsatisfiability into the fixed-point property for the next dimension. The complete executable replay constructs \texttt{FixedRange 11}.
+
+The static Lean theorem
+\begin{verbatim}
+theorem ruet_is_minimum_of_range (lower : FixedRange 11) :
+    IsMinimumCounterexampleDimension 12
+\end{verbatim}
+then combines this range proof with the upper-bound witness. Here the conclusion asserts existence of a dimension-twelve counterexample and that every counterexample has dimension at least twelve. The code supplying the range evidence is an executable certificate replay because the refutations are large. The static theorem takes that evidence as an argument; a run of the verified checker and composition is needed to discharge it. The completed replay records both the lower bound and the exact-minimum conclusion, and the static mathematical theorem's axiom report lists only \texttt{propext}, \texttt{Classical.choice} and \texttt{Quot.sound}.
+
+\section{The upper-bound construction}
+For completeness, we give the twelve-variable witness from Ruet, using the zero-based indices of the formalization. Its rules are specified below by their sets of positive and negative inputs; an empty set of either sign contributes no literal to the conjunction.
+
+\begin{table}[ht]
+\centering
+\caption{Ruet's twelve-variable witness in the coordinate order used by \texttt{ruet-12.json}.}
+\label{tab:witness}
+\begin{tabular}{rll@{\qquad}rll}
+\toprule
+$i$ & $P_i$ & $N_i$ & $i$ & $P_i$ & $N_i$\\
+\midrule
+0 & $\varnothing$ & $\{2,9,10\}$ & 6 & $\{1,7\}$ & $\varnothing$\\
+1 & $\varnothing$ & $\{3,4,11\}$ & 7 & $\{1\}$ & $\varnothing$\\
+2 & $\varnothing$ & $\{0,5,6\}$ & 8 & $\{2,9\}$ & $\varnothing$\\
+3 & $\varnothing$ & $\{1,7,8\}$ & 9 & $\{2\}$ & $\varnothing$\\
+4 & $\{0,5\}$ & $\varnothing$ & 10 & $\{3,11\}$ & $\varnothing$\\
+5 & $\{0\}$ & $\varnothing$ & 11 & $\{3\}$ & $\varnothing$\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+At a fixed point the eight positive rows collapse to duplicates of the first four variables. Put $(a,b,c,d)=(x_0,x_1,x_2,x_3)$. The four remaining equations become
+\[
+ a=\neg c\wedge\neg d,\qquad
+ b=\neg a\wedge\neg d,\qquad
+ c=\neg a\wedge\neg b,\qquad
+ d=\neg b\wedge\neg c .
+\]
+If $a=1$, the equations force $c=d=0$ and $b=0$, whence the fourth equation gives $d=1$. If $a=0$, the first equation implies $c=1$ or $d=1$. If $c=1$, the third equation gives $b=0$, while the fourth gives $d=0$ and the second gives $b=1$. If $d=1$, the second equation gives $b=0$ and the third gives $c=1$, already excluded. Thus no fixed point exists.
+
+Absence of negative local cycles is also checked for the explicit witness. The Lean witness implementation traverses active signed paths with distinct vertices over the Boolean state space, proves that a negative simple derivative cycle would appear in that finite search, and establishes that the search returns false. The same implementation checks that no state satisfies the fixed-point equations. These verified results supply \texttt{AndNet.ruet\_counterexample : FixedPointCounterexample 12}. Together with the lower-bound range from Section~5, this proves Theorem~\ref{thm:main}.
+
+\section{Interpretation and reproducibility}
+The sharp threshold concerns conjunction-based Boolean update rules. For a network with at most eleven modeled components in this class, absence of every state-dependent negative cycle guarantees existence of a stable configuration. The result establishes existence, without implying convergence of a chosen update schedule or uniqueness of the fixed point. At dimension twelve the universal guarantee ceases to hold. Applications to particular gene regulatory models require checking that their rules and local influence conventions satisfy these hypotheses.
+
+The computational proof is reproducible from the public repository \cite{repo}. The final workflow \cite{replay} ran on a GitHub-hosted runner and concluded successfully on 24 December 2026. Its transcript ends with:
+\begin{verbatim}
+Full fixed-point property verified in every dimension through 11
+Exact minimum counterexample dimension verified: 12
+\end{verbatim}
+The theorem, certificate manifest, pinned Lean 4.36.0 project, workflow and transcript are preserved in the repository. Run the distributed range workflow with \texttt{limit=11} to regenerate missing certificates or reuse retained checked ones; all resulting certificates are rechecked by Lean. The proofs are computationally large, so the workflow stages them individually. The original replay is identified by run 51589703813 at source commit \texttt{e62fbf4}. The transcript is committed at \texttt{9f19cba}. No large proof search or replay is required to compile this manuscript.
+
+\paragraph{AI assistance and review.}
+The mathematical research, Lean development, solver orchestration and drafting were assisted by OpenAI Codex (GPT-6) under the direction of the author. The certificate replay supplies mechanical verification of the formalized arguments. Independent human review of this manuscript and its correspondence with the informal claim is pending.
+
+\begin{thebibliography}{9}
+\bibitem{richardruet} A. Richard and P. Ruet, From kernels in directed graphs to fixed points and negative cycles in Boolean networks, \emph{Discrete Applied Mathematics} 161 (2013), 1106--1117. \href{https://doi.org/10.1016/j.dam.2012.10.022}{doi:10.1016/j.dam.2012.10.022}.
+\bibitem{ruet} P. Ruet, Negative local feedbacks in Boolean networks, \href{https://arxiv.org/abs/1512.01573}{arXiv:1512.01573}, revised 2016.
+\bibitem{tonello} E. Tonello, E. Farcot and C. Chaouiya, Local negative circuits and cyclic attractors in Boolean networks with at most five components, \href{https://arxiv.org/abs/1803.02095}{arXiv:1803.02095}, revised 2018.
+\bibitem{lrat} L. Cruz-Filipe, M. Heule, W. A. Hunt Jr., M. Kaufmann and P. Schneider-Kamp, Efficient certified RAT verification, \href{https://arxiv.org/abs/1612.02353}{arXiv:1612.02353}.
+\bibitem{lts} Left to Solve, \emph{Smallest and-net with no local negative cycle and no fixed point}, \href{https://lefttosolve.com/biology/p/and-net-no-local-negative-cycle-no-fixed-point-min-dimension}{problem catalogue}, accessed December 2026.
+\bibitem{moistgavin} G. Lewis (MoistGavin), Minimum AND network dimension is 12: complete Python proof and offline replay, \href{https://gist.github.com/MoistGavin/bfb58dc5eb3b8839eb080c528b47ae89}{public GitHub gist}, 12 December 2026 (independent claim); see also the \href{https://github.com/lefttosolve-bio/left-to-solve-biology/pull/1153}{integration submission of 17 December 2026}.
+\bibitem{priorlean} bigdog69-lab, Complete Lean proof of the minimum dimension twelve, \href{https://github.com/lefttosolve-bio/left-to-solve-biology/pull/703}{Left to Solve statement PR 703}, 15 December 2026; \href{https://github.com/bigdog69-lab/left-to-solve-biology/blob/ca70ac835275c1b034b21c67a728a564918a90aa/verification/andnet-kernel/Exact.lean}{closed exact theorem at the pinned proof commit}.
+\bibitem{repo} P. Gaur, \emph{Computational Biology: and-nets}, \href{https://github.com/pragyaangaur/computational-biology/tree/9f19cba1a9f359237f5cbf72cea57451e51f3833/and-nets}{Lean formalization and certificates}, 2026.
+\bibitem{replay} Computational Biology, \emph{Distributed Lean fixed-point range replay}, \href{https://github.com/pragyaangaur/computational-biology/actions/runs/51589703813}{GitHub Actions run 51589703813}, 24 December 2026.
+\end{thebibliography}
+\end{document}

@@ -6,7 +6,8 @@ from pathlib import Path
 import subprocess
 import tempfile
 from concurrent.futures import ProcessPoolExecutor,as_completed
-from cnf import build
+from certificate_record import build_record
+from kissat_proof import reproduce
 
 
 def digest(path):
@@ -19,21 +20,26 @@ def replay(record):
     with tempfile.TemporaryDirectory() as temp:
         root=Path(temp)
         cnf=root/'problem.cnf';proof=root/'proof.lrat'
-        formula=build(n,True,record.get('faces',1),True,max_cycle=record.get('max_cycle'),
-                      reduce=record.get('reduce',True),anchor=(k,d),signature=record.get('signature',False),
-                      bad_anchor=record.get('bad_anchor',False),switch_unary=record.get('switch_unary',False),
-                      shortest_anchor=record.get('shortest_anchor',False),
-                      positive_closure=record.get('positive_closure',False),
-                      context_reduce=record.get('context_reduce',False),
-                      symbolic_faces=record.get('symbolic_faces',False))
+        formula=build_record(record)
         formula.write(cnf)
         if digest(cnf)!=record['cnf_sha256']:
             raise RuntimeError(f'CNF checksum mismatch for {n},{k},{d}')
         binary=record.get('proof_format','text')=='binary'
-        with (root/'solver.log').open('w') as log:
-            status=subprocess.run(['cadical','--lrat','--binary' if binary else '--no-binary',str(cnf),str(proof)],stdout=log,stderr=subprocess.STDOUT).returncode
-        if status!=20:raise RuntimeError(f'Wrong solver status for {n},{k},{d}: {status}')
-        result=subprocess.run(['lean','--run',str(Path(__file__).resolve().parent/'CheckLRAT.lean'),str(cnf),str(proof)],capture_output=True,text=True,check=True)
+        if record.get('solver') == 'kissat':
+            reproduce(cnf, proof, record['solver_seed'], root/'solver.log')
+        else:
+            with (root/'solver.log').open('w') as log:
+                flags=['--lrat','--binary' if binary else '--no-binary']
+                if record.get('solver_seed') is not None:flags.append(f'--seed={record["solver_seed"]}')
+                status=subprocess.run(['cadical',*flags,str(cnf),str(proof)],stdout=log,stderr=subprocess.STDOUT).returncode
+            if status!=20:raise RuntimeError(f'Wrong solver status for {n},{k},{d}: {status}')
+        root_dir = Path(__file__).resolve().parent
+        if binary:
+            result=subprocess.run([str(root_dir/'.lake/build/bin/external_lrat'),str(cnf),str(proof)],
+                                  capture_output=True,text=True,check=True)
+        else:
+            result=subprocess.run(['lean','--run',str(root_dir/'CheckLRAT.lean'),str(cnf),str(proof)],
+                                  capture_output=True,text=True,check=True)
         return f'{n},{k},{d}: {result.stdout.strip()}'
 
 
@@ -43,6 +49,8 @@ if __name__=='__main__':
     parser.add_argument('--workers',type=int,default=1)
     args=parser.parse_args()
     records=json.loads(args.manifest.read_text())
+    if any(record.get("proof_format")=="binary" for record in records):
+        subprocess.run(["lake","build","external_lrat"],cwd=Path(__file__).resolve().parent,check=True)
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         for result in as_completed(pool.submit(replay,r) for r in records):
             print(result.result(),flush=True)

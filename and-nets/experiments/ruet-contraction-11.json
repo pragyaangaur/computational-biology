@@ -1,0 +1,668 @@
+{
+  "description": "Restricted vertex-contraction search; solver statuses are exploratory and carry no independently checked certificate.",
+  "seed": "ruet-12.json",
+  "random_seed": 271,
+  "seconds_per_pair": 30,
+  "results": [
+    {
+      "merged": [
+        9,
+        11
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 16,
+      "cycle_constraints": 119
+    },
+    {
+      "merged": [
+        6,
+        10
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 10,
+      "cycle_constraints": 60
+    },
+    {
+      "merged": [
+        0,
+        11
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 5,
+      "cycle_constraints": 39
+    },
+    {
+      "merged": [
+        0,
+        2
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 1,
+      "cycle_constraints": 5
+    },
+    {
+      "merged": [
+        0,
+        9
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 7,
+      "cycle_constraints": 51
+    },
+    {
+      "merged": [
+        3,
+        4
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 2,
+      "cycle_constraints": 11
+    },
+    {
+      "merged": [
+        4,
+        11
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 12,
+      "cycle_constraints": 73
+    },
+    {
+      "merged": [
+        4,
+        7
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 9,
+      "cycle_constraints": 65
+    },
+    {
+      "merged": [
+        2,
+        4
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 5,
+      "cycle_constraints": 38
+    },
+    {
+      "merged": [
+        1,
+        2
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 2,
+      "cycle_constraints": 12
+    },
+    {
+      "merged": [
+        1,
+        7
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 3,
+      "cycle_constraints": 18
+    },
+    {
+      "merged": [
+        2,
+        10
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 2,
+      "cycle_constraints": 20
+    },
+    {
+      "merged": [
+        5,
+        7
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 17,
+      "cycle_constraints": 99
+    },
+    {
+      "merged": [
+        4,
+        5
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 18,
+      "cycle_constraints": 73
+    },
+    {
+      "merged": [
+        7,
+        8
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 9,
+      "cycle_constraints": 67
+    },
+    {
+      "merged": [
+        1,
+        4
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 5,
+      "cycle_constraints": 34
+    },
+    {
+      "merged": [
+        0,
+        8
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 5,
+      "cycle_constraints": 34
+    },
+    {
+      "merged": [
+        4,
+        8
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 10,
+      "cycle_constraints": 58
+    },
+    {
+      "merged": [
+        2,
+        8
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 4,
+      "cycle_constraints": 19
+    },
+    {
+      "merged": [
+        2,
+        7
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 5,
+      "cycle_constraints": 37
+    },
+    {
+      "merged": [
+        1,
+        9
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 5,
+      "cycle_constraints": 37
+    },
+    {
+      "merged": [
+        5,
+        9
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 14,
+      "cycle_constraints": 91
+    },
+    {
+      "merged": [
+        8,
+        9
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 16,
+      "cycle_constraints": 74
+    },
+    {
+      "merged": [
+        1,
+        10
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 5,
+      "cycle_constraints": 42
+    },
+    {
+      "merged": [
+        3,
+        8
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 5,
+      "cycle_constraints": 35
+    },
+    {
+      "merged": [
+        4,
+        10
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 11,
+      "cycle_constraints": 60
+    },
+    {
+      "merged": [
+        0,
+        10
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 7,
+      "cycle_constraints": 44
+    },
+    {
+      "merged": [
+        8,
+        11
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 12,
+      "cycle_constraints": 86
+    },
+    {
+      "merged": [
+        10,
+        11
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 16,
+      "cycle_constraints": 70
+    },
+    {
+      "merged": [
+        0,
+        3
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 2,
+      "cycle_constraints": 12
+    },
+    {
+      "merged": [
+        3,
+        9
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 6,
+      "cycle_constraints": 35
+    },
+    {
+      "merged": [
+        5,
+        10
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 10,
+      "cycle_constraints": 77
+    },
+    {
+      "merged": [
+        3,
+        10
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 5,
+      "cycle_constraints": 23
+    },
+    {
+      "merged": [
+        1,
+        8
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 2,
+      "cycle_constraints": 8
+    },
+    {
+      "merged": [
+        8,
+        10
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 9,
+      "cycle_constraints": 53
+    },
+    {
+      "merged": [
+        2,
+        9
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 3,
+      "cycle_constraints": 25
+    },
+    {
+      "merged": [
+        7,
+        9
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 17,
+      "cycle_constraints": 118
+    },
+    {
+      "merged": [
+        6,
+        7
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 15,
+      "cycle_constraints": 72
+    },
+    {
+      "merged": [
+        9,
+        10
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 13,
+      "cycle_constraints": 83
+    },
+    {
+      "merged": [
+        3,
+        7
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 6,
+      "cycle_constraints": 41
+    },
+    {
+      "merged": [
+        3,
+        11
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 3,
+      "cycle_constraints": 21
+    },
+    {
+      "merged": [
+        4,
+        9
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 12,
+      "cycle_constraints": 74
+    },
+    {
+      "merged": [
+        7,
+        11
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 15,
+      "cycle_constraints": 91
+    },
+    {
+      "merged": [
+        5,
+        11
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 16,
+      "cycle_constraints": 102
+    },
+    {
+      "merged": [
+        6,
+        9
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 12,
+      "cycle_constraints": 77
+    },
+    {
+      "merged": [
+        5,
+        8
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 9,
+      "cycle_constraints": 74
+    },
+    {
+      "merged": [
+        1,
+        3
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 1,
+      "cycle_constraints": 5
+    },
+    {
+      "merged": [
+        1,
+        6
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 4,
+      "cycle_constraints": 23
+    },
+    {
+      "merged": [
+        5,
+        6
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 7,
+      "cycle_constraints": 53
+    },
+    {
+      "merged": [
+        0,
+        6
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 2,
+      "cycle_constraints": 9
+    },
+    {
+      "merged": [
+        2,
+        11
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 4,
+      "cycle_constraints": 29
+    },
+    {
+      "merged": [
+        0,
+        5
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 3,
+      "cycle_constraints": 22
+    },
+    {
+      "merged": [
+        7,
+        10
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 9,
+      "cycle_constraints": 76
+    },
+    {
+      "merged": [
+        2,
+        5
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 8,
+      "cycle_constraints": 51
+    },
+    {
+      "merged": [
+        3,
+        5
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 5,
+      "cycle_constraints": 33
+    },
+    {
+      "merged": [
+        2,
+        3
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 2,
+      "cycle_constraints": 13
+    },
+    {
+      "merged": [
+        6,
+        8
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 12,
+      "cycle_constraints": 60
+    },
+    {
+      "merged": [
+        1,
+        5
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 6,
+      "cycle_constraints": 36
+    },
+    {
+      "merged": [
+        1,
+        11
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 7,
+      "cycle_constraints": 47
+    },
+    {
+      "merged": [
+        6,
+        11
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 11,
+      "cycle_constraints": 68
+    },
+    {
+      "merged": [
+        0,
+        4
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 4,
+      "cycle_constraints": 27
+    },
+    {
+      "merged": [
+        0,
+        7
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 4,
+      "cycle_constraints": 29
+    },
+    {
+      "merged": [
+        4,
+        6
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 11,
+      "cycle_constraints": 54
+    },
+    {
+      "merged": [
+        0,
+        1
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 2,
+      "cycle_constraints": 16
+    },
+    {
+      "merged": [
+        3,
+        6
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 5,
+      "cycle_constraints": 34
+    },
+    {
+      "merged": [
+        2,
+        6
+      ],
+      "extra_row": -1,
+      "status": 20,
+      "rounds": 6,
+      "cycle_constraints": 39
+    }
+  ]
+}

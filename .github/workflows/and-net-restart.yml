@@ -1,0 +1,87 @@
+name: Refined Kissat and-net proof search
+on:
+  workflow_dispatch:
+    inputs:
+      cases:
+        description: JSON list of dimension-eleven anchor pairs
+        type: string
+        required: true
+        default: '[[3,1],[3,2],[4,1],[4,2],[4,3],[5,3]]'
+      seconds:
+        description: Total solving time per anchor
+        type: number
+        required: true
+        default: 5400
+permissions:
+  contents: read
+jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    outputs:
+      cases: ${{ steps.matrix.outputs.cases }}
+    steps:
+      - id: matrix
+        env:
+          ANCHORS: ${{ inputs.cases }}
+        run: |
+          python3 - <<'PYCODE'
+          import json, os
+          pairs = json.loads(os.environ['ANCHORS'])
+          assert all(type(k) is int and type(d) is int and 2 <= k < 11 and 1 <= d < k for k,d in pairs)
+          cases = [{'length':k,'distance':d} for k,d in pairs]
+          with open(os.environ['GITHUB_OUTPUT'],'a') as stream:
+              stream.write('cases=' + json.dumps(cases) + '\n')
+          PYCODE
+  search:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include: ${{ fromJSON(needs.prepare.outputs.cases) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Build independent SAT solver and proof converter
+        run: |
+          git clone --depth 1 --branch rel-4.0.5 https://github.com/arminbiere/kissat.git "$RUNNER_TEMP/kissat"
+          cd "$RUNNER_TEMP/kissat"
+          test "$(git rev-parse HEAD)" = 33c079a734580d31b0b11ed1552e7579b00ffe95
+          ./configure
+          make -j2
+          git clone https://github.com/marijnheule/drat-trim.git "$RUNNER_TEMP/drat-trim"
+          cd "$RUNNER_TEMP/drat-trim"
+          git checkout --detach 2e3b2dc0ecf938addbd779d42877b6ed69d9a985
+          make
+          echo "$RUNNER_TEMP/kissat/build" >> "$GITHUB_PATH"
+          echo "$RUNNER_TEMP/drat-trim" >> "$GITHUB_PATH"
+      - name: Search exact cycle refinement
+        working-directory: and-nets
+        run: |
+          mkdir -p "$RUNNER_TEMP/result"
+          trace="experiments/refinements-11/${{ matrix.length }}-${{ matrix.distance }}.json"
+          flags=()
+          if [ -f "$trace" ]; then
+            flags+=(--trace "$trace")
+          fi
+          set +e
+          python3 restart-search.py 11 ${{ matrix.length }} ${{ matrix.distance }} --seconds ${{ inputs.seconds }} --round-seconds 1800 --seed 83 "${flags[@]}" --output "$RUNNER_TEMP/result"
+          status=$?
+          set -e
+          echo "$status" > "$RUNNER_TEMP/result/status.txt"
+          if [ "$status" = 20 ]; then
+            curl --fail --silent --show-error --location https://raw.githubusercontent.com/leanprover/elan/v4.2.4/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
+            sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
+            export PATH="$HOME/.elan/bin:$PATH"
+            python3 certify-restart.py "$RUNNER_TEMP/result"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: restart-${{ matrix.length }}-${{ matrix.distance }}
+          path: |
+            ${{ runner.temp }}/result/*.json
+            ${{ runner.temp }}/result/*.log
+            ${{ runner.temp }}/result/status.txt
+          if-no-files-found: warn

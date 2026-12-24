@@ -12,7 +12,24 @@ structure GroupedRootCase (n roots : Nat) where
   maxCycle : Nat
   fuel : Nat
   faces : Nat
-  unsat : (groupedRootFormula n roots maxCycle fuel faces).Unsat
+  sound : ¬ ∃ assignment : InputAtom (Fin n) → Bool,
+    ∀ e ∈ groupedRootAssertions n roots maxCycle fuel faces, e.evaluate assignment = true
+
+def GroupedRootCase.ofUnsat (maxCycle fuel faces : Nat)
+    (unsat : (groupedRootFormula n roots maxCycle fuel faces).Unsat) : GroupedRootCase n roots :=
+  ⟨maxCycle,fuel,faces,nary_unsat_refutes _ ((numberFormula_unsat_iff _).mp unsat)⟩
+
+def GroupedRootCase.ofSplit (maxCycle fuel faces : Nat)
+    (unsat : ∀ mask, mask < 4 → (groupedRootSplitFormula n roots maxCycle fuel faces mask).Unsat) :
+    GroupedRootCase n roots := by
+  refine ⟨maxCycle,fuel,faces,?_⟩
+  rintro ⟨assignment,satisfied⟩
+  obtain ⟨mask,bound,split⟩ := root_split_covers n roots assignment
+  apply nary_unsat_refutes _ ((numberFormula_unsat_iff _).mp (unsat mask bound))
+  refine ⟨assignment,fun e member => ?_⟩
+  rcases List.mem_append.mp member with base | extra
+  · exact satisfied e base
+  · exact split e extra
 
 /-- A root-count case can use the original ordering, the positive-pattern
 ordering, or an exhaustive family of fixed two-target templates. -/
@@ -36,7 +53,7 @@ theorem hybrid_root_case_refutes (G : Network (Fin n)) (roots : Nat) (bound : ro
       noCycle noFixed smaller order root sorted lex
     exact proof.sound ⟨_,satisfied⟩
   | grouped proof =>
-    exact grouped_root_formula_refutes G roots proof.maxCycle proof.fuel proof.faces bound proof.unsat normalized
+    exact grouped_root_assignment_refutes G roots proof.maxCycle proof.fuel proof.faces bound proof.sound normalized
       disjoint noCycle noFixed smaller order root sorted
   | templates count proofs =>
     exact two_target_template_refutations_sound G roots count proofs order root conditions normalized disjoint

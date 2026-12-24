@@ -14,6 +14,9 @@ ROOT = Path(__file__).resolve().parent
 def command(arguments):
     mode, *parameters = arguments
     executables = ROOT / '.lake/build/bin'
+    if mode == 'split-grouped-root':
+        *case, mask = parameters
+        return [str(executables / 'grouped_root_decision'), '--split', mask, *case]
     if mode in ('split-source-root', 'split-state-root', 'split-source-three-root', 'split-missing-root'):
         *case, mask = parameters
         flag = {'split-source-root': '--source', 'split-state-root': '--state-ranks',
@@ -61,7 +64,7 @@ def merge(directory, run):
             continue
         if any(item['lrat_sha256'] == record['lrat_sha256'] for item in existing):
             continue
-        if record["arguments"][0] == "grouped-root":
+        if record["arguments"][0] in ("grouped-root", "split-grouped-root"):
             subprocess.run(["lake", "build", "grouped_root_decision"], cwd=ROOT, check=True)
         if record["arguments"][0] == "target-template":
             subprocess.run(["lake", "build", "target_template_decision"], cwd=ROOT, check=True)

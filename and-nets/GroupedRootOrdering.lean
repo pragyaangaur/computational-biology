@@ -309,8 +309,10 @@ theorem grouped_root_assertions_valid (G : Network (Fin n)) (roots maxCycle fuel
     rw [Bool.eq_false_iff.mpr (fun present => conditions.noNegativeLoop i ((negative_atom_iff G i i).mp present))]
     rfl
 
-theorem grouped_root_formula_refutes (G : Network (Fin n)) (roots maxCycle fuel faces : Nat)
-    (bound : roots ≤ n) (unsat : (groupedRootFormula n roots maxCycle fuel faces).Unsat)
+theorem grouped_root_assignment_refutes (G : Network (Fin n)) (roots maxCycle fuel faces : Nat)
+    (bound : roots ≤ n)
+    (sound : ¬ ∃ assignment : InputAtom (Fin n) → Bool,
+      ∀ e ∈ groupedRootAssertions n roots maxCycle fuel faces, e.evaluate assignment = true)
     (normalized : ∀ i j s, UnaryRow G i j s → s = false)
     (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
     (noCycle : NoDerivativeNegativeCycle G) (noFixed : ∀ x, ¬ fixed G x)
@@ -327,8 +329,28 @@ theorem grouped_root_formula_refutes (G : Network (Fin n)) (roots maxCycle fuel 
   have hConditions := finite_minimal_conditions H hDisjoint hNoCycle hNoFixed smaller
   have satisfied := grouped_root_assertions_valid H roots maxCycle fuel faces hConditions hNormalized hDisjoint
     hNoCycle hNoFixed smaller hOrder hRoot hGrouped hSorted
-  exact nary_unsat_refutes _ ((numberFormula_unsat_iff _).mp unsat) ⟨_,satisfied⟩
+  exact sound ⟨_,satisfied⟩
 
+theorem grouped_root_formula_refutes (G : Network (Fin n)) (roots maxCycle fuel faces : Nat)
+    (bound : roots ≤ n) (unsat : (groupedRootFormula n roots maxCycle fuel faces).Unsat)
+    (normalized : ∀ i j s, UnaryRow G i j s → s = false)
+    (disjoint : ∀ a b, G.positive a b → ¬ G.negative a b)
+    (noCycle : NoDerivativeNegativeCycle G) (noFixed : ∀ x, ¬ fixed G x)
+    (smaller : ∀ m, m < n → ∀ H : Network (Fin m), NoDerivativeNegativeCycle H → ∃ x, fixed H x)
+    (order : ∀ j i, G.positive j i → j.val < i.val)
+    (root : ∀ i, (∀ u, ¬ G.positive u i) ↔ i.val < roots)
+    (sorted : RootDegreeSorted G) : False :=
+  grouped_root_assignment_refutes G roots maxCycle fuel faces bound
+    (nary_unsat_refutes _ ((numberFormula_unsat_iff _).mp unsat))
+    normalized disjoint noCycle noFixed smaller order root sorted
+
+def groupedRootSplitAssertions (n roots maxCycle fuel faces mask : Nat) : List (Expr (InputAtom (Fin n))) :=
+  groupedRootAssertions n roots maxCycle fuel faces ++ rootSplitAssertions n roots mask
+
+def groupedRootSplitFormula (n roots maxCycle fuel faces mask : Nat) : Std.Sat.CNF Nat :=
+  numberFormula (compileNaryAssertions (groupedRootSplitAssertions n roots maxCycle fuel faces mask))
+
+#print axioms grouped_root_assignment_refutes
 #print axioms grouped_root_formula_refutes
 
 #print axioms grouped_root_relabel_exists

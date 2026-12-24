@@ -10,6 +10,12 @@ def groupedRootMain (args : List String) : IO UInt32 := do
   let checkOnly := args.head? == some "--check"
   let mapOnly := args.head? == some "--map"
   let rest := if checkOnly || mapOnly then args.drop 1 else args
+  let split ← if rest.head? == some "--split" then do
+    let some mask := rest[1]?.bind String.toNat? | throw (IO.userError "Expected root split mask")
+    if mask ≥ 4 then throw (IO.userError "Root split mask must be below four")
+    pure (some mask)
+  else pure none
+  let rest := if split.isSome then rest.drop 2 else rest
   match rest with
   | [dimension, rootCount, maxCycle, fuel, faces, path] =>
     let some n := dimension.toNat? | throw (IO.userError "Expected dimension")
@@ -17,7 +23,10 @@ def groupedRootMain (args : List String) : IO UInt32 := do
     let some k := maxCycle.toNat? | throw (IO.userError "Expected maximum cycle length")
     let some depth := fuel.toNat? | throw (IO.userError "Expected reachability depth")
     let some faceDepth := faces.toNat? | throw (IO.userError "Expected face depth")
-    let raw := compileNaryAssertions (groupedRootAssertions n roots k depth faceDepth)
+    let assertions := match split with
+      | some mask => groupedRootSplitAssertions n roots k depth faceDepth mask
+      | none => groupedRootAssertions n roots k depth faceDepth
+    let raw := compileNaryAssertions assertions
     if mapOnly then
       exportNetworkMap n raw path
       return 0
@@ -32,7 +41,7 @@ def groupedRootMain (args : List String) : IO UInt32 := do
     IO.println s!"{formula.numLiterals} variables, {formula.clauses.size} clauses"
     return 0
   | _ =>
-    IO.eprintln "Usage: grouped_root_decision [--check|--map] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
+    IO.eprintln "Usage: grouped_root_decision [--check|--map] [--split MASK] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
     return 2
 
 end AndNet

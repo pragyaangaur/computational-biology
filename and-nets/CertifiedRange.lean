@@ -372,7 +372,23 @@ def replayHybridRootCase (n roots : Nat) (parts : List String) : IO (Option (Hyb
     let .proved actions unsat ← StreamingLRAT.checkCertificate (groupedRootFormula n roots k depth faceDepth) path
       | return none
     IO.println s!"Positive roots {roots} (grouped-root): {actions} checked actions"
-    return some (.grouped ⟨k,depth,faceDepth,unsat⟩)
+    return some (.grouped (GroupedRootCase.ofUnsat k depth faceDepth unsat))
+  if let ["split-grouped-root",maxCycle,fuel,faces,p0,p1,p2,p3] := parts then
+    let k ← parseNat maxCycle
+    let depth ← parseNat fuel
+    let faceDepth ← parseNat faces
+    let .proved a0 h0 ← StreamingLRAT.checkCertificate (groupedRootSplitFormula n roots k depth faceDepth 0) p0 | return none
+    let .proved a1 h1 ← StreamingLRAT.checkCertificate (groupedRootSplitFormula n roots k depth faceDepth 1) p1 | return none
+    let .proved a2 h2 ← StreamingLRAT.checkCertificate (groupedRootSplitFormula n roots k depth faceDepth 2) p2 | return none
+    let .proved a3 h3 ← StreamingLRAT.checkCertificate (groupedRootSplitFormula n roots k depth faceDepth 3) p3 | return none
+    IO.println s!"Positive roots {roots} (split-grouped-root): {a0}, {a1}, {a2}, {a3} checked actions"
+    return some (.grouped (GroupedRootCase.ofSplit k depth faceDepth (fun mask bound => by
+      have masks : mask = 0 ∨ mask = 1 ∨ mask = 2 ∨ mask = 3 := by omega
+      rcases masks with rfl | rfl | rfl | rfl
+      · exact h0
+      · exact h1
+      · exact h2
+      · exact h3)))
   let some certificate ← replayRootCase n roots parts | return none
   return some (.ordinary certificate)
 

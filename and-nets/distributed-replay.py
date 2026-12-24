@@ -73,11 +73,14 @@ def make_plan(limit):
                     mode, _, _, *parameters, _ = batch[0]['arguments']
                     if len(batch) == 1:
                         mode = 'split-two-target-root-one-mask'
+                    generator = 'grouped_root_decision' if mode == 'split-grouped-root' else 'root_decision'
+                    if mode == 'split-grouped-root':
+                        used_grouped = True
                     case_ids = []
                     for record in batch:
                         mask = int(record['arguments'][-1])
                         case_id = f'{n}-root-{count}-split-{mask}'
-                        add(case_id, 'root_decision', split_generator_args(record), record)
+                        add(case_id, generator, split_generator_args(record), record)
                         case_ids.append(case_id)
                     items.append({'cases': case_ids, 'count': count, 'mode': mode, 'parameters': parameters})
                     continue

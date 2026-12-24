@@ -59,7 +59,7 @@ def complete_split_cases(records):
     groups = {}
     for record in records:
         mode, *args = record['arguments']
-        if mode not in ('split-source-root', 'split-state-root', 'split-source-three-root', 'split-missing-root'):
+        if mode not in ('split-source-root', 'split-state-root', 'split-source-three-root', 'split-missing-root', 'split-grouped-root'):
             continue
         dimension, roots, max_cycle, fuel, faces, mask = map(int, args)
         key = (dimension, roots, mode, max_cycle, fuel, faces)
@@ -106,6 +106,8 @@ def complete_template_cases(records):
 
 def split_generator_args(record):
     mode, *case, mask = record['arguments']
+    if mode == 'split-grouped-root':
+        return ['--split', mask, *case]
     flag = {'split-source-root': '--source', 'split-state-root': '--state-ranks',
             'split-source-three-root': '--source-three', 'split-missing-root': '--missing-sources'}[mode]
     return ['--split', mask, flag, *case]
@@ -175,10 +177,14 @@ def replay(limit):
                         mode, _, _, *parameters, _ = batch[0]['arguments']
                         if len(batch) == 1:
                             mode = 'split-two-target-root-one-mask'
+                        generator = 'grouped_root_decision' if mode == 'split-grouped-root' else 'root_decision'
+                        if mode == 'split-grouped-root':
+                            used_grouped = True
+                            subprocess.run(['lake', 'build', generator], cwd=ROOT, check=True)
                         proofs = []
                         for record in batch:
                             mask = int(record['arguments'][-1])
-                            proof = regenerate(binpath / 'root_decision', split_generator_args(record),
+                            proof = regenerate(binpath / generator, split_generator_args(record),
                                                record, prefix / f'root-{count}-split-{mask}')
                             proofs.append(str(proof))
                         (prefix / f'root-{count}.txt').write_text('|'.join([mode, *parameters, *proofs]))

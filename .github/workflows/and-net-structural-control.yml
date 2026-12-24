@@ -101,6 +101,23 @@ jobs:
           printf 'grouped-root|4|0|1|%s\n' "$RUNNER_TEMP/grouped-root.lrat" > "$RUNNER_TEMP/grouped-root-batch/root-2.txt"
           set -o pipefail
           .lake/build/bin/certified_range "direct|$RUNNER_TEMP/0.lrat" "direct|$RUNNER_TEMP/1.lrat" "direct|$RUNNER_TEMP/2.lrat" "mixed-root-strict|$RUNNER_TEMP/empty-root-batch" "mixed-root-hybrid|$RUNNER_TEMP/grouped-root-batch" | tee -a "$RUNNER_TEMP/structural-control.txt"
+      - name: Compose all four grouped-root split certificates
+        working-directory: and-nets
+        run: |
+          mkdir "$RUNNER_TEMP/grouped-split-batch"
+          proof_paths=()
+          for mask in 0 1 2 3; do
+            .lake/build/bin/grouped_root_decision --split "$mask" 4 2 3 0 2 "$RUNNER_TEMP/grouped-split-$mask.cnf"
+            set +e
+            cadical --lrat --binary "$RUNNER_TEMP/grouped-split-$mask.cnf" "$RUNNER_TEMP/grouped-split-$mask.lrat"
+            code=$?
+            set -e
+            test "$code" = 20
+            proof_paths+=("$RUNNER_TEMP/grouped-split-$mask.lrat")
+          done
+          printf 'split-grouped-root|3|0|2|%s|%s|%s|%s\n' "${proof_paths[@]}" > "$RUNNER_TEMP/grouped-split-batch/root-2.txt"
+          set -o pipefail
+          .lake/build/bin/certified_range "direct|$RUNNER_TEMP/0.lrat" "direct|$RUNNER_TEMP/1.lrat" "direct|$RUNNER_TEMP/2.lrat" "mixed-root-strict|$RUNNER_TEMP/empty-root-batch" "mixed-root-hybrid|$RUNNER_TEMP/grouped-split-batch" | tee -a "$RUNNER_TEMP/structural-control.txt"
       - uses: actions/upload-artifact@v4
         with:
           name: structural-root-bound-transcript

@@ -1,6 +1,7 @@
 """Plan independent native certificate replays, then compose their Lean proofs."""
 import argparse
 import json
+import os
 from pathlib import Path
 import runpy
 import shutil
@@ -144,14 +145,45 @@ def solve_case(plan, case_id, output):
     print(f'Checked {case_id}', flush=True)
 
 
-def compose(plan, root):
+def remote_proof_path(path):
+    target = path.resolve()
+    if target.name != 'proof.lrat' or not target.parent.name.startswith('proof-'):
+        raise ValueError(f'Invalid remote proof path: {path}')
+    return target
+
+
+def fetch_proof(run, path):
+    target = remote_proof_path(path)
+    assert run.isdecimal()
+    target.parent.mkdir(parents=True, exist_ok=True)
+    if target.exists():
+        raise FileExistsError(target)
+    subprocess.run(['gh', 'run', 'download', run, '--repo', os.environ['GITHUB_REPOSITORY'],
+                    '--name', target.parent.name, '--dir', str(target.parent)], check=True)
+    if not target.is_file():
+        raise FileNotFoundError(target)
+
+
+def release_proof(path):
+    remote_proof_path(path).unlink()
+
+
+def compose(plan, root, run_id=None):
     root = root.resolve()
+    root.mkdir(parents=True, exist_ok=True)
 
     def proof(case_id):
         path = root / f'proof-{case_id}' / 'proof.lrat'
-        if not path.is_file():
+        if not run_id and not path.is_file():
             raise FileNotFoundError(path)
         return path
+
+    def link_proof(path, case_id):
+        source = proof(case_id)
+        if run_id:
+            path.symlink_to(source)
+        else:
+            path.hardlink_to(source)
 
     descriptions = []
     for group in plan['groups']:
@@ -181,12 +213,15 @@ def compose(plan, root):
                     ['target-template', *item['parameters'], str(proof(item['case']))]))
             descriptions.append(f'{mode}|{directory}')
         else:
-            (directory / 'internal.lrat').hardlink_to(proof(group['internal']))
+            link_proof(directory / 'internal.lrat', group['internal'])
             for item in group['items']:
-                (directory / f'anchor-{item["length"]}-{item["distance"]}.lrat').hardlink_to(proof(item['case']))
+                link_proof(directory / f'anchor-{item["length"]}-{item["distance"]}.lrat', item['case'])
             descriptions.append('|'.join([mode, *group['parameters'], str(directory)]))
     subprocess.run(['lake', 'build', 'certified_range'], cwd=ROOT, check=True)
-    subprocess.run([str(BINS / 'certified_range'), *descriptions], check=True)
+    env = os.environ.copy()
+    if run_id:
+        env.update(AND_NET_RANGE_RUN_ID=run_id, AND_NET_RANGE_HELPER=str(Path(__file__).resolve()))
+    subprocess.run([str(BINS / 'certified_range'), *descriptions], env=env, check=True)
 
 
 if __name__ == '__main__':
@@ -202,12 +237,22 @@ if __name__ == '__main__':
     compose_parser = sub.add_parser('compose')
     compose_parser.add_argument('plan', type=Path)
     compose_parser.add_argument('root', type=Path)
+    compose_parser.add_argument('--run-id')
+    fetch_parser = sub.add_parser('fetch-proof')
+    fetch_parser.add_argument('run')
+    fetch_parser.add_argument('path', type=Path)
+    release_parser = sub.add_parser('release-proof')
+    release_parser.add_argument('path', type=Path)
     args = parser.parse_args()
     if args.operation == 'plan':
         args.output.write_text(json.dumps(make_plan(args.limit), indent=2) + '\n')
+    elif args.operation == 'fetch-proof':
+        fetch_proof(args.run, args.path)
+    elif args.operation == 'release-proof':
+        release_proof(args.path)
     else:
         plan = json.loads(args.plan.read_text())
         if args.operation == 'case':
             solve_case(plan, args.case_id, args.output)
         else:
-            compose(plan, args.root)
+            compose(plan, args.root, args.run_id)

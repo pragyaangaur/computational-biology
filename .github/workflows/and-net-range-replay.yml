@@ -169,19 +169,17 @@ jobs:
         with:
           name: range-plan
           path: ${{ runner.temp }}/plan
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: proof-*
-          path: ${{ runner.temp }}/proofs
       - name: Install Lean
         run: |
           curl --fail --silent --show-error --location https://raw.githubusercontent.com/leanprover/elan/v4.2.4/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
           sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Compose checked mathematical statements
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -o pipefail
-          python3 and-nets/distributed-replay.py compose "$RUNNER_TEMP/plan/plan.json" "$RUNNER_TEMP/proofs" 2>&1 | tee "$RUNNER_TEMP/range.txt"
+          python3 and-nets/distributed-replay.py compose "$RUNNER_TEMP/plan/plan.json" "$RUNNER_TEMP/proofs" --run-id "$GITHUB_RUN_ID" 2>&1 | tee "$RUNNER_TEMP/range.txt"
       - uses: actions/upload-artifact@v4
         with:
           name: composed-range-transcript

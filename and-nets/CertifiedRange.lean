@@ -11,6 +11,23 @@ public import RuetWitness
 
 namespace AndNet
 
+/-- In hosted composition a proof is staged on demand and removed as soon as
+its checked unsatisfiability proof is available. Ordinary local replay accepts
+existing files exactly as before. -/
+def checkRangeCertificate (formula : Std.Sat.CNF Nat) (path : System.FilePath) :
+    IO (StreamingLRAT.Result formula) := do
+  let some run ← IO.getEnv "AND_NET_RANGE_RUN_ID" |
+    return ← StreamingLRAT.checkCertificate formula path
+  let some helper ← IO.getEnv "AND_NET_RANGE_HELPER" |
+    throw (IO.userError "Missing remote certificate helper")
+  let staged ← IO.Process.output {cmd := "python3", args := #[helper,"fetch-proof",run,path.toString]}
+  if staged.exitCode != 0 then throw (IO.userError staged.stderr)
+  try
+    StreamingLRAT.checkCertificate formula path
+  finally
+    let released ← IO.Process.output {cmd := "python3", args := #[helper,"release-proof",path.toString]}
+    if released.exitCode != 0 then throw (IO.userError released.stderr)
+
 /-- Evidence that the fixed-point property holds in every dimension through n. -/
 structure FixedRange (n : Nat) : Type where
   sound : ∀ m, m ≤ n → ∀ G : Network (Fin m), NoDerivativeNegativeCycle G → ∃ x, fixed G x
@@ -96,7 +113,7 @@ def replayAnchorBatch (ordered compact : Bool) (n maxCycle fuel faces : Nat) (di
   | [] => pure (some ⟨fun p member => False.elim (List.not_mem_nil member)⟩)
   | p :: rest => do
     let path := directory / s!"anchor-{p.length}-{p.distance}.lrat"
-    if let .proved actions unsat ← StreamingLRAT.checkCertificate
+    if let .proved actions unsat ← checkRangeCertificate
         (anchorVariantFormula ordered compact p maxCycle fuel faces) path then
       IO.println s!"Anchor {p.length},{p.distance}: {actions} checked actions"
       let some tail ← replayAnchorBatch ordered compact n maxCycle fuel faces directory rest | return none
@@ -143,7 +160,7 @@ def replayRootBatch (variant : RootVariant) (n maxCycle fuel faces : Nat) (direc
   | [] => pure (some ⟨fun roots member => False.elim (List.not_mem_nil member)⟩)
   | roots :: rest => do
     let path := directory / s!"root-{roots}.lrat"
-    if let .proved actions unsat ← StreamingLRAT.checkCertificate
+    if let .proved actions unsat ← checkRangeCertificate
         (rootVariantFormula variant n roots maxCycle fuel faces) path then
       IO.println s!"Positive roots {roots}: {actions} checked actions"
       let some tail ← replayRootBatch variant n maxCycle fuel faces directory rest | return none
@@ -182,7 +199,7 @@ def replayRootCase (n roots : Nat) (parts : List String) : IO (Option (RootCaseC
       let depth ← parseNat fuel
       let faceDepth ← parseNat faces
       let config : RootCaseConfig n := ⟨.source,k,depth,faceDepth⟩
-      let .proved actions unsat ← StreamingLRAT.checkCertificate (splitRootCaseFormula n roots config 1) path | return none
+      let .proved actions unsat ← checkRangeCertificate (splitRootCaseFormula n roots config 1) path | return none
       IO.println s!"Positive roots {roots} (split-two-target-root-one-mask): {actions} checked actions in the only necessary case"
       return some (RootCaseCertificate.ofTwoTargetOneMask count k depth faceDepth unsat)
     else return none
@@ -192,8 +209,8 @@ def replayRootCase (n roots : Nat) (parts : List String) : IO (Option (RootCaseC
       let depth ← parseNat fuel
       let faceDepth ← parseNat faces
       let config : RootCaseConfig n := ⟨.source,k,depth,faceDepth⟩
-      let .proved a0 h0 ← StreamingLRAT.checkCertificate (splitRootCaseFormula n roots config 0) p0 | return none
-      let .proved a1 h1 ← StreamingLRAT.checkCertificate (splitRootCaseFormula n roots config 1) p1 | return none
+      let .proved a0 h0 ← checkRangeCertificate (splitRootCaseFormula n roots config 0) p0 | return none
+      let .proved a1 h1 ← checkRangeCertificate (splitRootCaseFormula n roots config 1) p1 | return none
       IO.println s!"Positive roots {roots} (split-two-target-source-root): {a0}, {a1} checked actions across two necessary cases"
       return some (RootCaseCertificate.ofTwoTargetSplit count k depth faceDepth (fun mask bound => by
         by_cases zero : mask = 0
@@ -211,10 +228,10 @@ def replayRootCase (n roots : Nat) (parts : List String) : IO (Option (RootCaseC
       else if mode == "split-missing-root" then some .missing else none
     let some variant := variant | return none
     let config : RootCaseConfig n := ⟨variant, ← parseNat maxCycle, ← parseNat fuel, ← parseNat faces⟩
-    let .proved a0 h0 ← StreamingLRAT.checkCertificate (splitRootCaseFormula n roots config 0) p0 | return none
-    let .proved a1 h1 ← StreamingLRAT.checkCertificate (splitRootCaseFormula n roots config 1) p1 | return none
-    let .proved a2 h2 ← StreamingLRAT.checkCertificate (splitRootCaseFormula n roots config 2) p2 | return none
-    let .proved a3 h3 ← StreamingLRAT.checkCertificate (splitRootCaseFormula n roots config 3) p3 | return none
+    let .proved a0 h0 ← checkRangeCertificate (splitRootCaseFormula n roots config 0) p0 | return none
+    let .proved a1 h1 ← checkRangeCertificate (splitRootCaseFormula n roots config 1) p1 | return none
+    let .proved a2 h2 ← checkRangeCertificate (splitRootCaseFormula n roots config 2) p2 | return none
+    let .proved a3 h3 ← checkRangeCertificate (splitRootCaseFormula n roots config 3) p3 | return none
     IO.println s!"Positive roots {roots} ({mode}): {a0}, {a1}, {a2}, {a3} checked actions across four cases"
     return some (RootCaseCertificate.ofSplit config (fun mask bound => by
       by_cases zero : mask = 0
@@ -296,7 +313,7 @@ def replayRootCase (n roots : Nat) (parts : List String) : IO (Option (RootCaseC
     | _ => pure ("","","","","",none)
   let some variant := variant | return none
   let config : RootCaseConfig n := ⟨variant, ← parseNat maxCycle, ← parseNat fuel, ← parseNat faces⟩
-  if let .proved actions unsat ← StreamingLRAT.checkCertificate (rootCaseFormula n roots config) path then
+  if let .proved actions unsat ← checkRangeCertificate (rootCaseFormula n roots config) path then
     IO.println s!"Positive roots {roots} ({mode}): {actions} checked actions"
     return some (RootCaseCertificate.ofUnsat config unsat)
   return none
@@ -340,7 +357,7 @@ def replayTargetTemplateBatch (n : Nat) (directory : System.FilePath) :
     let k ← parseNat maxCycle
     let depth ← parseNat fuel
     let faceDepth ← parseNat faces
-    let .proved actions unsat ← StreamingLRAT.checkCertificate (targetTemplateFormula n k depth faceDepth template) path
+    let .proved actions unsat ← checkRangeCertificate (targetTemplateFormula n k depth faceDepth template) path
       | return none
     IO.println s!"Two-target template {template.first},{template.second},{template.third}: {actions} checked actions"
     let some tail ← replayTargetTemplateBatch n directory rest | return none
@@ -369,7 +386,7 @@ def replayHybridRootCase (n roots : Nat) (parts : List String) : IO (Option (Hyb
     let k ← parseNat maxCycle
     let depth ← parseNat fuel
     let faceDepth ← parseNat faces
-    let .proved actions unsat ← StreamingLRAT.checkCertificate (groupedRootFormula n roots k depth faceDepth) path
+    let .proved actions unsat ← checkRangeCertificate (groupedRootFormula n roots k depth faceDepth) path
       | return none
     IO.println s!"Positive roots {roots} (grouped-root): {actions} checked actions"
     return some (.grouped (GroupedRootCase.ofUnsat k depth faceDepth unsat))
@@ -377,10 +394,10 @@ def replayHybridRootCase (n roots : Nat) (parts : List String) : IO (Option (Hyb
     let k ← parseNat maxCycle
     let depth ← parseNat fuel
     let faceDepth ← parseNat faces
-    let .proved a0 h0 ← StreamingLRAT.checkCertificate (groupedRootSplitFormula n roots k depth faceDepth 0) p0 | return none
-    let .proved a1 h1 ← StreamingLRAT.checkCertificate (groupedRootSplitFormula n roots k depth faceDepth 1) p1 | return none
-    let .proved a2 h2 ← StreamingLRAT.checkCertificate (groupedRootSplitFormula n roots k depth faceDepth 2) p2 | return none
-    let .proved a3 h3 ← StreamingLRAT.checkCertificate (groupedRootSplitFormula n roots k depth faceDepth 3) p3 | return none
+    let .proved a0 h0 ← checkRangeCertificate (groupedRootSplitFormula n roots k depth faceDepth 0) p0 | return none
+    let .proved a1 h1 ← checkRangeCertificate (groupedRootSplitFormula n roots k depth faceDepth 1) p1 | return none
+    let .proved a2 h2 ← checkRangeCertificate (groupedRootSplitFormula n roots k depth faceDepth 2) p2 | return none
+    let .proved a3 h3 ← checkRangeCertificate (groupedRootSplitFormula n roots k depth faceDepth 3) p3 | return none
     IO.println s!"Positive roots {roots} (split-grouped-root): {a0}, {a1}, {a2}, {a3} checked actions"
     return some (.grouped (GroupedRootCase.ofSplit k depth faceDepth (fun mask bound => by
       have masks : mask = 0 ∨ mask = 1 ∨ mask = 2 ∨ mask = 3 := by omega
@@ -425,7 +442,7 @@ The successful result contains a proof of the full mathematical statement. -/
 def replayRange (cases : Array (List String)) : (n : Nat) → IO (Option (FixedRange n))
   | 0 => do
     if let ["direct", path] := cases[0]! then
-      if let .proved actions unsat ← StreamingLRAT.checkCertificate (finiteFormula 0) path then
+      if let .proved actions unsat ← checkRangeCertificate (finiteFormula 0) path then
         IO.println s!"Dimension 0: {actions} checked actions"
         return some ⟨fun m bound G noCycle => by
           have equal : m = 0 := by omega
@@ -454,7 +471,7 @@ def replayRange (cases : Array (List String)) : (n : Nat) → IO (Option (FixedR
       let some batch ← replayMixedRootBatch (n+1) path (rootParameters (n+1)) | return none
       return some (mixedRootRangeStep lower batch)
     | ["direct", path] =>
-      if let .proved actions unsat ← StreamingLRAT.checkCertificate (finiteFormula (n+1)) path then
+      if let .proved actions unsat ← checkRangeCertificate (finiteFormula (n+1)) path then
         IO.println s!"Dimension {n+1}: {actions} checked actions"
         return some (directRangeStep lower unsat)
       return none
@@ -463,22 +480,22 @@ def replayRange (cases : Array (List String)) : (n : Nat) → IO (Option (FixedR
       let depth ← parseNat fuel
       let faceDepth ← parseNat faces
       if mode == "minimum" then
-        if let .proved actions unsat ← StreamingLRAT.checkCertificate
+        if let .proved actions unsat ← checkRangeCertificate
             (sharedMinimumFormula (n+1) k depth faceDepth) path then
           IO.println s!"Dimension {n+1}: {actions} checked actions"
           return some (minimumRangeStep lower k depth faceDepth unsat)
       else if mode == "strong" then
-        if let .proved actions unsat ← StreamingLRAT.checkCertificate
+        if let .proved actions unsat ← checkRangeCertificate
             (strongFormula (n+1) k depth faceDepth) path then
           IO.println s!"Dimension {n+1}: {actions} checked actions"
           return some (strongRangeStep lower k depth faceDepth unsat)
       else if mode == "expanded" then
-        if let .proved actions unsat ← StreamingLRAT.checkCertificate
+        if let .proved actions unsat ← checkRangeCertificate
             (expandedFormula (n+1) k depth faceDepth) path then
           IO.println s!"Dimension {n+1}: {actions} checked actions"
           return some (expandedRangeStep lower k depth faceDepth unsat)
       else if mode == "ranked" then
-        if let .proved actions unsat ← StreamingLRAT.checkCertificate
+        if let .proved actions unsat ← checkRangeCertificate
             (rankedFormula (n+1) k depth faceDepth) path then
           IO.println s!"Dimension {n+1}: {actions} checked actions"
           return some (rankedRangeStep lower k depth faceDepth unsat)
@@ -490,7 +507,7 @@ def replayRange (cases : Array (List String)) : (n : Nat) → IO (Option (FixedR
         let ordered := mode != "ranked-anchor"
         let compact := mode == "compact-anchor"
         let directory : System.FilePath := path
-        if let .proved actions anchorProof ← StreamingLRAT.checkCertificate
+        if let .proved actions anchorProof ← checkRangeCertificate
             (rankedInternalAnchorFormula (n+1) k depth faceDepth) (directory / "internal.lrat") then
           IO.println s!"Dimension {n+1} internal anchor principle: {actions} checked actions"
           let some batch ← replayAnchorBatch ordered compact (n+1) k depth faceDepth directory

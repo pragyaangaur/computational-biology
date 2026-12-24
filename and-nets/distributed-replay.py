@@ -32,7 +32,13 @@ ROOT_FLAGS = {
 }
 
 
-def make_plan(limit):
+def make_plan(limit, prefer_run=""):
+    if prefer_run and not prefer_run.isdecimal():
+        raise ValueError("Expected a numeric preferred native run ID")
+
+    def root_priority(record):
+        preferred = bool(prefer_run and record.get("ci_run", "").endswith("/actions/runs/" + prefer_run))
+        return (not preferred, record["clauses"])
     direct = {r['dimension']: r for r in json.loads((ROOT / 'direct-formal-certificates.json').read_text())}
     records = json.loads((ROOT / 'native-formal-certificates.json').read_text())
     single, roots, anchors, internal = native_cases(records)
@@ -61,7 +67,7 @@ def make_plan(limit):
             if d != n:
                 continue
             for count, record in batch.items():
-                if count not in mixed or record['clauses'] < mixed[count]['clauses']:
+                if count not in mixed or root_priority(record) < root_priority(mixed[count]):
                     mixed[count] = record
         split_roots = {count: batch for (dimension,count), batch in splits.items() if dimension == n}
         available = set(mixed) | set(split_roots)
@@ -240,6 +246,7 @@ if __name__ == '__main__':
     plan_parser = sub.add_parser('plan')
     plan_parser.add_argument('limit', type=int)
     plan_parser.add_argument('output', type=Path)
+    plan_parser.add_argument('--prefer-run', default='')
     case_parser = sub.add_parser('case')
     case_parser.add_argument('plan', type=Path)
     case_parser.add_argument('case_id')
@@ -255,7 +262,7 @@ if __name__ == '__main__':
     release_parser.add_argument('path', type=Path)
     args = parser.parse_args()
     if args.operation == 'plan':
-        args.output.write_text(json.dumps(make_plan(args.limit), indent=2) + '\n')
+        args.output.write_text(json.dumps(make_plan(args.limit, args.prefer_run), indent=2) + '\n')
     elif args.operation == 'fetch-proof':
         fetch_proof(args.run, args.path)
     elif args.operation == 'release-proof':

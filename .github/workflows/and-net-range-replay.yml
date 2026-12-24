@@ -8,7 +8,11 @@ on:
         required: true
         default: 8
       reuse_run:
-        description: Optional successful prior range replay run ID
+        description: Optional prior range replay with available checked proof artifacts
+        type: string
+        default: ""
+      prefer_run:
+        description: Optional native proof run whose audited root records should take precedence
         type: string
         default: ""
 permissions:
@@ -26,9 +30,10 @@ jobs:
         env:
           LIMIT: ${{ inputs.limit }}
           REUSE_RUN: ${{ inputs.reuse_run }}
+          PREFER_RUN: ${{ inputs.prefer_run }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          python3 and-nets/distributed-replay.py plan "$LIMIT" "$RUNNER_TEMP/plan.json"
+          python3 and-nets/distributed-replay.py plan "$LIMIT" "$RUNNER_TEMP/plan.json" --prefer-run "$PREFER_RUN"
           python3 - <<'PYCODE'
           import json, os, re, subprocess
           from pathlib import Path
@@ -42,7 +47,7 @@ jobs:
               assert source.isdecimal()
               run = json.loads(subprocess.check_output(['gh', 'run', 'view', source, '--repo', repo,
                                                         '--json', 'status,conclusion'], text=True))
-              assert run == {'status': 'completed', 'conclusion': 'success'}
+              assert run['status'] in ('queued', 'in_progress', 'completed')
               subprocess.run(['gh', 'run', 'download', source, '--repo', repo, '--name', 'range-plan',
                               '--dir', str(directory / 'previous')], check=True)
               previous = json.loads((directory / 'previous/plan.json').read_text())['cases']

@@ -74,8 +74,8 @@ def make_plan(limit):
                     mode, _, _, *parameters, _ = batch[0]['arguments']
                     if len(batch) == 1:
                         mode = 'split-two-target-root-one-mask'
-                    generator = 'grouped_root_decision' if mode == 'split-grouped-root' else 'root_decision'
-                    if mode == 'split-grouped-root':
+                    generator = 'grouped_root_decision' if mode in ('split-grouped-root', 'split-degree-grouped-root') else 'root_decision'
+                    if mode in ('split-grouped-root', 'split-degree-grouped-root'):
                         used_grouped = True
                     case_ids = []
                     for record in batch:

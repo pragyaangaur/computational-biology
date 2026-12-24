@@ -350,6 +350,47 @@ def groupedRootSplitAssertions (n roots maxCycle fuel faces mask : Nat) : List (
 def groupedRootSplitFormula (n roots maxCycle fuel faces mask : Nat) : Std.Sat.CNF Nat :=
   numberFormula (compileNaryAssertions (groupedRootSplitAssertions n roots maxCycle fuel faces mask))
 
+/-- Positive inputs to the first positive-input target. In the grouped
+order these are all root vertices, and the input count is at most `roots`. -/
+def groupedFirstTargetInputs (n roots : Nat) : List (Expr (InputAtom (Fin n))) :=
+  ((List.finRange n).take roots).map fun j =>
+    if h : roots < n then positiveAtom j ⟨roots,h⟩ else .constant false
+
+def groupedDegreeAssertions (n roots degree : Nat) : List (Expr (InputAtom (Fin n))) :=
+  let inputs := groupedFirstTargetInputs n roots
+  [splitLiteral (atLeastExpr inputs degree) true,
+    splitLiteral (atLeastExpr inputs (degree+1)) false]
+
+theorem grouped_degree_covers (n roots : Nat) (assignment : InputAtom (Fin n) → Bool) :
+    ∃ degree, degree ≤ roots ∧ ∀ e ∈ groupedDegreeAssertions n roots degree,
+      e.evaluate assignment = true := by
+  let inputs := groupedFirstTargetInputs n roots
+  let degree := (inputs.filter (Expr.evaluate assignment)).length
+  have inputsBound : inputs.length ≤ roots := by
+    simp only [inputs,groupedFirstTargetInputs,List.length_map,List.length_take]
+    exact Nat.min_le_left _ _
+  have bound : degree ≤ roots := (List.length_filter_le _ _).trans inputsBound
+  refine ⟨degree,bound,?_⟩
+  intro e member
+  simp only [groupedDegreeAssertions,List.mem_cons,List.not_mem_nil,or_false] at member
+  rcases member with rfl | rfl
+  · apply split_literal_valid
+    exact (at_least_expr_iff assignment inputs degree).mpr (Nat.le_refl _)
+  · apply split_literal_valid
+    apply Bool.eq_false_iff.mpr
+    intro holds
+    have impossible := (at_least_expr_iff assignment inputs (degree+1)).mp holds
+    change degree+1 ≤ degree at impossible
+    omega
+
+def groupedRootDegreeSplitAssertions (n roots maxCycle fuel faces degree : Nat) : List (Expr (InputAtom (Fin n))) :=
+  groupedRootAssertions n roots maxCycle fuel faces ++ groupedDegreeAssertions n roots degree
+
+def groupedRootDegreeSplitFormula (n roots maxCycle fuel faces degree : Nat) : Std.Sat.CNF Nat :=
+  numberFormula (compileNaryAssertions (groupedRootDegreeSplitAssertions n roots maxCycle fuel faces degree))
+
+#print axioms grouped_degree_covers
+
 #print axioms grouped_root_assignment_refutes
 #print axioms grouped_root_formula_refutes
 

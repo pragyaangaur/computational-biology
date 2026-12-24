@@ -31,6 +31,18 @@ def GroupedRootCase.ofSplit (maxCycle fuel faces : Nat)
   · exact satisfied e base
   · exact split e extra
 
+def GroupedRootCase.ofDegreeSplit (maxCycle fuel faces : Nat)
+    (unsat : ∀ degree, degree ≤ roots → (groupedRootDegreeSplitFormula n roots maxCycle fuel faces degree).Unsat) :
+    GroupedRootCase n roots := by
+  refine ⟨maxCycle,fuel,faces,?_⟩
+  rintro ⟨assignment,satisfied⟩
+  obtain ⟨degree,bound,split⟩ := grouped_degree_covers n roots assignment
+  apply nary_unsat_refutes _ ((numberFormula_unsat_iff _).mp (unsat degree bound))
+  refine ⟨assignment,fun e member => ?_⟩
+  rcases List.mem_append.mp member with base | extra
+  · exact satisfied e base
+  · exact split e extra
+
 /-- A root-count case can use the original ordering, the positive-pattern
 ordering, or an exhaustive family of fixed two-target templates. -/
 inductive HybridRootEvidence (n roots : Nat) where

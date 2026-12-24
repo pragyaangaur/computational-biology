@@ -381,6 +381,22 @@ def mixedRootTemplateRangeStep (lower : FixedRange n)
 structure HybridRootBatch (n : Nat) (cases : List Nat) : Type where
   sound : ∀ roots ∈ cases, HybridRootEvidence n roots
 
+structure GroupedDegreeBatch (n roots maxCycle fuel faces : Nat) (degrees : List Nat) where
+  sound : ∀ degree ∈ degrees, (groupedRootDegreeSplitFormula n roots maxCycle fuel faces degree).Unsat
+
+def replayGroupedDegreeBatch (n roots maxCycle fuel faces : Nat) :
+    (degrees : List Nat) → List String → IO (Option (GroupedDegreeBatch n roots maxCycle fuel faces degrees))
+  | [], [] => pure (some ⟨fun degree member => False.elim (List.not_mem_nil member)⟩)
+  | degree :: rest, path :: paths => do
+    let .proved actions unsat ← checkRangeCertificate (groupedRootDegreeSplitFormula n roots maxCycle fuel faces degree) path
+      | return none
+    IO.println s!"Positive roots {roots}, first target degree {degree}: {actions} checked actions"
+    let some tail ← replayGroupedDegreeBatch n roots maxCycle fuel faces rest paths | return none
+    return some ⟨fun d member =>
+      if eq : d = degree then eq.symm ▸ unsat
+      else tail.sound d ((List.mem_cons.mp member).resolve_left eq)⟩
+  | _, _ => pure none
+
 def replayHybridRootCase (n roots : Nat) (parts : List String) : IO (Option (HybridRootEvidence n roots)) := do
   if let ["grouped-root",maxCycle,fuel,faces,path] := parts then
     let k ← parseNat maxCycle
@@ -406,6 +422,13 @@ def replayHybridRootCase (n roots : Nat) (parts : List String) : IO (Option (Hyb
       · exact h1
       · exact h2
       · exact h3)))
+  if let "split-degree-grouped-root" :: maxCycle :: fuel :: faces :: paths := parts then
+    let k ← parseNat maxCycle
+    let depth ← parseNat fuel
+    let faceDepth ← parseNat faces
+    let some batch ← replayGroupedDegreeBatch n roots k depth faceDepth (List.range (roots+1)) paths | return none
+    return some (.grouped (GroupedRootCase.ofDegreeSplit k depth faceDepth (fun degree bound =>
+      batch.sound degree (List.mem_range.mpr (by omega)))))
   let some certificate ← replayRootCase n roots parts | return none
   return some (.ordinary certificate)
 

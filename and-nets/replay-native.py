@@ -59,7 +59,7 @@ def complete_split_cases(records):
     groups = {}
     for record in records:
         mode, *args = record['arguments']
-        if mode not in ('split-source-root', 'split-state-root', 'split-source-three-root', 'split-missing-root', 'split-grouped-root'):
+        if mode not in ('split-source-root', 'split-state-root', 'split-source-three-root', 'split-missing-root', 'split-grouped-root', 'split-degree-grouped-root'):
             continue
         dimension, roots, max_cycle, fuel, faces, mask = map(int, args)
         key = (dimension, roots, mode, max_cycle, fuel, faces)
@@ -69,7 +69,12 @@ def complete_split_cases(records):
             batch[mask] = record
     complete = {}
     for (dimension, roots, mode, max_cycle, fuel, faces), batch in groups.items():
-        required = [1] if dimension == roots + 2 and mode == 'split-source-root' else range(4)
+        if mode == 'split-degree-grouped-root':
+            required = range(roots + 1)
+        elif dimension == roots + 2 and mode == 'split-source-root':
+            required = [1]
+        else:
+            required = range(4)
         if not set(required) <= set(batch):
             continue
         records = [batch[mask] for mask in required]
@@ -106,6 +111,8 @@ def complete_template_cases(records):
 
 def split_generator_args(record):
     mode, *case, mask = record['arguments']
+    if mode == 'split-degree-grouped-root':
+        return ['--degree-split', mask, *case]
     if mode == 'split-grouped-root':
         return ['--split', mask, *case]
     flag = {'split-source-root': '--source', 'split-state-root': '--state-ranks',
@@ -177,8 +184,8 @@ def replay(limit):
                         mode, _, _, *parameters, _ = batch[0]['arguments']
                         if len(batch) == 1:
                             mode = 'split-two-target-root-one-mask'
-                        generator = 'grouped_root_decision' if mode == 'split-grouped-root' else 'root_decision'
-                        if mode == 'split-grouped-root':
+                        generator = 'grouped_root_decision' if mode in ('split-grouped-root', 'split-degree-grouped-root') else 'root_decision'
+                        if mode in ('split-grouped-root', 'split-degree-grouped-root'):
                             used_grouped = True
                             subprocess.run(['lake', 'build', generator], cwd=ROOT, check=True)
                         proofs = []

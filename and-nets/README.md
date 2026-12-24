@@ -83,12 +83,12 @@ Use the GitHub Actions workflow form with `limit=9` to replay the latest complet
 | 11 | Grouped roots 4–6, single-activation parity closure | [51554877162](https://github.com/pragyaangaur/computational-biology/actions/runs/51554877162) |
 | 11 | Five explicit first-target cutoff cases | [51559063911](https://github.com/pragyaangaur/computational-biology/actions/runs/51559063911) |
 
-Thirteen of the eighteen first-target degree cases have passed Lean LRAT checking and the [independent formula audit](https://github.com/pragyaangaur/computational-biology/actions/runs/51551530757). The remaining five degrees are under selective refinement.
+Fourteen of the eighteen first-target degree cases have passed Lean LRAT checking and independent formula audits ([initial audit](https://github.com/pragyaangaur/computational-biology/actions/runs/51551530757), [additional audit](https://github.com/pragyaangaur/computational-biology/actions/runs/51559855849)). The remaining four degrees are under selective refinement. Root count six, degree one has three of its four mask certificates audited.
 
 | Positive roots | Audited first-target degrees | Outstanding degrees |
 |---:|---|---|
 | 4 | 0, 2, 3, 4 | 1 |
-| 5 | 0, 3, 4, 5 | 1, 2 |
+| 5 | 0, 2, 3, 4, 5 | 1 |
 | 6 | 0, 3, 4, 5, 6 | 1, 2 |
 
 ## Related work

@@ -435,6 +435,10 @@ def replayGroupedCutCase (n roots maxCycle fuel faces cut : Nat) (description : 
       let some certificate ← replayGroupedDegreeCase n roots maxCycle fuel faces (roots-cut) (description.drop 7).toString | return none
       return some (GroupedCutCase.ofDegree proper certificate)
     else return none
+  if description.startsWith "structural:" then
+    let .proved actions unsat ← checkRangeCertificate (groupedRootStructuralCutFormula n roots maxCycle fuel faces cut) (description.drop 11).toString | return none
+    IO.println s!"Positive roots {roots}, structural first-target cut {cut}: {actions} checked actions"
+    return some (GroupedCutCase.ofStructuralUnsat unsat)
   let .proved actions unsat ← checkRangeCertificate (groupedRootCutFormula n roots maxCycle fuel faces cut) description | return none
   IO.println s!"Positive roots {roots}, first-target cut {cut}: {actions} checked actions"
   return some (GroupedCutCase.ofUnsat unsat)

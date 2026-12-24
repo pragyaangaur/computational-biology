@@ -12,7 +12,8 @@ def groupedRootMain (args : List String) : IO UInt32 := do
   let rest := if checkOnly || mapOnly then args.drop 1 else args
   let activation := rest.head? == some "--activation"
   let rest := if activation then rest.drop 1 else rest
-  let cutSplit := rest.head? == some "--cut"
+  let structuralCut := rest.head? == some "--structural-cut"
+  let cutSplit := rest.head? == some "--cut" || structuralCut
   let degreeMask := rest.head? == some "--degree-mask"
   let degreeSplit := rest.head? == some "--degree-split" || degreeMask
   let split ← if rest.head? == some "--split" || degreeSplit || cutSplit then do
@@ -39,7 +40,8 @@ def groupedRootMain (args : List String) : IO UInt32 := do
     let assertions := match split with
       | some value => match mask with
         | some m => groupedRootDegreeMaskAssertions n roots k depth faceDepth value m
-        | none => if cutSplit then groupedRootCutAssertions n roots k depth faceDepth value
+        | none => if structuralCut then groupedRootStructuralCutAssertions n roots k depth faceDepth value
+          else if cutSplit then groupedRootCutAssertions n roots k depth faceDepth value
           else if degreeSplit then groupedRootDegreeSplitAssertions n roots k depth faceDepth value
           else groupedRootSplitAssertions n roots k depth faceDepth value
       | none => if activation then groupedRootActivationAssertions n roots k depth faceDepth
@@ -59,7 +61,7 @@ def groupedRootMain (args : List String) : IO UInt32 := do
     IO.println s!"{formula.numLiterals} variables, {formula.clauses.size} clauses"
     return 0
   | _ =>
-    IO.eprintln "Usage: grouped_root_decision [--check|--map] [--activation|--split MASK|--degree-split DEGREE|--degree-mask DEGREE MASK|--cut CUT] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
+    IO.eprintln "Usage: grouped_root_decision [--check|--map] [--activation|--split MASK|--degree-split DEGREE|--degree-mask DEGREE MASK|--cut CUT|--structural-cut CUT] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
     return 2
 
 end AndNet

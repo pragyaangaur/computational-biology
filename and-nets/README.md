@@ -18,13 +18,13 @@ Find the least dimension $d_\wedge$ admitting an and-net with no fixed point and
 
 ## Current result
 
-**The independently checked computational enclosure is $11\le d_\wedge\le12$.** The full fixed-point property is proved end-to-end in Lean through dimension nine. Every native certificate family needed for dimension ten has passed the independent formula audit. The full [dimension-ten Lean range replay](https://github.com/pragyaangaur/computational-biology/actions/runs/51547163341) is running. Dimension eleven remains open.
+**The Lean-verified enclosure is $11\le d_\wedge\le12$.** The full fixed-point property is proved end-to-end in Lean through dimension ten, and Ruet’s dimension-twelve witness is verified. The [full-range replay](https://github.com/pragyaangaur/computational-biology/actions/runs/51547163341) passed. Dimension eleven remains open.
 
 | Dimension | Evidence | Status |
 |---:|---|---|
-| 0–9 | Complete native Lean range replay | Verified |
+| 0–10 | Complete native Lean range replay | Verified |
 | 10 | All 36 shortest-anchor cases excluded with independently Lean-checked LRAT certificates. The full generator reduction is a written argument. | Computationally excluded |
-| 10 | All six ordinary root counts (2–7) and all 35 two-target templates are covered by audited Lean-checked certificates. | Full range replay running |
+| 10 | All six ordinary root counts (2–7) and all 35 two-target templates are covered by audited Lean-checked certificates. | Full range replay verified |
 | 11 | 29 of 45 shortest-anchor cases independently excluded. Native root counts 2, 3, 6, 7 and 8 are covered by audited certificates. | Counts 4 and 5 unresolved |
 | 11 | All 56 two-target templates have now passed independent audit and Lean LRAT checking. | Certificate family complete |
 | 12 | Ruet's explicit counterexample, with no fixed points and no local negative cycles. | Verified in Lean |
@@ -51,7 +51,7 @@ The formalization develops several reductions for a minimum counterexample. They
 |---|---|
 | [Native certificate manifest](native-formal-certificates.json) | Exact generated CNF hashes, LRAT hashes, checked action counts, and source runs. |
 | [Direct formal certificates](direct-formal-certificates.json) | Direct native refutations in dimensions zero through six. |
-| [Dimension-nine range replay](experiments/native-range-9.txt) | The complete fixed-point theorem through dimension nine. |
+| [Dimension-ten range replay](experiments/native-range-10.txt) | The complete fixed-point theorem through dimension ten. |
 | [Template range control](experiments/target-template-range-control.txt) · [Grouped-root range control](experiments/grouped-root-range-control.txt) | End-to-end verified composition of the newer proof families. |
 | [Anchored SAT encoding](encoding.md) · [Research log](research-log.md) | Mathematical reduction, search history, and evidence for the independent computational lower bound. |
 
@@ -61,7 +61,7 @@ The Lean-native compiler generates the formula from mathematical assertions, che
 
 The large calculations are intended for GitHub-hosted runners. The [distributed range replay](../.github/workflows/and-net-range-replay.yml) regenerates or reuses checked proof certificates and composes them in Lean. The [certificate audit](../.github/workflows/and-net-audit.yml) independently reproduces formula hashes from completed remote jobs.
 
-Use the GitHub Actions workflow form with `limit=9` to replay the latest completely established native range. Local work is limited to source editing and lightweight metadata inspection; computation and proof replay stay on the hosted runners. See the [overnight handoff](overnight-2026-12-19.md) for the preceding search and resume instructions.
+Use the GitHub Actions workflow form with `limit=10` and `reuse_run=51547163341` to replay the latest completely established native range. Local work is limited to source editing and lightweight metadata inspection; computation and proof replay stay on the hosted runners. See the [overnight handoff](overnight-2026-12-19.md) for the preceding search and resume instructions.
 
 ### Current search campaigns
 

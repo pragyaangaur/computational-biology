@@ -1,0 +1,395 @@
+info: downloading https://releases.lean-lang.org/lean4/v4.36.0/lean-4.36.0-linux.tar.zst
+info: installing /home/runner/.elan/toolchains/leanprover--lean4---v4.36.0
+ℹ [2/164] Built StreamingLRAT (710ms)
+info: StreamingLRAT.lean:131:0: 'AndNet.StreamingLRAT.step' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: StreamingLRAT.lean:132:0: 'AndNet.StreamingLRAT.advance' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [4/164] Built CNFNumbering (860ms)
+info: CNFNumbering.lean:137:0: 'AndNet.numberFormula_unsat_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [5/164] Built CircuitEncoding (1.3s)
+info: CircuitEncoding.lean:181:0: 'AndNet.compileGates_correct' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: CircuitEncoding.lean:182:0: 'AndNet.compileGates_sat' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: CircuitEncoding.lean:183:0: 'AndNet.unsat_compilation_refutes' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [8/164] Built StreamingLRAT:c.o (614ms)
+✔ [9/164] Built CNFNumbering:c.o (171ms)
+✔ [10/164] Built CircuitEncoding:c.o (528ms)
+ℹ [11/164] Built PositiveClosure (2.3s)
+info: PositiveClosure.lean:1443:0: 'AndNet.expanded_fixed_iff' does not depend on any axioms
+info: PositiveClosure.lean:1444:0: 'AndNet.positive_closure_of_no_negative_cycle' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PositiveClosure.lean:1445:0: 'AndNet.no_negative_positive_return' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PositiveClosure.lean:1446:0: 'AndNet.negative_walk_has_simple_cycle' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PositiveClosure.lean:1447:0: 'AndNet.unary_substitution_signed_walk' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PositiveClosure.lean:1448:0: 'AndNet.unary_substitution_fixed_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PositiveClosure.lean:1449:0: 'AndNet.substitution_signed_walk' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PositiveClosure.lean:1450:0: 'AndNet.substitution_positive_local' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PositiveClosure.lean:1451:0: 'AndNet.substitution_negative_local' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PositiveClosure.lean:1452:0: 'AndNet.substitution_fixed_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PositiveClosure.lean:1453:0: 'AndNet.minimal_no_constant_row' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PositiveClosure.lean:1454:0: 'AndNet.minimal_incoming_to_subset' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PositiveClosure.lean:1455:0: 'AndNet.minimal_has_negative_outgoing' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PositiveClosure.lean:1456:0: 'AndNet.minimal_unary_positive_outgoing' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PositiveClosure.lean:1457:0: 'AndNet.zero_faces_of_smaller_fixed' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PositiveClosure.lean:1458:0: 'AndNet.restrict_no_negative_cycle' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PositiveClosure.lean:1459:0: 'AndNet.derivative_positive_local' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PositiveClosure.lean:1460:0: 'AndNet.derivative_negative_local' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PositiveClosure.lean:1461:0: 'AndNet.local_positive_derivative' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PositiveClosure.lean:1462:0: 'AndNet.local_negative_derivative' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PositiveClosure.lean:1463:0: 'AndNet.restrict_positive_derivative' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PositiveClosure.lean:1464:0: 'AndNet.restrict_negative_derivative' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PositiveClosure.lean:1465:0: 'AndNet.face_output_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PositiveClosure.lean:1466:0: 'AndNet.faceState_flip' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PositiveClosure.lean:1467:0: 'AndNet.local_iff_changed_output' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PositiveClosure.lean:1468:0: 'AndNet.simultaneous_localization_iff' does not depend on any axioms
+info: PositiveClosure.lean:1469:0: 'AndNet.zero_face_ancestor_state' does not depend on any axioms
+info: PositiveClosure.lean:1470:0: 'AndNet.zero_face_descendant_state' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PositiveClosure.lean:1471:0: 'AndNet.positive_acyclic' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PositiveClosure.lean:1472:0: 'AndNet.positive_closure_minimal' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PositiveClosure.lean:1473:0: 'AndNet.no_single_negative_cycle' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [13/164] Built CardinalityEncoding (774ms)
+info: CardinalityEncoding.lean:68:0: 'AndNet.at_least_expr_iff' depends on axioms: [propext, Quot.sound]
+info: CardinalityEncoding.lean:69:0: 'AndNet.count_le_expr_valid' depends on axioms: [propext, Quot.sound]
+info: CardinalityEncoding.lean:70:0: 'AndNet.count_le_expr_sound' depends on axioms: [propext, Quot.sound]
+✔ [15/164] Built PositiveClosure:c.o (332ms)
+✔ [16/164] Built CardinalityEncoding:c.o (364ms)
+ℹ [17/164] Built SharedCircuit (1.3s)
+info: SharedCircuit.lean:135:0: 'AndNet.shared_unsat_refutes' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [18/164] Built ExprSimplification (2.4s)
+info: ExprSimplification.lean:79:0: 'AndNet.Expr.simplify_with_eval' depends on axioms: [propext]
+ℹ [19/164] Built ContextReduction (1.3s)
+info: ContextReduction.lean:448:0: 'AndNet.minimal_context_two_missing_vertices' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextReduction.lean:449:0: 'AndNet.minimal_context_reduction' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextReduction.lean:450:0: 'AndNet.conjunction_derivative_factors' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextReduction.lean:451:0: 'AndNet.context_no_negative_cycle' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextReduction.lean:452:0: 'AndNet.context_fixed' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ContextReduction.lean:453:0: 'AndNet.context_outgoing_negative' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [20/164] Built FiniteReduction (1.1s)
+info: FiniteReduction.lean:234:0: 'AndNet.finite_range_fixed' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: FiniteReduction.lean:235:0: 'AndNet.finite_minimal_conditions' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: FiniteReduction.lean:236:0: 'AndNet.freeVerticesRelabel' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: FiniteReduction.lean:237:0: 'AndNet.smaller_dimensions_imply_proper_subtypes' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [22/164] Built Switching (1.4s)
+info: Switching.lean:220:0: 'AndNet.switch_output' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: Switching.lean:221:0: 'AndNet.switch_fixed_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: Switching.lean:222:0: 'AndNet.switch_no_negative_cycle' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [27/164] Built SharedCircuit:c.o (548ms)
+ℹ [28/164] Built LocalRanking (969ms)
+info: LocalRanking.lean:214:0: 'AndNet.local_rank_strict' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: LocalRanking.lean:215:0: 'AndNet.local_color_edge' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: LocalRanking.lean:216:0: 'AndNet.rank_color_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [29/164] Built CycleEncoding (792ms)
+info: CycleEncoding.lean:175:0: 'AndNet.shortest_internal_cycle' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: CycleEncoding.lean:176:0: 'AndNet.internal_cycle_length_bounds' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: CycleEncoding.lean:177:0: 'AndNet.negative_cycle_has_conflict' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: CycleEncoding.lean:178:0: 'AndNet.negative_cycle_has_external_conflict' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [30/164] Built ContextReduction:c.o (199ms)
+✔ [33/164] Built FiniteReduction:c.o (226ms)
+✔ [34/164] Built Switching:c.o (202ms)
+✔ [35/164] Built ExprSimplification:c.o (371ms)
+✔ [36/164] Built LocalRanking:c.o (165ms)
+✔ [37/164] Built CycleEncoding:c.o (137ms)
+ℹ [38/164] Built FlatAssertions (930ms)
+info: FlatAssertions.lean:116:0: 'AndNet.flat_unsat_refutes' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [39/164] Built UnaryNormalization (1.1s)
+info: UnaryNormalization.lean:266:0: 'AndNet.normalized_minimum_counterexample' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: UnaryNormalization.lean:267:0: 'AndNet.normalize_minimal_unary_rows' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: UnaryNormalization.lean:268:0: 'AndNet.unary_acyclic_minimum' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: UnaryNormalization.lean:269:0: 'AndNet.finite_acyclic_wellFounded' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [42/164] Built NegativeOnly (834ms)
+info: NegativeOnly.lean:75:0: 'AndNet.minimum_global_reach' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: NegativeOnly.lean:76:0: 'AndNet.minimum_has_positive_edge' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [44/164] Built UnaryNormalization:c.o (234ms)
+✔ [45/164] Built FlatAssertions:c.o (240ms)
+✔ [46/164] Built NegativeOnly:c.o (249ms)
+ℹ [47/164] Built NetworkEncoding (1.4s)
+info: NetworkEncoding.lean:370:0: 'AndNet.base_formula_refutes_counterexample' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: NetworkEncoding.lean:371:0: 'AndNet.cycle_expression_valid' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: NetworkEncoding.lean:372:0: 'AndNet.row_expression_iff' depends on axioms: [propext, Quot.sound]
+info: NetworkEncoding.lean:373:0: 'AndNet.state_expression_iff' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: NetworkEncoding.lean:374:0: 'AndNet.disjoint_expression_iff' depends on axioms: [propext]
+ℹ [49/164] Built NaryCircuit (913ms)
+info: NaryCircuit.lean:251:0: 'AndNet.nary_unsat_refutes' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [51/164] Built NaryCircuit:c.o (341ms)
+✔ [52/164] Built NetworkEncoding:c.o (1.4s)
+ℹ [53/164] Built MinimalEncoding (1.2s)
+info: MinimalEncoding.lean:410:0: 'AndNet.minimal_formula_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: MinimalEncoding.lean:411:0: 'AndNet.positive_closure_expression_valid' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: MinimalEncoding.lean:412:0: 'AndNet.context_expression_valid' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: MinimalEncoding.lean:413:0: 'AndNet.cut_expression_valid' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: MinimalEncoding.lean:414:0: 'AndNet.unary_outgoing_valid' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: MinimalEncoding.lean:415:0: 'AndNet.normalized_unary_valid' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [55/164] Built CycleAnchor (1.7s)
+info: CycleAnchor.lean:451:0: 'AndNet.triangle_all_negative' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: CycleAnchor.lean:452:0: 'AndNet.labeled_anchor_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: CycleAnchor.lean:453:0: 'AndNet.anchor_forward_external_vertex' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: CycleAnchor.lean:454:0: 'AndNet.relabel_internal_cycle' depends on axioms: [propext, Quot.sound]
+info: CycleAnchor.lean:455:0: 'AndNet.anchorRelabel' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: CycleAnchor.lean:456:0: 'AndNet.rotate_to_external_positive_target' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: CycleAnchor.lean:457:0: 'AndNet.external_conflict_targets' depends on axioms: [propext]
+info: CycleAnchor.lean:458:0: 'AndNet.rotate_global_cycle' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [57/164] Built FiniteDecision (868ms)
+info: FiniteDecision.lean:119:0: 'AndNet.finite_lrat_range_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: FiniteDecision.lean:120:0: 'AndNet.finite_lrat_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [59/164] Built MinimalEncoding:c.o (1.0s)
+ℹ [60/164] Built AncestorEncoding (946ms)
+info: AncestorEncoding.lean:106:0: 'AndNet.ancestor_assertions_valid' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [61/164] Built CycleAnchor:c.o (427ms)
+✔ [63/164] Built FiniteDecision:c.o (1.1s)
+ℹ [64/164] Built Ordering (1.6s)
+info: Ordering.lean:430:0: 'AndNet.minimum_triangle_indegree' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: Ordering.lean:431:0: 'AndNet.minimum_external_signature' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: Ordering.lean:432:0: 'AndNet.negative_triangle_internal' depends on axioms: [propext]
+info: Ordering.lean:433:0: 'AndNet.external_lex_leader_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: Ordering.lean:434:0: 'AndNet.equal_key_swap_preserves' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: Ordering.lean:435:0: 'AndNet.bitWord_lex_constraint' depends on axioms: [propext, Quot.sound]
+info: Ordering.lean:436:0: 'AndNet.anchored_key_components' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: Ordering.lean:437:0: 'AndNet.anchored_key_order_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [65/164] Built AnchoredEncoding (1.5s)
+info: AnchoredEncoding.lean:196:0: 'AndNet.anchor_expressions_valid' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AnchoredEncoding.lean:197:0: 'AndNet.anchored_formula_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [68/164] Built Ordering:c.o (260ms)
+✔ [69/164] Built AncestorEncoding:c.o (393ms)
+ℹ [70/164] Built FaceEncoding (851ms)
+info: FaceEncoding.lean:125:0: 'AndNet.finite_face_assertions_valid' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [72/164] Built AnchoredEncoding:c.o (791ms)
+ℹ [73/164] Built PositiveOrdering (983ms)
+info: PositiveOrdering.lean:256:0: 'AndNet.positive_topological_order_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: PositiveOrdering.lean:257:0: 'AndNet.positive_root_partition_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [75/164] Built FaceEncoding:c.o (377ms)
+ℹ [76/164] Built AnchorOrderingEncoding (1.3s)
+info: AnchorOrderingEncoding.lean:287:0: 'AndNet.anchor_order_assertions_valid' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AnchorOrderingEncoding.lean:288:0: 'AndNet.anchor_degree_order_assertions_valid' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AnchorOrderingEncoding.lean:289:0: 'AndNet.triangle_sign_assertions_valid' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AnchorOrderingEncoding.lean:290:0: 'AndNet.LabeledAnchor.relabelSuffix' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [77/164] Built SinglePositiveSource (639ms)
+info: SinglePositiveSource.lean:165:0: 'AndNet.single_positive_source_fixed' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [78/164] Built SinglePositiveSink (723ms)
+info: SinglePositiveSink.lean:205:0: 'AndNet.single_positive_sink_fixed' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [82/164] Built PositiveOrdering:c.o (120ms)
+ℹ [83/164] Built SinglePositiveTarget (653ms)
+info: SinglePositiveTarget.lean:168:0: 'AndNet.universal_positive_input_row_fixed' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: SinglePositiveTarget.lean:169:0: 'AndNet.single_positive_target_fixed' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [85/164] Built AnchorOrderingEncoding:c.o (346ms)
+✔ [86/164] Built SinglePositiveSource:c.o (120ms)
+✔ [87/164] Built SinglePositiveSink:c.o (109ms)
+ℹ [88/164] Built AncestorOrderEncoding (549ms)
+info: AncestorOrderEncoding.lean:68:0: 'AndNet.ancestor_count_order_assertions_valid' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: AncestorOrderEncoding.lean:69:0: 'AndNet.ancestor_degree_order_assertions_valid' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [89/164] Built SymbolicFaces (1.1s)
+info: SymbolicFaces.lean:285:0: 'AndNet.symbolic_face_assertions_valid' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: SymbolicFaces.lean:286:0: 'AndNet.zero_face_propagation_assertions_valid' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [92/164] Built SinglePositiveTarget:c.o (100ms)
+✔ [93/164] Built AncestorOrderEncoding:c.o (214ms)
+⚠ [94/164] Built TriangleSelection (1.2s)
+warning: TriangleSelection.lean:234:67: This simp argument is unused:
+  List.mem_flatMap
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [eligibleStartExpression, Expr.any_evaluate, List.any_eq_true, List.mem_map,
+    eligible_triangle_expression_iff]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+warning: TriangleSelection.lean:234:84: This simp argument is unused:
+  List.mem_map
+
+Hint: Omit it from the simp argument list.
+  [apply] simp [eligibleStartExpression, Expr.any_evaluate, List.any_eq_true, List.mem_flatMap,
+    eligible_triangle_expression_iff]
+
+Note: This linter can be disabled with `set_option linter.unusedSimpArgs false`
+info: TriangleSelection.lean:273:0: 'AndNet.eligibleTriangleAnchor' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: TriangleSelection.lean:274:0: 'AndNet.eligible_triangle_relabel_iff' depends on axioms: [propext]
+info: TriangleSelection.lean:275:0: 'AndNet.select_minimum_triangle' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: TriangleSelection.lean:276:0: 'AndNet.triangle_min_degree_assertions_valid' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [96/164] Built SymbolicFaces:c.o (471ms)
+ℹ [97/164] Built TwoPositiveSources (832ms)
+info: TwoPositiveSources.lean:257:0: 'AndNet.isolated_reachable_optional_blockers_fixed' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: TwoPositiveSources.lean:285:0: 'AndNet.isolated_optional_blockers_fixed' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: TwoPositiveSources.lean:298:0: 'AndNet.isolated_optional_sources_fixed' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: TwoPositiveSources.lean:327:0: 'AndNet.one_excluded_positive_source_row_fixed' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: TwoPositiveSources.lean:328:0: 'AndNet.two_positive_sources_fixed' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: TwoPositiveSources.lean:329:0: 'AndNet.two_positive_sources_unary_targets_fixed' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [98/164] Built StrongEncoding (744ms)
+info: StrongEncoding.lean:64:0: 'AndNet.strong_formula_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [101/164] Built RootLexOrdering (822ms)
+info: RootLexOrdering.lean:146:0: 'AndNet.positive_lex_sorted_root_partition_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: RootLexOrdering.lean:147:0: 'AndNet.root_lex_assertions_valid' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [103/164] Built TwoPositiveSources:c.o (114ms)
+✔ [104/164] Built TriangleSelection:c.o (217ms)
+✔ [105/164] Built RootLexOrdering:c.o (210ms)
+ℹ [106/164] Built FaceRanking (1.3s)
+info: FaceRanking.lean:249:0: 'AndNet.single_face_ranking_valid' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [108/164] Built RootCounters (774ms)
+info: RootCounters.lean:168:0: 'AndNet.threshold_definitions_valid' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: RootCounters.lean:169:0: 'AndNet.counter_root_ordering_valid' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [110/164] Built StrongEncoding:c.o (904ms)
+ℹ [111/164] Built ExpandedEncoding (755ms)
+info: ExpandedEncoding.lean:109:0: 'AndNet.expanded_formula_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [112/164] Built FaceRanking:c.o (325ms)
+ℹ [114/164] Built CycleRefinement (706ms)
+info: CycleRefinement.lean:116:0: 'AndNet.refinement_assertions_valid' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [116/164] Built RootCounters:c.o (364ms)
+ℹ [117/164] Built ActivationRanking (820ms)
+info: ActivationRanking.lean:199:0: 'AndNet.root_union_assertions_valid' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: ActivationRanking.lean:201:0: 'AndNet.root_activation_assertions_valid' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [119/164] Built ExpandedEncoding:c.o (578ms)
+ℹ [120/164] Built RankedEncoding (554ms)
+info: RankedEncoding.lean:36:0: 'AndNet.ranked_formula_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [122/164] Built CycleRefinement:c.o (364ms)
+✔ [123/164] Built ActivationRanking:c.o (295ms)
+✔ [124/164] Built RankedEncoding:c.o (465ms)
+ℹ [125/164] Built ParityClosureEncoding (810ms)
+info: ParityClosureEncoding.lean:94:0: 'AndNet.root_parity_assertions_valid' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [126/164] Built ActivationCoverage (886ms)
+info: ActivationCoverage.lean:173:0: 'AndNet.negative_cycle_relocalizes_at_two_rows' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [129/164] Built ParityClosureEncoding:c.o (271ms)
+✔ [130/164] Built ActivationCoverage:c.o (175ms)
+ℹ [131/164] Built InternalAnchorDecision (850ms)
+info: InternalAnchorDecision.lean:148:0: 'AndNet.internal_anchor_formula_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: InternalAnchorDecision.lean:149:0: 'AndNet.ranked_internal_anchor_formula_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [133/164] Built RankedAnchoredEncoding (932ms)
+info: RankedAnchoredEncoding.lean:263:0: 'AndNet.compact_anchored_formula_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: RankedAnchoredEncoding.lean:264:0: 'AndNet.ranked_anchored_formula_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: RankedAnchoredEncoding.lean:265:0: 'AndNet.ordered_anchored_formula_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [135/164] Built RankedAnchoredEncoding:c.o (815ms)
+✔ [136/164] Built InternalAnchorDecision:c.o (1.0s)
+ℹ [137/164] Built SharedDecision (927ms)
+info: SharedDecision.lean:153:0: 'AndNet.shared_finite_formula_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: SharedDecision.lean:154:0: 'AndNet.shared_minimum_formula_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: SharedDecision.lean:155:0: 'AndNet.shared_anchored_formula_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [139/164] Built RootDecision (3.1s)
+info: RootDecision.lean:1530:0: 'AndNet.degree_root_partition_formula_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: RootDecision.lean:1531:0: 'AndNet.refined_root_partition_formula_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: RootDecision.lean:1532:0: 'AndNet.ordered_root_partition_formula_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: RootDecision.lean:1533:0: 'AndNet.strong_root_partition_formula_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: RootDecision.lean:1534:0: 'AndNet.root_partition_formula_sound_nonempty' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: RootDecision.lean:1535:0: 'AndNet.root_partition_formula_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: RootDecision.lean:1536:0: 'AndNet.minimum_two_positive_roots' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: RootDecision.lean:1537:0: 'AndNet.minimum_root_count_upper' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [141/164] Built SharedDecision:c.o (1.4s)
+ℹ [142/164] Built GroupedRootOrdering (1.3s)
+info: GroupedRootOrdering.lean:353:0: 'AndNet.grouped_root_assignment_refutes' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: GroupedRootOrdering.lean:354:0: 'AndNet.grouped_root_formula_refutes' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: GroupedRootOrdering.lean:356:0: 'AndNet.grouped_root_relabel_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [144/164] Built GroupedRootOrdering:c.o (747ms)
+ℹ [145/164] Built MixedRootEncoding (2.1s)
+info: MixedRootEncoding.lean:540:0: 'AndNet.RootCaseCertificate.ofSplit' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: MixedRootEncoding.lean:541:0: 'AndNet.RootCaseCertificate.ofTwoTargetSplit' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: MixedRootEncoding.lean:542:0: 'AndNet.RootCaseCertificate.ofTwoTargetOneMask' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: MixedRootEncoding.lean:543:0: 'AndNet.mixed_root_partition_strict_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: MixedRootEncoding.lean:544:0: 'AndNet.mixed_root_partition_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [147/164] Built RootDecision:c.o (2.6s)
+✔ [148/164] Built MixedRootEncoding:c.o (887ms)
+ℹ [149/164] Built RuetLocalCycles (26s)
+info: RuetLocalCycles.lean:278:0: 'AndNet.no_fixed_point_of_search' depends on axioms: [propext, Quot.sound]
+info: RuetLocalCycles.lean:279:0: 'AndNet.ruet_no_fixed_point_rows' depends on axioms: [propext, Quot.sound]
+info: RuetLocalCycles.lean:280:0: 'AndNet.no_negative_cycle_of_search' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: RuetLocalCycles.lean:282:0: 'AndNet.ruet_search_false' depends on axioms: [propext]
+info: RuetLocalCycles.lean:283:0: 'AndNet.ruet_no_negative_local_walk' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: RuetLocalCycles.lean:284:0: 'AndNet.ruet_no_negative_cycle' depends on axioms: [propext, Classical.choice, Quot.sound]
+ℹ [151/164] Built RuetWitness (505ms)
+info: RuetWitness.lean:188:0: 'AndNet.rows_fixed_point_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: RuetWitness.lean:189:0: 'AndNet.rows_no_derivative_negative_cycle' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: RuetWitness.lean:190:0: 'AndNet.ruet_counterexample' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [153/164] Built RuetLocalCycles:c.o (429ms)
+ℹ [154/164] Built TwoTargetTemplates (1.6s)
+info: TwoTargetTemplates.lean:561:0: 'AndNet.mixed_root_partition_template_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: TwoTargetTemplates.lean:563:0: 'AndNet.two_target_template_refutations_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: TwoTargetTemplates.lean:565:0: 'AndNet.sorted_two_target_template_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: TwoTargetTemplates.lean:567:0: 'AndNet.grouped_two_target_relabel_exists' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: TwoTargetTemplates.lean:568:0: 'AndNet.sorted_target_cuts' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [156/164] Built RuetWitness:c.o (101ms)
+ℹ [157/164] Built HybridRootEncoding (407ms)
+info: HybridRootEncoding.lean:90:0: 'AndNet.hybrid_root_partition_sound' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [159/164] Built HybridRootEncoding:c.o (111ms)
+✔ [160/164] Built TwoTargetTemplates:c.o (692ms)
+⚠ [161/164] Built CertifiedRange (1.2s)
+warning: CertifiedRange.lean:306:26: Variable name `roots` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _roots
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+warning: CertifiedRange.lean:335:26: Variable name `template` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _template
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+warning: CertifiedRange.lean:397:26: Variable name `roots` is not explicitly referenced.
+
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _roots
+
+Note: This linter can be disabled with `set_option linter.unusedVariables false`
+info: CertifiedRange.lean:517:0: 'AndNet.exact_minimum_from_range' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: CertifiedRange.lean:518:0: 'AndNet.ruet_is_minimum_of_range' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: CertifiedRange.lean:519:0: 'AndNet.directRangeStep' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: CertifiedRange.lean:520:0: 'AndNet.minimumRangeStep' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: CertifiedRange.lean:521:0: 'AndNet.expandedRangeStep' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: CertifiedRange.lean:522:0: 'AndNet.rankedAnchorRangeStep' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: CertifiedRange.lean:523:0: 'AndNet.rootRangeStep' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: CertifiedRange.lean:524:0: 'AndNet.mixedRootRangeStep' depends on axioms: [propext, Classical.choice, Quot.sound]
+info: CertifiedRange.lean:525:0: 'AndNet.mixedRootStrictRangeStep' depends on axioms: [propext, Classical.choice, Quot.sound]
+✔ [163/164] Built CertifiedRange:c.o (1.2s)
+✔ [164/164] Built certified_range:exe (210ms)
+Build completed successfully (164 jobs).
+Dimension 0: 1 checked actions
+Dimension 1: 38 checked actions
+Dimension 2: 142 checked actions
+Dimension 3: 483 checked actions
+Dimension 4: 7650 checked actions
+Dimension 5: 107984 checked actions
+Dimension 6: 5762487 checked actions
+Dimension 7: 3810697 checked actions
+Positive roots 2 (strong-root): 181135 checked actions
+Positive roots 3 (strong-root): 1568929 checked actions
+Positive roots 4 (strong-root): 1641134 checked actions
+Positive roots 5 (strong-root): 1930170 checked actions
+Positive roots 6 (strong-root): 2095510 checked actions
+Positive roots 2 (ordered-root): 2420963 checked actions
+Positive roots 3 (ordered-root): 3007179 checked actions
+Positive roots 4 (lex-root): 3357207 checked actions
+Positive roots 5 (counter-root): 3755680 checked actions
+Positive roots 6 (counter-root): 5737087 checked actions
+Positive roots 7 (counter-root): 4715597 checked actions
+Positive roots 2 (ordered-root): 3908550 checked actions
+Positive roots 3 (exact-root): 7693353 checked actions
+Positive roots 4 (exact-root): 21668796 checked actions
+Positive roots 5 (grouped-root): 4230897 checked actions
+Positive roots 6 (grouped-root): 2976181 checked actions
+Positive roots 7 (grouped-root): 2375996 checked actions
+Two-target template 2,4,6: 5646 checked actions
+Two-target template 2,4,7: 5151 checked actions
+Two-target template 2,4,8: 4877 checked actions
+Two-target template 2,4,9: 4792 checked actions
+Two-target template 2,4,10: 110927 checked actions
+Two-target template 2,5,7: 5486 checked actions
+Two-target template 2,5,8: 4950 checked actions
+Two-target template 2,5,9: 4630 checked actions
+Two-target template 2,5,10: 110472 checked actions
+Two-target template 2,6,8: 5347 checked actions
+Two-target template 2,6,9: 4761 checked actions
+Two-target template 2,6,10: 110346 checked actions
+Two-target template 2,7,9: 5232 checked actions
+Two-target template 2,7,10: 110437 checked actions
+Two-target template 2,8,10: 115971 checked actions
+Two-target template 3,5,7: 4971 checked actions
+Two-target template 3,5,8: 4648 checked actions
+Two-target template 3,5,9: 4509 checked actions
+Two-target template 3,5,10: 110409 checked actions
+Two-target template 3,6,8: 4779 checked actions
+Two-target template 3,6,9: 4405 checked actions
+Two-target template 3,6,10: 101697 checked actions
+Two-target template 3,7,9: 4611 checked actions
+Two-target template 3,7,10: 100230 checked actions
+Two-target template 3,8,10: 110185 checked actions
+Two-target template 4,6,8: 108222 checked actions
+Two-target template 4,6,9: 100666 checked actions
+Two-target template 4,6,10: 104629 checked actions
+Two-target template 4,7,9: 108908 checked actions
+Two-target template 4,7,10: 155934 checked actions
+Two-target template 4,8,10: 101688 checked actions
+Two-target template 5,7,9: 155416 checked actions
+Two-target template 5,7,10: 148420 checked actions
+Two-target template 5,8,10: 144844 checked actions
+Two-target template 6,8,10: 719338 checked actions
+Full fixed-point property verified in every dimension through 10

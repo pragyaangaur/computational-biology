@@ -22,7 +22,7 @@ I'm Pragyaan Gaur. This collection began with the biology problems listed on [Le
 | Project | Question | Current result |
 |---|---|---|
 | [Luria–Delbrück mutation laws](luria-delbruck/) | Do the adjacent-value critical thresholds exist, and how do they order? | **Conjecture proved in Lean.** The critical values decrease strictly to zero, with a sharp criterion for the finite canonical sequence. |
-| [Boolean gene regulatory and-nets](and-nets/) | What is the least dimension of a fixed-point-free and-net with no negative local cycles? | **Open.** The independently checked computational bounds give $11 \le d_\wedge \le 12$. The complete native Lean fixed-point theorem covers dimensions through nine, all dimension-ten certificate families have been audited, and the dimension-twelve witness is formalized. Two native root-count cases remain in dimension eleven. |
+| [Boolean gene regulatory and-nets](and-nets/) | What is the least dimension of a fixed-point-free and-net with no negative local cycles? | **Lean-verified bounds $11 \le d_\wedge \le 12$.** The complete fixed-point theorem covers dimensions through ten, and the dimension-twelve witness is formalized. Two native root-count cases remain in dimension eleven. |
 
 ## Paper
 
@@ -43,7 +43,7 @@ I'm Pragyaan Gaur. This collection began with the biology problems listed on [Le
 | Evidence | Coverage | Where to find it |
 |---|---|---|
 | Formal proof | Complete mutation-law threshold statement and its finite canonical sequence consequences | [Luria–Delbrück verification](luria-delbruck/README.md#proof-and-formal-verification) |
-| Lean-native certificate composition | Complete fixed-point property in dimensions zero through nine | [Range replay](and-nets/experiments/native-range-9.txt) |
+| Lean-native certificate composition | Complete fixed-point property in dimensions zero through ten | [Range replay](and-nets/experiments/native-range-10.txt) |
 | Independently checked computational lower bound | Dimension ten excluded through exhaustive anchored SAT cases, with the mathematical reduction documented separately | [And-net encoding](and-nets/encoding.md) · [Certificate manifests](and-nets/README.md#verification) |
 | Formal counterexample | Ruet's dimension-twelve construction | [Witness in Lean](and-nets/RuetWitness.lean) · [Signed input data](and-nets/ruet-12.json) |
 

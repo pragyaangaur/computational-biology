@@ -81,6 +81,47 @@ def GroupedDegreeCase.ofMasks
     GroupedDegreeCase n roots maxCycle fuel faces degree :=
   GroupedDegreeCase.ofMaskCases (fun mask bound => GroupedDegreeMaskCase.ofUnsat (unsat mask bound))
 
+/-- Under a fixed cutoff, a mask can be checked using the simplified
+formula or a previously verified first-target degree mask. -/
+structure GroupedCutMaskCase (n roots maxCycle fuel faces cut mask : Nat) : Type where
+  sound : ∀ assignment : InputAtom (Fin n) → Bool,
+    (∀ a value, groupedCutStructuralKnownValue roots cut a = some value → assignment a = value) →
+    (∀ e ∈ groupedRootAssertions n roots maxCycle fuel faces, e.evaluate assignment = true) →
+    (∀ e ∈ rootSplitAssertions n roots mask, e.evaluate assignment = true) → False
+
+def GroupedCutMaskCase.ofStructuralUnsat
+    (unsat : (groupedRootStructuralCutMaskFormula n roots maxCycle fuel faces cut mask).Unsat) :
+    GroupedCutMaskCase n roots maxCycle fuel faces cut mask := by
+  refine ⟨?_⟩
+  intro assignment known satisfied split
+  apply nary_unsat_refutes _ ((numberFormula_unsat_iff _).mp unsat)
+  refine ⟨assignment,fun e member => ?_⟩
+  rcases List.mem_append.mp member with base | extra
+  · exact grouped_structural_cut_assertions_valid assignment known satisfied e base
+  · exact split e extra
+
+def GroupedCutMaskCase.ofDegreeMask (proper : roots < n)
+    (certificate : GroupedDegreeMaskCase n roots maxCycle fuel faces (roots-cut) mask) :
+    GroupedCutMaskCase n roots maxCycle fuel faces cut mask := by
+  refine ⟨?_⟩
+  intro assignment known satisfied split
+  apply certificate.sound
+  refine ⟨assignment,fun e member => ?_⟩
+  rcases List.mem_append.mp member with degreeBase | extra
+  · rcases List.mem_append.mp degreeBase with base | degree
+    · exact satisfied e base
+    · exact grouped_cut_degree_covers n roots cut proper assignment
+        (fun a value h => known a value (grouped_cut_structural_extends roots cut a value h)) e degree
+  · exact split e extra
+
+def GroupedCutCase.ofMaskCases
+    (cases : ∀ mask, mask < 4 → GroupedCutMaskCase n roots maxCycle fuel faces cut mask) :
+    GroupedCutCase n roots maxCycle fuel faces cut := by
+  refine ⟨?_⟩
+  intro assignment known satisfied
+  obtain ⟨mask,bound,split⟩ := root_split_covers n roots assignment
+  exact (cases mask bound).sound assignment known satisfied split
+
 def GroupedCutCase.ofDegree (proper : roots < n)
     (certificate : GroupedDegreeCase n roots maxCycle fuel faces (roots-cut)) :
     GroupedCutCase n roots maxCycle fuel faces cut := by

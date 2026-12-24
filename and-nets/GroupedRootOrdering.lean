@@ -678,6 +678,28 @@ def groupedRootStructuralCutAssertions (n roots maxCycle fuel faces cut : Nat) :
 def groupedRootStructuralCutFormula (n roots maxCycle fuel faces cut : Nat) : Std.Sat.CNF Nat :=
   numberFormula (compileNaryAssertions (groupedRootStructuralCutAssertions n roots maxCycle fuel faces cut))
 
+def groupedRootStructuralCutMaskAssertions (n roots maxCycle fuel faces cut mask : Nat) : List (Expr (InputAtom (Fin n))) :=
+  groupedRootStructuralCutAssertions n roots maxCycle fuel faces cut ++ rootSplitAssertions n roots mask
+
+def groupedRootStructuralCutMaskFormula (n roots maxCycle fuel faces cut mask : Nat) : Std.Sat.CNF Nat :=
+  numberFormula (compileNaryAssertions (groupedRootStructuralCutMaskAssertions n roots maxCycle fuel faces cut mask))
+
+theorem grouped_structural_cut_assertions_valid (assignment : InputAtom (Fin n) → Bool)
+    (known : ∀ a value, groupedCutStructuralKnownValue roots cut a = some value → assignment a = value)
+    (satisfied : ∀ e ∈ groupedRootAssertions n roots maxCycle fuel faces, e.evaluate assignment = true) :
+    ∀ e ∈ groupedRootStructuralCutAssertions n roots maxCycle fuel faces cut, e.evaluate assignment = true := by
+  intro e member
+  rcases List.mem_append.mp member with simplified | literal
+  · obtain ⟨original,belongs,rfl⟩ := List.mem_map.mp (List.mem_filter.mp simplified).1
+    rw [Expr.simplify_with_eval _ _ known]
+    exact satisfied original belongs
+  · obtain ⟨i,iMember,rest⟩ := List.mem_flatMap.mp literal
+    obtain ⟨j,jMember,rfl⟩ := List.mem_map.mp rest
+    have iValue : i.val = roots := of_decide_eq_true (List.mem_filter.mp iMember).2
+    have jBefore : j.val < roots := of_decide_eq_true (List.mem_filter.mp jMember).2
+    apply split_literal_valid
+    exact known (.pos j i) _ (by simp [groupedCutStructuralKnownValue,groupedCutKnownValue,iValue,jBefore])
+
 structure GroupedCutCase (n roots maxCycle fuel faces cut : Nat) : Type where
   sound : ∀ assignment : InputAtom (Fin n) → Bool,
     (∀ a value, groupedCutStructuralKnownValue roots cut a = some value → assignment a = value) →
@@ -708,18 +730,8 @@ def GroupedCutCase.ofStructuralUnsat
     GroupedCutCase n roots maxCycle fuel faces cut := by
   refine ⟨?_⟩
   intro assignment known satisfied
-  apply nary_unsat_refutes _ ((numberFormula_unsat_iff _).mp unsat)
-  refine ⟨assignment,fun e member => ?_⟩
-  rcases List.mem_append.mp member with simplified | literal
-  · obtain ⟨original,belongs,rfl⟩ := List.mem_map.mp (List.mem_filter.mp simplified).1
-    rw [Expr.simplify_with_eval _ _ known]
-    exact satisfied original belongs
-  · obtain ⟨i,iMember,rest⟩ := List.mem_flatMap.mp literal
-    obtain ⟨j,jMember,rfl⟩ := List.mem_map.mp rest
-    have iValue : i.val = roots := of_decide_eq_true (List.mem_filter.mp iMember).2
-    have jBefore : j.val < roots := of_decide_eq_true (List.mem_filter.mp jMember).2
-    apply split_literal_valid
-    exact known (.pos j i) _ (by simp [groupedCutStructuralKnownValue,groupedCutKnownValue,iValue,jBefore])
+  exact nary_unsat_refutes _ ((numberFormula_unsat_iff _).mp unsat)
+    ⟨assignment,grouped_structural_cut_assertions_valid assignment known satisfied⟩
 
 theorem grouped_root_cut_cases_refute (G : Network (Fin n)) (roots maxCycle fuel faces : Nat)
     (proper : roots < n) (cases : ∀ cut, cut ≤ roots → GroupedCutCase n roots maxCycle fuel faces cut)

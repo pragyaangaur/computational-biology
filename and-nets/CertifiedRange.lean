@@ -428,8 +428,30 @@ def replayGroupedDegreeBatch (n roots maxCycle fuel faces : Nat) :
 structure GroupedCutBatch (n roots maxCycle fuel faces : Nat) (cuts : List Nat) : Type where
   sound : ∀ cut ∈ cuts, GroupedCutCase n roots maxCycle fuel faces cut
 
+def replayGroupedCutMaskCase (n roots maxCycle fuel faces cut mask : Nat) (description : String) :
+    IO (Option (GroupedCutMaskCase n roots maxCycle fuel faces cut mask)) := do
+  if description.startsWith "structural:" then
+    let .proved actions unsat ← checkRangeCertificate (groupedRootStructuralCutMaskFormula n roots maxCycle fuel faces cut mask) (description.drop 11).toString | return none
+    IO.println s!"Positive roots {roots}, structural first-target cut {cut}, mask {mask}: {actions} checked actions"
+    return some (GroupedCutMaskCase.ofStructuralUnsat unsat)
+  if proper : roots < n then
+    let some certificate ← replayGroupedDegreeMaskCase n roots maxCycle fuel faces (roots-cut) mask description | return none
+    return some (GroupedCutMaskCase.ofDegreeMask proper certificate)
+  else return none
+
 def replayGroupedCutCase (n roots maxCycle fuel faces cut : Nat) (description : String) :
     IO (Option (GroupedCutCase n roots maxCycle fuel faces cut)) := do
+  if description.startsWith "masks:" then
+    let [p0,p1,p2,p3] := (description.drop 6).toString.splitOn "," | return none
+    let some h0 ← replayGroupedCutMaskCase n roots maxCycle fuel faces cut 0 p0 | return none
+    let some h1 ← replayGroupedCutMaskCase n roots maxCycle fuel faces cut 1 p1 | return none
+    let some h2 ← replayGroupedCutMaskCase n roots maxCycle fuel faces cut 2 p2 | return none
+    let some h3 ← replayGroupedCutMaskCase n roots maxCycle fuel faces cut 3 p3 | return none
+    return some (GroupedCutCase.ofMaskCases (fun mask bound =>
+      if eq : mask = 0 then eq.symm ▸ h0
+      else if eq : mask = 1 then eq.symm ▸ h1
+      else if eq : mask = 2 then eq.symm ▸ h2
+      else (show mask = 3 from by omega).symm ▸ h3))
   if description.startsWith "degree:" then
     if proper : roots < n then
       let some certificate ← replayGroupedDegreeCase n roots maxCycle fuel faces (roots-cut) (description.drop 7).toString | return none

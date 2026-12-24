@@ -100,19 +100,47 @@ def GroupedCutMaskCase.ofStructuralUnsat
   · exact grouped_structural_cut_assertions_valid assignment known satisfied e base
   · exact split e extra
 
-def GroupedCutMaskCase.ofSecondMasks
-    (unsat : ∀ second, second < 4 → (groupedRootSecondMaskFormula n roots maxCycle fuel faces cut mask second).Unsat) :
+structure GroupedSecondMaskCase (n roots maxCycle fuel faces cut mask second : Nat) : Type where
+  sound : ¬ ∃ assignment : InputAtom (Fin n) → Bool,
+    ∀ e ∈ groupedRootSecondMaskAssertions n roots maxCycle fuel faces cut mask second, e.evaluate assignment = true
+
+def GroupedSecondMaskCase.ofUnsat
+    (unsat : (groupedRootSecondMaskFormula n roots maxCycle fuel faces cut mask second).Unsat) :
+    GroupedSecondMaskCase n roots maxCycle fuel faces cut mask second :=
+  ⟨nary_unsat_refutes _ ((numberFormula_unsat_iff _).mp unsat)⟩
+
+def GroupedSecondMaskCase.ofPair
+    (unsat : ∀ shared : Bool, (groupedRootSecondPairFormula n roots maxCycle fuel faces cut mask second shared).Unsat) :
+    GroupedSecondMaskCase n roots maxCycle fuel faces cut mask second := by
+  refine ⟨?_⟩
+  rintro ⟨assignment,satisfied⟩
+  let shared := (lastRootToSecondTarget n roots).evaluate assignment
+  apply nary_unsat_refutes _ ((numberFormula_unsat_iff _).mp (unsat shared))
+  refine ⟨assignment,fun e member => ?_⟩
+  rcases List.mem_append.mp member with base | extra
+  · exact satisfied e base
+  · have same := List.mem_singleton.mp extra
+    subst e
+    exact split_literal_valid _ _ _ rfl
+
+def GroupedCutMaskCase.ofSecondCases
+    (cases : ∀ second, second < 4 → GroupedSecondMaskCase n roots maxCycle fuel faces cut mask second) :
     GroupedCutMaskCase n roots maxCycle fuel faces cut mask := by
   refine ⟨?_⟩
   intro assignment known satisfied split
   obtain ⟨second,bound,secondSplit⟩ := grouped_second_target_covers n roots assignment
-  apply nary_unsat_refutes _ ((numberFormula_unsat_iff _).mp (unsat second bound))
+  apply (cases second bound).sound
   refine ⟨assignment,fun e member => ?_⟩
-  rcases List.mem_append.mp member with first | second
+  rcases List.mem_append.mp member with first | extraSecond
   · rcases List.mem_append.mp first with base | extra
     · exact grouped_structural_cut_assertions_valid assignment known satisfied e base
     · exact split e extra
-  · exact secondSplit e second
+  · exact secondSplit e extraSecond
+
+def GroupedCutMaskCase.ofSecondMasks
+    (unsat : ∀ second, second < 4 → (groupedRootSecondMaskFormula n roots maxCycle fuel faces cut mask second).Unsat) :
+    GroupedCutMaskCase n roots maxCycle fuel faces cut mask :=
+  GroupedCutMaskCase.ofSecondCases (fun second bound => GroupedSecondMaskCase.ofUnsat (unsat second bound))
 
 def GroupedCutMaskCase.ofDegreeMask (proper : roots < n)
     (certificate : GroupedDegreeMaskCase n roots maxCycle fuel faces (roots-cut) mask) :

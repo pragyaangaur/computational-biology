@@ -381,7 +381,7 @@ def mixedRootTemplateRangeStep (lower : FixedRange n)
 structure HybridRootBatch (n : Nat) (cases : List Nat) : Type where
   sound : ∀ roots ∈ cases, HybridRootEvidence n roots
 
-structure GroupedDegreeBatch (n roots maxCycle fuel faces : Nat) (degrees : List Nat) where
+structure GroupedDegreeBatch (n roots maxCycle fuel faces : Nat) (degrees : List Nat) : Type where
   sound : ∀ degree ∈ degrees, (groupedRootDegreeSplitFormula n roots maxCycle fuel faces degree).Unsat
 
 def replayGroupedDegreeBatch (n roots maxCycle fuel faces : Nat) :

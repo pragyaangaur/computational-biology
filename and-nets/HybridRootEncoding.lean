@@ -153,11 +153,19 @@ def GroupedSecondSourceCase.ofPairUnsat (proper : roots+1 < n) (nonempty : 0 < r
     GroupedSecondSourceCase n roots maxCycle fuel faces cut mask source := by
   refine ⟨?_⟩
   intro assignment known satisfied
+  let p : Fin n := ⟨roots-1,by omega⟩
+  let q : Fin n := ⟨roots+1,proper⟩
+  have selected : lastRootToSecondTarget n roots = positiveAtom p q := by
+    unfold lastRootToSecondTarget
+    split
+    · rfl
+    · rename_i absent
+      exact False.elim (absent ⟨nonempty,proper⟩)
   have value : (lastRootToSecondTarget n roots).evaluate assignment = decide (roots-1 = source) := by
-    simp only [lastRootToSecondTarget,dif_pos ⟨nonempty,proper⟩,positiveAtom,Expr.evaluate]
-    apply known
+    rw [selected]
+    change assignment (.pos p q) = decide (roots-1 = source)
     have before : roots-1 < roots+1 := by omega
-    simp [secondSourceKnownValue,before]
+    exact known (.pos p q) _ (by simp [secondSourceKnownValue,p,q,before])
   apply nary_unsat_refutes _ ((numberFormula_unsat_iff _).mp unsat)
   refine ⟨assignment,fun e member => ?_⟩
   rcases List.mem_append.mp member with base | extra

@@ -56,10 +56,15 @@ def native_cases(records):
 
 def complete_split_cases(records):
     """Collect exhaustive root masks and degree partitions, including refined degrees."""
-    groups, degrees = {}, {}
+    groups, degrees, seconds = {}, {}, {}
     for record in records:
         mode, *args = record['arguments']
-        if mode in ('split-degree-grouped-root', 'split-degree-mask-grouped-root', 'split-structural-cut-mask-grouped-root'):
+        if mode == 'split-second-structural-cut-mask-grouped-root':
+            dimension, roots, max_cycle, fuel, faces, cut, mask, key = map(int, args)
+            degree = roots-cut
+            degrees.setdefault((dimension, roots, max_cycle, fuel, faces), {}).setdefault(degree, {})
+            batch = seconds.setdefault((dimension, roots, max_cycle, fuel, faces, degree, mask), {})
+        elif mode in ('split-degree-grouped-root', 'split-degree-mask-grouped-root', 'split-structural-cut-mask-grouped-root'):
             dimension, roots, max_cycle, fuel, faces, index, *masks = map(int, args)
             degree = roots-index if mode == 'split-structural-cut-mask-grouped-root' else index
             batch = degrees.setdefault((dimension, roots, max_cycle, fuel, faces), {}).setdefault(degree, {})
@@ -99,12 +104,23 @@ def complete_split_cases(records):
             cases = batch.get(degree, {})
             if -1 in cases:
                 chosen.append(cases[-1])
-            elif set(range(4)) <= (set(cases) | set(root_masks)):
-                chosen.extend(cases[mask] if mask in cases else {**root_masks[mask], 'degree_context': degree}
-                              for mask in range(4))
             elif roots-degree in cut_cases:
                 chosen.append(cut_cases[roots-degree])
             else:
+                masks = []
+                for mask in range(4):
+                    subcases = seconds.get((dimension, roots, max_cycle, fuel, faces, degree, mask), {})
+                    if mask in cases:
+                        masks.append(cases[mask])
+                    elif mask in root_masks:
+                        masks.append({**root_masks[mask], 'degree_context': degree})
+                    elif set(range(4)) <= set(subcases):
+                        masks.extend(subcases[second] for second in range(4))
+                    else:
+                        break
+                else:
+                    chosen.extend(masks)
+                    continue
                 break
         else:
             retain(dimension, roots, chosen)
@@ -115,11 +131,11 @@ def split_case_groups(batch):
     """Return replay parameters and proof groups in the order Lean requires."""
     mode = batch[0]['arguments'][0]
     parameters = batch[0]['arguments'][3:6]
-    if any(record['arguments'][0] in ('split-cut-grouped-root', 'split-structural-cut-grouped-root', 'split-structural-cut-mask-grouped-root') for record in batch):
+    if any(record['arguments'][0] in ('split-cut-grouped-root', 'split-structural-cut-grouped-root', 'split-structural-cut-mask-grouped-root', 'split-second-structural-cut-mask-grouped-root') for record in batch):
         by_cut = {}
         for record in batch:
             kind, _, roots, _, _, _, index, *_ = record['arguments']
-            cut = int(index) if kind in ('split-cut-grouped-root', 'split-structural-cut-grouped-root', 'split-structural-cut-mask-grouped-root') else int(roots)-record.get('degree_context', int(index))
+            cut = int(index) if kind in ('split-cut-grouped-root', 'split-structural-cut-grouped-root', 'split-structural-cut-mask-grouped-root', 'split-second-structural-cut-mask-grouped-root') else int(roots)-record.get('degree_context', int(index))
             by_cut.setdefault(cut, []).append(record)
         return 'split-cut-grouped-root', parameters, [by_cut[c] for c in sorted(by_cut)]
     if mode in ('split-degree-grouped-root', 'split-degree-mask-grouped-root') or any('degree_context' in r for r in batch):
@@ -137,24 +153,39 @@ def split_case_label(mode, record):
         return 'root-mask-' + record['arguments'][-1]
     label = '-'.join(record['arguments'][6:])
     if mode == 'split-cut-grouped-root':
-        kind = 'cut' if record['arguments'][0] in ('split-cut-grouped-root', 'split-structural-cut-grouped-root', 'split-structural-cut-mask-grouped-root') else 'degree'
+        kind = 'cut' if record['arguments'][0] in ('split-cut-grouped-root', 'split-structural-cut-grouped-root', 'split-structural-cut-mask-grouped-root', 'split-second-structural-cut-mask-grouped-root') else 'degree'
         return f'{kind}-{label}'
     return label
 
 
 def split_case_description(mode, group, paths):
     kind = group[0]['arguments'][0]
-    if mode == 'split-cut-grouped-root' and any(r['arguments'][0] == 'split-structural-cut-mask-grouped-root' for r in group):
-        prefix = 'masks:'
-    elif mode == 'split-cut-grouped-root' and kind == 'split-structural-cut-grouped-root':
+    if mode == 'split-cut-grouped-root' and any(r['arguments'][0] in (
+            'split-structural-cut-mask-grouped-root', 'split-second-structural-cut-mask-grouped-root') for r in group):
+        by_mask = {}
+        for record, path in zip(group, paths):
+            mask_kind = record['arguments'][0]
+            mask = int(record['arguments'][6 if mask_kind == 'split-grouped-root' else 7])
+            by_mask.setdefault(mask, []).append((mask_kind,path))
+        descriptions = []
+        for mask in range(4):
+            entries = by_mask[mask]
+            if len(entries) == 4:
+                assert all(k == 'split-second-structural-cut-mask-grouped-root' for k, _ in entries)
+                descriptions.append('second:' + ';'.join(path for _, path in entries))
+            else:
+                [(k,path)] = entries
+                marker = 'root:' if k == 'split-grouped-root' else 'structural:' if k == 'split-structural-cut-mask-grouped-root' else ''
+                descriptions.append(marker + path)
+        return 'masks:' + ','.join(descriptions)
+    if mode == 'split-cut-grouped-root' and kind == 'split-structural-cut-grouped-root':
         prefix = 'structural:'
     elif mode == 'split-cut-grouped-root' and kind != mode:
         prefix = 'degree:'
     else:
         prefix = ''
     if mode in ('split-degree-grouped-root', 'split-cut-grouped-root'):
-        paths = [('root:' + path if record['arguments'][0] == 'split-grouped-root' else
-                  'structural:' + path if record['arguments'][0] == 'split-structural-cut-mask-grouped-root' else path)
+        paths = ['root:' + path if record['arguments'][0] == 'split-grouped-root' else path
                  for record, path in zip(group, paths)]
     return prefix + ','.join(paths)
 
@@ -186,6 +217,9 @@ def complete_template_cases(records):
 
 def split_generator_args(record):
     mode, *case, mask = record['arguments']
+    if mode == 'split-second-structural-cut-mask-grouped-root':
+        *case, cut, first = case
+        return ['--second-cut-mask', cut, first, mask, *case]
     if mode == 'split-structural-cut-mask-grouped-root':
         *case, cut = case
         return ['--structural-cut-mask', cut, mask, *case]

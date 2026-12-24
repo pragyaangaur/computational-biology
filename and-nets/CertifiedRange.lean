@@ -430,6 +430,20 @@ structure GroupedCutBatch (n roots maxCycle fuel faces : Nat) (cuts : List Nat) 
 
 def replayGroupedCutMaskCase (n roots maxCycle fuel faces cut mask : Nat) (description : String) :
     IO (Option (GroupedCutMaskCase n roots maxCycle fuel faces cut mask)) := do
+  if description.startsWith "second:" then
+    let [p0,p1,p2,p3] := (description.drop 7).toString.splitOn ";" | return none
+    let .proved a0 h0 ← checkRangeCertificate (groupedRootSecondMaskFormula n roots maxCycle fuel faces cut mask 0) p0 | return none
+    let .proved a1 h1 ← checkRangeCertificate (groupedRootSecondMaskFormula n roots maxCycle fuel faces cut mask 1) p1 | return none
+    let .proved a2 h2 ← checkRangeCertificate (groupedRootSecondMaskFormula n roots maxCycle fuel faces cut mask 2) p2 | return none
+    let .proved a3 h3 ← checkRangeCertificate (groupedRootSecondMaskFormula n roots maxCycle fuel faces cut mask 3) p3 | return none
+    IO.println s!"Positive roots {roots}, cut {cut}, mask {mask}: {a0}, {a1}, {a2}, {a3} checked second-target actions"
+    return some (GroupedCutMaskCase.ofSecondMasks (fun second bound => by
+      have masks : second = 0 ∨ second = 1 ∨ second = 2 ∨ second = 3 := by omega
+      rcases masks with rfl | rfl | rfl | rfl
+      · exact h0
+      · exact h1
+      · exact h2
+      · exact h3))
   if description.startsWith "structural:" then
     let .proved actions unsat ← checkRangeCertificate (groupedRootStructuralCutMaskFormula n roots maxCycle fuel faces cut mask) (description.drop 11).toString | return none
     IO.println s!"Positive roots {roots}, structural first-target cut {cut}, mask {mask}: {actions} checked actions"

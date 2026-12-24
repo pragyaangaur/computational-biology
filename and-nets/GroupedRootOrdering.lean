@@ -684,6 +684,47 @@ def groupedRootStructuralCutMaskAssertions (n roots maxCycle fuel faces cut mask
 def groupedRootStructuralCutMaskFormula (n roots maxCycle fuel faces cut mask : Nat) : Std.Sat.CNF Nat :=
   numberFormula (compileNaryAssertions (groupedRootStructuralCutMaskAssertions n roots maxCycle fuel faces cut mask))
 
+/-- Split the second positive-input target by its positive indegree and
+whether it receives the first target as a positive predecessor. -/
+def secondTargetInputs (n roots : Nat) : List (Expr (InputAtom (Fin n))) :=
+  ((List.finRange n).filter fun i => i.val = roots+1).flatMap fun i =>
+    ((List.finRange n).filter fun j => j.val < i.val).map fun j => positiveAtom j i
+
+def firstToSecondTarget (n roots : Nat) : Expr (InputAtom (Fin n)) :=
+  Expr.any (((List.finRange n).filter fun i => i.val = roots+1).flatMap fun i =>
+    ((List.finRange n).filter fun j => j.val = roots).map fun j => positiveAtom j i)
+
+def groupedSecondTargetAssertions (n roots mask : Nat) : List (Expr (InputAtom (Fin n))) :=
+  [splitLiteral (atLeastExpr (secondTargetInputs n roots) 2) (mask % 2 == 1),
+    splitLiteral (firstToSecondTarget n roots) (mask / 2 == 1)]
+
+theorem grouped_second_target_covers (n roots : Nat) (assignment : InputAtom (Fin n) → Bool) :
+    ∃ mask, mask < 4 ∧ ∀ e ∈ groupedSecondTargetAssertions n roots mask, e.evaluate assignment = true := by
+  cases first : (atLeastExpr (secondTargetInputs n roots) 2).evaluate assignment <;>
+    cases second : (firstToSecondTarget n roots).evaluate assignment
+  · refine ⟨0,by decide,?_⟩
+    intro e member
+    simp only [groupedSecondTargetAssertions,List.mem_cons,List.not_mem_nil,or_false] at member
+    rcases member with rfl | rfl <;> apply split_literal_valid <;> simp [first,second]
+  · refine ⟨2,by decide,?_⟩
+    intro e member
+    simp only [groupedSecondTargetAssertions,List.mem_cons,List.not_mem_nil,or_false] at member
+    rcases member with rfl | rfl <;> apply split_literal_valid <;> simp [first,second]
+  · refine ⟨1,by decide,?_⟩
+    intro e member
+    simp only [groupedSecondTargetAssertions,List.mem_cons,List.not_mem_nil,or_false] at member
+    rcases member with rfl | rfl <;> apply split_literal_valid <;> simp [first,second]
+  · refine ⟨3,by decide,?_⟩
+    intro e member
+    simp only [groupedSecondTargetAssertions,List.mem_cons,List.not_mem_nil,or_false] at member
+    rcases member with rfl | rfl <;> apply split_literal_valid <;> simp [first,second]
+
+def groupedRootSecondMaskAssertions (n roots maxCycle fuel faces cut mask second : Nat) : List (Expr (InputAtom (Fin n))) :=
+  groupedRootStructuralCutMaskAssertions n roots maxCycle fuel faces cut mask ++ groupedSecondTargetAssertions n roots second
+
+def groupedRootSecondMaskFormula (n roots maxCycle fuel faces cut mask second : Nat) : Std.Sat.CNF Nat :=
+  numberFormula (compileNaryAssertions (groupedRootSecondMaskAssertions n roots maxCycle fuel faces cut mask second))
+
 theorem grouped_structural_cut_assertions_valid (assignment : InputAtom (Fin n) → Bool)
     (known : ∀ a value, groupedCutStructuralKnownValue roots cut a = some value → assignment a = value)
     (satisfied : ∀ e ∈ groupedRootAssertions n roots maxCycle fuel faces, e.evaluate assignment = true) :

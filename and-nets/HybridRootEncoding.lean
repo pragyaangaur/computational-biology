@@ -90,7 +90,8 @@ def GroupedCutCase.ofDegree (proper : roots < n)
   refine ⟨assignment,fun e member => ?_⟩
   rcases List.mem_append.mp member with base | degree
   · exact satisfied e base
-  · exact grouped_cut_degree_covers n roots cut proper assignment known e degree
+  · exact grouped_cut_degree_covers n roots cut proper assignment
+      (fun a value h => known a value (grouped_cut_structural_extends roots cut a value h)) e degree
 
 def GroupedRootCase.ofDegreeCases (maxCycle fuel faces : Nat)
     (cases : ∀ degree, degree ≤ roots → GroupedDegreeCase n roots maxCycle fuel faces degree) :

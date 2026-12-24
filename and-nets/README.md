@@ -25,7 +25,7 @@ Find the least dimension $d_\wedge$ admitting an and-net with no fixed point and
 | 0–9 | Complete native Lean range replay | Verified |
 | 10 | All 36 shortest-anchor cases excluded with independently Lean-checked LRAT certificates. The full generator reduction is a written argument. | Computationally excluded |
 | 10 | All six ordinary root counts (2–7) and all 35 two-target templates are covered by audited Lean-checked certificates. | Full range replay running |
-| 11 | 29 of 45 shortest-anchor cases independently excluded. Native root counts 2, 3, 7 and 8 are checked. | Counts 4–6 unresolved |
+| 11 | 29 of 45 shortest-anchor cases independently excluded. Native root counts 2, 3, 6, 7 and 8 are covered by audited certificates. | Counts 4 and 5 unresolved |
 | 11 | All 56 two-target templates have now passed independent audit and Lean LRAT checking. | Certificate family complete |
 | 12 | Ruet's explicit counterexample, with no fixed points and no local negative cycles. | Verified in Lean |
 
@@ -83,13 +83,13 @@ Use the GitHub Actions workflow form with `limit=9` to replay the latest complet
 | 11 | Grouped roots 4–6, single-activation parity closure | [51554877162](https://github.com/pragyaangaur/computational-biology/actions/runs/51554877162) |
 | 11 | Five explicit first-target cutoff cases | [51559063911](https://github.com/pragyaangaur/computational-biology/actions/runs/51559063911) |
 
-Fourteen of the eighteen first-target degree cases have passed Lean LRAT checking and independent formula audits ([initial audit](https://github.com/pragyaangaur/computational-biology/actions/runs/51551530757), [additional audit](https://github.com/pragyaangaur/computational-biology/actions/runs/51559855849)). The remaining four degrees are under selective refinement. Root count six, degree one has three of its four mask certificates audited.
+Fifteen of the eighteen first-target degree cases have direct audited Lean certificates. Root count six, degree one is covered by all four audited mask certificates ([final audit](https://github.com/pragyaangaur/computational-biology/actions/runs/51562402075)). Thus root count six is completely covered; only degree one in root counts four and five remains unresolved.
 
 | Positive roots | Audited first-target degrees | Outstanding degrees |
 |---:|---|---|
 | 4 | 0, 2, 3, 4 | 1 |
 | 5 | 0, 2, 3, 4, 5 | 1 |
-| 6 | 0, 3, 4, 5, 6 | 1, 2 |
+| 6 | 0, 1 (four masks), 2, 3, 4, 5, 6 | None |
 
 ## Related work
 

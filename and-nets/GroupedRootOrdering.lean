@@ -725,6 +725,20 @@ def groupedRootSecondMaskAssertions (n roots maxCycle fuel faces cut mask second
 def groupedRootSecondMaskFormula (n roots maxCycle fuel faces cut mask second : Nat) : Std.Sat.CNF Nat :=
   numberFormula (compileNaryAssertions (groupedRootSecondMaskAssertions n roots maxCycle fuel faces cut mask second))
 
+/-- The last root is the unique parent of the first target in a degree-one
+cutoff. Distinguish whether it also supplies the second target. -/
+def lastRootToSecondTarget (n roots : Nat) : Expr (InputAtom (Fin n)) :=
+  if h : 0 < roots ∧ roots+1 < n then
+    positiveAtom ⟨roots-1,by omega⟩ ⟨roots+1,h.2⟩
+  else .constant false
+
+def groupedRootSecondPairAssertions (n roots maxCycle fuel faces cut mask second : Nat) (shared : Bool) : List (Expr (InputAtom (Fin n))) :=
+  groupedRootSecondMaskAssertions n roots maxCycle fuel faces cut mask second ++
+    [splitLiteral (lastRootToSecondTarget n roots) shared]
+
+def groupedRootSecondPairFormula (n roots maxCycle fuel faces cut mask second : Nat) (shared : Bool) : Std.Sat.CNF Nat :=
+  numberFormula (compileNaryAssertions (groupedRootSecondPairAssertions n roots maxCycle fuel faces cut mask second shared))
+
 theorem grouped_structural_cut_assertions_valid (assignment : InputAtom (Fin n) → Bool)
     (known : ∀ a value, groupedCutStructuralKnownValue roots cut a = some value → assignment a = value)
     (satisfied : ∀ e ∈ groupedRootAssertions n roots maxCycle fuel faces, e.evaluate assignment = true) :

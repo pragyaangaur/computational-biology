@@ -12,7 +12,8 @@ def groupedRootMain (args : List String) : IO UInt32 := do
   let rest := if checkOnly || mapOnly then args.drop 1 else args
   let activation := rest.head? == some "--activation"
   let rest := if activation then rest.drop 1 else rest
-  let secondMask := rest.head? == some "--second-cut-mask"
+  let pairMask := rest.head? == some "--pair-second-cut-mask"
+  let secondMask := rest.head? == some "--second-cut-mask" || pairMask
   let structuralMask := rest.head? == some "--structural-cut-mask" || secondMask
   let structuralCut := rest.head? == some "--structural-cut" || structuralMask
   let cutSplit := rest.head? == some "--cut" || structuralCut
@@ -34,7 +35,12 @@ def groupedRootMain (args : List String) : IO UInt32 := do
     if value ≥ 4 then throw (IO.userError "Second-target split mask must be below four")
     pure (some value)
   else pure none
-  let rest := if secondMask then rest.drop 4 else if degreeMask then rest.drop 3 else if split.isSome then rest.drop 2 else rest
+  let shared ← if pairMask then do
+    let some value := rest[4]?.bind String.toNat? | throw (IO.userError "Expected parent-pair binary mask")
+    if value ≥ 2 then throw (IO.userError "Parent-pair mask must be zero or one")
+    pure (some (value == 1))
+  else pure none
+  let rest := if pairMask then rest.drop 5 else if secondMask then rest.drop 4 else if degreeMask then rest.drop 3 else if split.isSome then rest.drop 2 else rest
   match rest with
   | [dimension, rootCount, maxCycle, fuel, faces, path] =>
     let some n := dimension.toNat? | throw (IO.userError "Expected dimension")
@@ -47,7 +53,9 @@ def groupedRootMain (args : List String) : IO UInt32 := do
     let assertions := match split with
       | some value => match mask with
         | some m => match second with
-          | some sub => groupedRootSecondMaskAssertions n roots k depth faceDepth value m sub
+          | some sub => match shared with
+            | some shared => groupedRootSecondPairAssertions n roots k depth faceDepth value m sub shared
+            | none => groupedRootSecondMaskAssertions n roots k depth faceDepth value m sub
           | none => if structuralMask then groupedRootStructuralCutMaskAssertions n roots k depth faceDepth value m
             else groupedRootDegreeMaskAssertions n roots k depth faceDepth value m
         | none => if structuralCut then groupedRootStructuralCutAssertions n roots k depth faceDepth value
@@ -71,7 +79,7 @@ def groupedRootMain (args : List String) : IO UInt32 := do
     IO.println s!"{formula.numLiterals} variables, {formula.clauses.size} clauses"
     return 0
   | _ =>
-    IO.eprintln "Usage: grouped_root_decision [--check|--map] [--activation|--split MASK|--degree-split DEGREE|--degree-mask DEGREE MASK|--cut CUT|--structural-cut CUT|--structural-cut-mask CUT MASK|--second-cut-mask CUT MASK SECOND] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
+    IO.eprintln "Usage: grouped_root_decision [--check|--map] [--activation|--split MASK|--degree-split DEGREE|--degree-mask DEGREE MASK|--cut CUT|--structural-cut CUT|--structural-cut-mask CUT MASK|--second-cut-mask CUT MASK SECOND|--pair-second-cut-mask CUT MASK SECOND BIT] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
     return 2
 
 end AndNet

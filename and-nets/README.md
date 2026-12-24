@@ -70,7 +70,7 @@ Fifteen of the eighteen first-target degree cases have direct audited Lean certi
 | Positive roots | Audited second-target cases within the final mask | Outstanding cases |
 |---:|---|---|
 | 4 | 1, 2, 3 | 0 |
-| 5 | 2, 3 | 0, 1 |
+| 5 | 1, 2, 3 | 0 |
 
 | Search route | Remote run |
 |---|---|

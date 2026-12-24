@@ -71,15 +71,21 @@ def audit(record):
         assert int(clauses) == record['clauses']
 
 
+def certificate_key(record):
+    return (tuple(record['arguments']), record['cnf_sha256'], record['lrat_sha256'])
+
+
 def merge(directory, run):
     manifest = ROOT / 'native-formal-certificates.json'
     existing = json.loads(manifest.read_text())
+    known = {certificate_key(record) for record in existing}
     subprocess.run(['lake', 'build', 'root_decision', 'internal_anchor_decision', 'shared_decision'], cwd=ROOT, check=True)
     for path in sorted(directory.rglob('result.json')):
         record = json.loads(path.read_text())
         if not isinstance(record, dict) or 'LRAT verified (' not in record.get('lean_checker', ''):
             continue
-        if any(item['lrat_sha256'] == record['lrat_sha256'] for item in existing):
+        key = certificate_key(record)
+        if key in known:
             continue
         if record["arguments"][0] in ("grouped-root", "grouped-activation-root", "split-grouped-root", "split-cut-grouped-root", "split-structural-cut-grouped-root", "split-structural-cut-mask-grouped-root", "split-degree-grouped-root", "split-degree-mask-grouped-root"):
             subprocess.run(["lake", "build", "grouped_root_decision"], cwd=ROOT, check=True)
@@ -88,6 +94,7 @@ def merge(directory, run):
         audit(record)
         record['ci_run'] = run
         existing.append(record)
+        known.add(key)
         print(path.parent.name, record['lean_checker'], 'CNF hash reproduced', flush=True)
     manifest.write_text(json.dumps(existing, indent=2) + '\n')
 

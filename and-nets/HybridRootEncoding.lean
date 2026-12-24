@@ -100,6 +100,20 @@ def GroupedCutMaskCase.ofStructuralUnsat
   · exact grouped_structural_cut_assertions_valid assignment known satisfied e base
   · exact split e extra
 
+def GroupedCutMaskCase.ofSecondMasks
+    (unsat : ∀ second, second < 4 → (groupedRootSecondMaskFormula n roots maxCycle fuel faces cut mask second).Unsat) :
+    GroupedCutMaskCase n roots maxCycle fuel faces cut mask := by
+  refine ⟨?_⟩
+  intro assignment known satisfied split
+  obtain ⟨second,bound,secondSplit⟩ := grouped_second_target_covers n roots assignment
+  apply nary_unsat_refutes _ ((numberFormula_unsat_iff _).mp (unsat second bound))
+  refine ⟨assignment,fun e member => ?_⟩
+  rcases List.mem_append.mp member with first | second
+  · rcases List.mem_append.mp first with base | extra
+    · exact grouped_structural_cut_assertions_valid assignment known satisfied e base
+    · exact split e extra
+  · exact secondSplit e second
+
 def GroupedCutMaskCase.ofDegreeMask (proper : roots < n)
     (certificate : GroupedDegreeMaskCase n roots maxCycle fuel faces (roots-cut) mask) :
     GroupedCutMaskCase n roots maxCycle fuel faces cut mask := by

@@ -14,6 +14,9 @@ ROOT = Path(__file__).resolve().parent
 def command(arguments):
     mode, *parameters = arguments
     executables = ROOT / '.lake/build/bin'
+    if mode == 'split-second-structural-cut-mask-grouped-root':
+        *case, cut, mask, second = parameters
+        return [str(executables / 'grouped_root_decision'), '--second-cut-mask', cut, mask, second, *case]
     if mode == 'split-structural-cut-mask-grouped-root':
         *case, cut, mask = parameters
         return [str(executables / 'grouped_root_decision'), '--structural-cut-mask', cut, mask, *case]
@@ -87,7 +90,7 @@ def merge(directory, run):
         key = certificate_key(record)
         if key in known:
             continue
-        if record["arguments"][0] in ("grouped-root", "grouped-activation-root", "split-grouped-root", "split-cut-grouped-root", "split-structural-cut-grouped-root", "split-structural-cut-mask-grouped-root", "split-degree-grouped-root", "split-degree-mask-grouped-root"):
+        if record["arguments"][0] in ("grouped-root", "grouped-activation-root", "split-grouped-root", "split-cut-grouped-root", "split-structural-cut-grouped-root", "split-structural-cut-mask-grouped-root", "split-second-structural-cut-mask-grouped-root", "split-degree-grouped-root", "split-degree-mask-grouped-root"):
             subprocess.run(["lake", "build", "grouped_root_decision"], cwd=ROOT, check=True)
         if record["arguments"][0] == "target-template":
             subprocess.run(["lake", "build", "target_template_decision"], cwd=ROOT, check=True)

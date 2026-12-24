@@ -61,37 +61,28 @@ The Lean-native compiler generates the formula from mathematical assertions, che
 
 The large calculations are intended for GitHub-hosted runners. The [distributed range replay](../.github/workflows/and-net-range-replay.yml) regenerates or reuses checked proof certificates and composes them in Lean. The [certificate audit](../.github/workflows/and-net-audit.yml) independently reproduces formula hashes from completed remote jobs.
 
-Use the GitHub Actions workflow form with `limit=10` and `reuse_run=51547163341` to replay the latest completely established native range. Local work is limited to source editing and lightweight metadata inspection; computation and proof replay stay on the hosted runners. See the [overnight handoff](overnight-2026-12-19.md) for the preceding search and resume instructions.
+Use the GitHub Actions workflow form with `limit=10`, `reuse_run=51565826434`, and `prefer_run=51560493760` to replay the latest completely established native range. Local work is limited to source editing and lightweight metadata inspection; computation and proof replay stay on the hosted runners. See the [overnight handoff](overnight-2026-12-19.md) for the preceding search and resume instructions.
 
-### Current search campaigns
+### Remaining dimension-eleven cases
 
-| Dimension | Certificate family | Remote run |
+Fifteen of the eighteen first-target degree cases have direct audited Lean certificates. Root count six, degree one is covered by four audited mask certificates ([final audit](https://github.com/pragyaangaur/computational-biology/actions/runs/51562402075)). Only degree one in root counts four and five remains unresolved. Both have masks zero, one and two covered, leaving mask three.
+
+| Positive roots | Audited second-target cases within the final mask | Outstanding cases |
 |---:|---|---|
-| 10 | Full native range composition | [51547163341](https://github.com/pragyaangaur/computational-biology/actions/runs/51547163341) |
-| 11 | Grouped roots 4–6, cycle limit five | [51546594469](https://github.com/pragyaangaur/computational-biology/actions/runs/51546594469) |
-| 11 | Grouped roots 4–6, cycle limit six | [51546600558](https://github.com/pragyaangaur/computational-biology/actions/runs/51546600558) |
-| 11 | Four-way split, root count 4 | [51547396807](https://github.com/pragyaangaur/computational-biology/actions/runs/51547396807) |
-| 11 | Four-way split, root count 5 | [51547402734](https://github.com/pragyaangaur/computational-biology/actions/runs/51547402734) |
-| 11 | Four-way split, root count 6 | [51547413476](https://github.com/pragyaangaur/computational-biology/actions/runs/51547413476) |
-| 11 | Grouped roots 4–6, face depth three | [51550011615](https://github.com/pragyaangaur/computational-biology/actions/runs/51550011615) |
-| 11 | First-target degree split, root count 4 | [51550109424](https://github.com/pragyaangaur/computational-biology/actions/runs/51550109424) |
-| 11 | First-target degree split, root count 5 | [51550115120](https://github.com/pragyaangaur/computational-biology/actions/runs/51550115120) |
-| 11 | First-target degree split, root count 6 | [51550121646](https://github.com/pragyaangaur/computational-biology/actions/runs/51550121646) |
-| 11 | Refine root count 4, degree 1 | [51551625501](https://github.com/pragyaangaur/computational-biology/actions/runs/51551625501) |
-| 11 | Refine root count 5, degrees 1–2 | [51551632218](https://github.com/pragyaangaur/computational-biology/actions/runs/51551632218) |
-| 11 | Refine root count 6, degrees 1–2 | [51551638731](https://github.com/pragyaangaur/computational-biology/actions/runs/51551638731) |
-| 11 | Grouped roots 4–6, single-activation parity closure | [51554877162](https://github.com/pragyaangaur/computational-biology/actions/runs/51554877162) |
-| 11 | Five explicit first-target cutoff cases | [51559063911](https://github.com/pragyaangaur/computational-biology/actions/runs/51559063911) |
-| 11 | Structural first-target cutoffs for roots 4 and 5 | [51565692506](https://github.com/pragyaangaur/computational-biology/actions/runs/51565692506) |
-| 11 | Four remaining structural cutoff masks | [51566995719](https://github.com/pragyaangaur/computational-biology/actions/runs/51566995719) |
+| 4 | 1, 2, 3 | 0 |
+| 5 | 2, 3 | 0, 1 |
 
-Fifteen of the eighteen first-target degree cases have direct audited Lean certificates. Root count six, degree one is covered by all four audited mask certificates ([final audit](https://github.com/pragyaangaur/computational-biology/actions/runs/51562402075)). Thus root count six is completely covered; only degree one in root counts four and five remains unresolved. Both root counts now have masks zero, one and two covered by audited degree-specific or reusable whole-root certificates. Only mask three remains in each case.
+| Search route | Remote run |
+|---|---|
+| Root-four degree-one masks | [51551625501](https://github.com/pragyaangaur/computational-biology/actions/runs/51551625501) |
+| Root-five degree-one masks | [51551632218](https://github.com/pragyaangaur/computational-biology/actions/runs/51551632218) |
+| Structural first-target cutoffs for roots 4 and 5 | [51565692506](https://github.com/pragyaangaur/computational-biology/actions/runs/51565692506) |
+| Structural cutoff masks | [51566995719](https://github.com/pragyaangaur/computational-biology/actions/runs/51566995719) |
+| Root-four second-target partition | [51569851495](https://github.com/pragyaangaur/computational-biology/actions/runs/51569851495) |
+| Root-five second-target partition | [51569857365](https://github.com/pragyaangaur/computational-biology/actions/runs/51569857365) |
+| Binary shared-parent split for the three remaining second-target cases | [51571962350](https://github.com/pragyaangaur/computational-biology/actions/runs/51571962350) |
 
-| Positive roots | Audited first-target degrees | Outstanding degrees |
-|---:|---|---|
-| 4 | 0, 2, 3, 4 | 1 |
-| 5 | 0, 2, 3, 4, 5 | 1 |
-| 6 | 0, 1 (four masks), 2, 3, 4, 5, 6 | None |
+The [research log](research-log.md) records the earlier campaigns, formula audits and verified composition controls.
 
 ## Related work
 

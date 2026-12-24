@@ -91,13 +91,15 @@ def complete_split_cases(records):
 
     for (dimension, roots, max_cycle, fuel, faces), batch in degrees.items():
         cut_cases = groups.get((dimension, roots, 'split-cut-grouped-root', max_cycle, fuel, faces), {})
+        root_masks = groups.get((dimension, roots, 'split-grouped-root', max_cycle, fuel, faces), {})
         chosen = []
         for degree in range(roots + 1):
             cases = batch.get(degree, {})
             if -1 in cases:
                 chosen.append(cases[-1])
-            elif set(range(4)) <= set(cases):
-                chosen.extend(cases[mask] for mask in range(4))
+            elif set(range(4)) <= (set(cases) | set(root_masks)):
+                chosen.extend(cases[mask] if mask in cases else {**root_masks[mask], 'degree_context': degree}
+                              for mask in range(4))
             elif roots-degree in cut_cases:
                 chosen.append(cut_cases[roots-degree])
             else:
@@ -115,13 +117,13 @@ def split_case_groups(batch):
         by_cut = {}
         for record in batch:
             kind, _, roots, _, _, _, index, *_ = record['arguments']
-            cut = int(index) if kind == 'split-cut-grouped-root' else int(roots)-int(index)
+            cut = int(index) if kind == 'split-cut-grouped-root' else int(roots)-record.get('degree_context', int(index))
             by_cut.setdefault(cut, []).append(record)
         return 'split-cut-grouped-root', parameters, [by_cut[c] for c in sorted(by_cut)]
-    if mode in ('split-degree-grouped-root', 'split-degree-mask-grouped-root'):
+    if mode in ('split-degree-grouped-root', 'split-degree-mask-grouped-root') or any('degree_context' in r for r in batch):
         by_degree = {}
         for record in batch:
-            by_degree.setdefault(int(record['arguments'][6]), []).append(record)
+            by_degree.setdefault(record.get('degree_context', int(record['arguments'][6])), []).append(record)
         return 'split-degree-grouped-root', parameters, list(by_degree.values())
     if len(batch) == 1:
         mode = 'split-two-target-root-one-mask'
@@ -129,6 +131,8 @@ def split_case_groups(batch):
 
 
 def split_case_label(mode, record):
+    if 'degree_context' in record:
+        return 'root-mask-' + record['arguments'][-1]
     label = '-'.join(record['arguments'][6:])
     if mode == 'split-cut-grouped-root':
         kind = 'cut' if record['arguments'][0] == 'split-cut-grouped-root' else 'degree'
@@ -138,6 +142,9 @@ def split_case_label(mode, record):
 
 def split_case_description(mode, group, paths):
     prefix = 'degree:' if mode == 'split-cut-grouped-root' and group[0]['arguments'][0] != mode else ''
+    if mode in ('split-degree-grouped-root', 'split-cut-grouped-root'):
+        paths = ['root:' + path if record['arguments'][0] == 'split-grouped-root' else path
+                 for record, path in zip(group, paths)]
     return prefix + ','.join(paths)
 
 
@@ -248,13 +255,15 @@ def replay(limit):
                             used_grouped = True
                             subprocess.run(['lake', 'build', generator], cwd=ROOT, check=True)
                         descriptions = []
+                        proof_paths = {}
                         for group in groups:
                             proofs = []
                             for record in group:
                                 label = split_case_label(mode, record)
-                                proof = regenerate(binpath / generator, split_generator_args(record),
-                                                   record, prefix / f'root-{count}-split-{label}')
-                                proofs.append(str(proof))
+                                if label not in proof_paths:
+                                    proof_paths[label] = regenerate(binpath / generator, split_generator_args(record),
+                                                                    record, prefix / f'root-{count}-split-{label}')
+                                proofs.append(str(proof_paths[label]))
                             descriptions.append(split_case_description(mode, group, proofs))
                         (prefix / f'root-{count}.txt').write_text('|'.join([mode, *parameters, *descriptions]))
                         continue

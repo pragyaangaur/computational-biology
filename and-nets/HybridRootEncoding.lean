@@ -42,17 +42,44 @@ def GroupedDegreeCase.ofUnsat
     GroupedDegreeCase n roots maxCycle fuel faces degree :=
   ⟨nary_unsat_refutes _ ((numberFormula_unsat_iff _).mp unsat)⟩
 
-def GroupedDegreeCase.ofMasks
-    (unsat : ∀ mask, mask < 4 → (groupedRootDegreeMaskFormula n roots maxCycle fuel faces degree mask).Unsat) :
+structure GroupedDegreeMaskCase (n roots maxCycle fuel faces degree mask : Nat) : Type where
+  sound : ¬ ∃ assignment : InputAtom (Fin n) → Bool,
+    ∀ e ∈ groupedRootDegreeMaskAssertions n roots maxCycle fuel faces degree mask, e.evaluate assignment = true
+
+def GroupedDegreeMaskCase.ofUnsat
+    (unsat : (groupedRootDegreeMaskFormula n roots maxCycle fuel faces degree mask).Unsat) :
+    GroupedDegreeMaskCase n roots maxCycle fuel faces degree mask :=
+  ⟨nary_unsat_refutes _ ((numberFormula_unsat_iff _).mp unsat)⟩
+
+/-- A refutation of a whole root mask applies to every first-target degree
+within that mask. -/
+def GroupedDegreeMaskCase.ofRootMaskUnsat
+    (unsat : (groupedRootSplitFormula n roots maxCycle fuel faces mask).Unsat) :
+    GroupedDegreeMaskCase n roots maxCycle fuel faces degree mask := by
+  refine ⟨?_⟩
+  rintro ⟨assignment,satisfied⟩
+  apply nary_unsat_refutes _ ((numberFormula_unsat_iff _).mp unsat)
+  refine ⟨assignment,fun e member => ?_⟩
+  rcases List.mem_append.mp member with base | extra
+  · exact satisfied e (List.mem_append_left _ (List.mem_append_left _ base))
+  · exact satisfied e (List.mem_append_right _ extra)
+
+def GroupedDegreeCase.ofMaskCases
+    (cases : ∀ mask, mask < 4 → GroupedDegreeMaskCase n roots maxCycle fuel faces degree mask) :
     GroupedDegreeCase n roots maxCycle fuel faces degree := by
   refine ⟨?_⟩
   rintro ⟨assignment,satisfied⟩
   obtain ⟨mask,bound,split⟩ := root_split_covers n roots assignment
-  apply nary_unsat_refutes _ ((numberFormula_unsat_iff _).mp (unsat mask bound))
+  apply (cases mask bound).sound
   refine ⟨assignment,fun e member => ?_⟩
   rcases List.mem_append.mp member with base | extra
   · exact satisfied e base
   · exact split e extra
+
+def GroupedDegreeCase.ofMasks
+    (unsat : ∀ mask, mask < 4 → (groupedRootDegreeMaskFormula n roots maxCycle fuel faces degree mask).Unsat) :
+    GroupedDegreeCase n roots maxCycle fuel faces degree :=
+  GroupedDegreeCase.ofMaskCases (fun mask bound => GroupedDegreeMaskCase.ofUnsat (unsat mask bound))
 
 def GroupedCutCase.ofDegree (proper : roots < n)
     (certificate : GroupedDegreeCase n roots maxCycle fuel faces (roots-cut)) :

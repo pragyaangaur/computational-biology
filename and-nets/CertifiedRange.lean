@@ -384,6 +384,16 @@ structure HybridRootBatch (n : Nat) (cases : List Nat) : Type where
 structure GroupedDegreeBatch (n roots maxCycle fuel faces : Nat) (degrees : List Nat) : Type where
   sound : ∀ degree ∈ degrees, GroupedDegreeCase n roots maxCycle fuel faces degree
 
+def replayGroupedDegreeMaskCase (n roots maxCycle fuel faces degree mask : Nat) (description : String) :
+    IO (Option (GroupedDegreeMaskCase n roots maxCycle fuel faces degree mask)) := do
+  if description.startsWith "root:" then
+    let .proved actions unsat ← checkRangeCertificate (groupedRootSplitFormula n roots maxCycle fuel faces mask) (description.drop 5).toString | return none
+    IO.println s!"Positive roots {roots}, degree {degree}, reused root mask {mask}: {actions} checked actions"
+    return some (GroupedDegreeMaskCase.ofRootMaskUnsat unsat)
+  let .proved actions unsat ← checkRangeCertificate (groupedRootDegreeMaskFormula n roots maxCycle fuel faces degree mask) description | return none
+  IO.println s!"Positive roots {roots}, degree {degree}, mask {mask}: {actions} checked actions"
+  return some (GroupedDegreeMaskCase.ofUnsat unsat)
+
 def replayGroupedDegreeCase (n roots maxCycle fuel faces degree : Nat) (description : String) :
     IO (Option (GroupedDegreeCase n roots maxCycle fuel faces degree)) := do
   match description.splitOn "," with
@@ -393,12 +403,11 @@ def replayGroupedDegreeCase (n roots maxCycle fuel faces degree : Nat) (descript
     IO.println s!"Positive roots {roots}, first target degree {degree}: {actions} checked actions"
     return some (GroupedDegreeCase.ofUnsat unsat)
   | [p0,p1,p2,p3] =>
-    let .proved a0 h0 ← checkRangeCertificate (groupedRootDegreeMaskFormula n roots maxCycle fuel faces degree 0) p0 | return none
-    let .proved a1 h1 ← checkRangeCertificate (groupedRootDegreeMaskFormula n roots maxCycle fuel faces degree 1) p1 | return none
-    let .proved a2 h2 ← checkRangeCertificate (groupedRootDegreeMaskFormula n roots maxCycle fuel faces degree 2) p2 | return none
-    let .proved a3 h3 ← checkRangeCertificate (groupedRootDegreeMaskFormula n roots maxCycle fuel faces degree 3) p3 | return none
-    IO.println s!"Positive roots {roots}, first target degree {degree}: {a0}, {a1}, {a2}, {a3} checked actions across four masks"
-    return some (GroupedDegreeCase.ofMasks (fun mask bound => by
+    let some h0 ← replayGroupedDegreeMaskCase n roots maxCycle fuel faces degree 0 p0 | return none
+    let some h1 ← replayGroupedDegreeMaskCase n roots maxCycle fuel faces degree 1 p1 | return none
+    let some h2 ← replayGroupedDegreeMaskCase n roots maxCycle fuel faces degree 2 p2 | return none
+    let some h3 ← replayGroupedDegreeMaskCase n roots maxCycle fuel faces degree 3 p3 | return none
+    return some (GroupedDegreeCase.ofMaskCases (fun mask bound => by
       have masks : mask = 0 ∨ mask = 1 ∨ mask = 2 ∨ mask = 3 := by omega
       rcases masks with rfl | rfl | rfl | rfl
       · exact h0

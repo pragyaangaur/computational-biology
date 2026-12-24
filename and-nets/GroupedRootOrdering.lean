@@ -551,26 +551,26 @@ theorem grouped_cut_degree_covers (n roots cut : Nat) (proper : roots < n)
     (assignment : InputAtom (Fin n) → Bool)
     (known : ∀ a value, groupedCutKnownValue roots cut a = some value → assignment a = value) :
     ∀ e ∈ groupedDegreeAssertions n roots (roots-cut), e.evaluate assignment = true := by
-  let prefix := (List.finRange n).take roots
+  let rootList := (List.finRange n).take roots
   let predicate := fun j : Fin n => decide (cut ≤ j.val)
-  have length : prefix.length = roots := by simp [prefix,Nat.min_eq_left (Nat.le_of_lt proper)]
-  have index_value (i : Nat) (h : i < prefix.length) : prefix[i].val = i := by
-    simp [prefix,List.getElem_take]
-  have early : (prefix.take cut).filter predicate = [] := by
+  have length : rootList.length = roots := by simp [rootList,Nat.min_eq_left (Nat.le_of_lt proper)]
+  have index_value (i : Nat) (h : i < rootList.length) : rootList[i].val = i := by
+    simp [rootList,List.getElem_take]
+  have early : (rootList.take cut).filter predicate = [] := by
     apply List.filter_eq_nil_iff.mpr
     intro j member
     obtain ⟨i,bound,rfl⟩ := List.mem_take_iff_getElem.mp member
     have before : i < cut := by omega
     simp [predicate,index_value,Nat.not_le_of_lt before]
-  have late : (prefix.drop cut).filter predicate = prefix.drop cut := by
+  have late : (rootList.drop cut).filter predicate = rootList.drop cut := by
     apply List.filter_eq_self.mpr
     intro j member
     obtain ⟨i,bound,rfl⟩ := List.mem_drop_iff_getElem.mp member
     simp [predicate,index_value]
   have count : ((groupedFirstTargetInputs n roots).filter (Expr.evaluate assignment)).length = roots-cut := by
     simp only [groupedFirstTargetInputs,dif_pos proper,List.filter_map,List.length_map]
-    change (prefix.filter (fun j => (positiveAtom j ⟨roots,proper⟩).evaluate assignment)).length = roots-cut
-    have equal : prefix.filter (fun j => (positiveAtom j ⟨roots,proper⟩).evaluate assignment) = prefix.filter predicate := by
+    change (rootList.filter (fun j => (positiveAtom j ⟨roots,proper⟩).evaluate assignment)).length = roots-cut
+    have equal : rootList.filter (fun j => (positiveAtom j ⟨roots,proper⟩).evaluate assignment) = rootList.filter predicate := by
       apply List.filter_congr
       intro j member
       obtain ⟨i,bound,rfl⟩ := List.mem_take_iff_getElem.mp member
@@ -578,7 +578,7 @@ theorem grouped_cut_degree_covers (n roots cut : Nat) (proper : roots < n)
       simp only [List.getElem_finRange,Fin.val_cast,Fin.val_mk]
       change assignment (.pos _ _) = decide (cut ≤ i)
       exact known _ _ (by simp [groupedCutKnownValue,before])
-    rw [equal,← List.take_append_drop cut prefix,List.filter_append,early,late]
+    rw [equal,← List.take_append_drop cut rootList,List.filter_append,early,late]
     simp [length]
   intro e member
   simp only [groupedDegreeAssertions,List.mem_cons,List.not_mem_nil,or_false] at member

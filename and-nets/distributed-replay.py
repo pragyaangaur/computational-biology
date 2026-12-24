@@ -1,5 +1,6 @@
 """Plan independent native certificate replays, then compose their Lean proofs."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -171,10 +172,18 @@ def fetch_proof(run, path):
     target.parent.mkdir(parents=True, exist_ok=True)
     if target.exists():
         raise FileExistsError(target)
-    subprocess.run(['gh', 'run', 'download', run, '--repo', os.environ['GITHUB_REPOSITORY'],
-                    '--name', target.parent.name, '--dir', str(target.parent)], check=True)
+    plan = json.loads(Path(os.environ['AND_NET_RANGE_FETCH_PLAN']).read_text())
+    case = plan['cases'][target.parent.name.removeprefix('proof-')]
+    source = case.get('reused_from', run)
+    artifact = case.get('reused_artifact', target.parent.name)
+    subprocess.run(['gh', 'run', 'download', source, '--repo', os.environ['GITHUB_REPOSITORY'],
+                    '--name', artifact, '--dir', str(target.parent)], check=True)
     if not target.is_file():
         raise FileNotFoundError(target)
+    if case.get('reused_kind') == 'native':
+        with target.open('rb') as stream:
+            if hashlib.file_digest(stream, 'sha256').hexdigest() != case['record']['lrat_sha256']:
+                raise RuntimeError(f'Proof checksum mismatch for {artifact}')
 
 
 def release_proof(path):
@@ -240,7 +249,10 @@ def compose(plan, root, run_id=None):
     subprocess.run(['lake', 'build', 'certified_range'], cwd=ROOT, check=True)
     env = os.environ.copy()
     if run_id:
-        env.update(AND_NET_RANGE_RUN_ID=run_id, AND_NET_RANGE_HELPER=str(Path(__file__).resolve()))
+        fetch_plan = root / 'fetch-plan.json'
+        fetch_plan.write_text(json.dumps(plan))
+        env.update(AND_NET_RANGE_RUN_ID=run_id, AND_NET_RANGE_HELPER=str(Path(__file__).resolve()),
+                   AND_NET_RANGE_FETCH_PLAN=str(fetch_plan))
     subprocess.run([str(BINS / 'certified_range'), *descriptions], env=env, check=True)
 
 

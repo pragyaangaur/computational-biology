@@ -23,6 +23,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       cases: ${{ steps.plan.outputs.cases }}
+      has_missing: ${{ steps.plan.outputs.has_missing }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - name: Plan full range
@@ -66,23 +67,32 @@ jobs:
           for key, case in plan['cases'].items():
               reuse, artifact, kind = '', '', ''
               prior_artifact = 'proof-' + key
-              if key in previous and fingerprint(case) == fingerprint(previous[key]) and prior_artifact in run_artifacts(source):
-                  reuse, artifact, kind = source, prior_artifact, 'range'
-              else:
+              if key in previous and fingerprint(case) == fingerprint(previous[key]):
+                  if prior_artifact in run_artifacts(source):
+                      reuse, artifact, kind = source, prior_artifact, 'range'
+                  else:
+                      prior = previous[key]
+                      prior_source, retained = prior.get('reused_from'), prior.get('reused_artifact')
+                      if prior_source and retained in run_artifacts(prior_source):
+                          reuse, artifact = prior_source, retained
+                          kind = prior.get('reused_kind', 'native' if retained.startswith('checked-lrat-') else 'range')
+              if not reuse:
                   record = case['record']
                   match = re.fullmatch(r'https://github\.com/' + re.escape(repo) + r'/actions/runs/(\d+)',
                                        record.get('ci_run', ''))
                   native_artifact = 'checked-lrat-' + '-'.join(record.get('arguments', []))
                   if match and native_artifact in run_artifacts(match[1]):
                       reuse, artifact, kind = match[1], native_artifact, 'native'
-              matrix.append({'id': key, 'source': reuse, 'artifact': artifact, 'kind': kind,
-                             'solver': case['record'].get('solver', 'cadical')})
               if reuse:
                   case['reused_from'] = reuse
                   case['reused_artifact'] = artifact
+                  case['reused_kind'] = kind
+              else:
+                  matrix.append({'id': key, 'solver': case['record'].get('solver', 'cadical')})
           plan_path.write_text(json.dumps(plan, indent=2) + '\n')
           with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
               f.write('cases=' + json.dumps(matrix) + '\n')
+              f.write('has_missing=' + str(bool(matrix)).lower() + '\n')
           PYCODE
       - uses: actions/upload-artifact@v4
         with:
@@ -91,6 +101,7 @@ jobs:
           retention-days: 7
   prove:
     needs: plan
+    if: needs.plan.outputs.has_missing == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     strategy:
@@ -105,13 +116,12 @@ jobs:
           name: range-plan
           path: ${{ runner.temp }}/plan
       - name: Install Lean
-        if: matrix.case.source == ''
         run: |
           curl --fail --silent --show-error --location https://raw.githubusercontent.com/leanprover/elan/v4.2.4/elan-init.sh -o "$RUNNER_TEMP/elan-init.sh"
           sh "$RUNNER_TEMP/elan-init.sh" -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - name: Build CaDiCaL
-        if: matrix.case.source == '' && matrix.case.solver != 'kissat'
+        if: matrix.case.solver != 'kissat'
         run: |
           git clone --depth 1 --branch rel-3.0.1 https://github.com/arminbiere/cadical.git "$RUNNER_TEMP/cadical"
           cd "$RUNNER_TEMP/cadical"
@@ -120,7 +130,7 @@ jobs:
           make -j2
           echo "$RUNNER_TEMP/cadical/build" >> "$GITHUB_PATH"
       - name: Build Kissat and the DRAT converter
-        if: matrix.case.source == '' && matrix.case.solver == 'kissat'
+        if: matrix.case.solver == 'kissat'
         run: |
           git clone --depth 1 --branch rel-4.0.5 https://github.com/arminbiere/kissat.git "$RUNNER_TEMP/kissat"
           cd "$RUNNER_TEMP/kissat"
@@ -134,30 +144,9 @@ jobs:
           echo "$RUNNER_TEMP/kissat/build" >> "$GITHUB_PATH"
           echo "$RUNNER_TEMP/drat-trim" >> "$GITHUB_PATH"
       - name: Regenerate and check proof
-        if: matrix.case.source == ''
         env:
           CASE: ${{ matrix.case.id }}
         run: python3 and-nets/distributed-replay.py case "$RUNNER_TEMP/plan/plan.json" "$CASE" "$RUNNER_TEMP/checked"
-      - uses: actions/download-artifact@v4
-        if: matrix.case.source != ''
-        with:
-          github-token: ${{ github.token }}
-          run-id: ${{ matrix.case.source }}
-          name: ${{ matrix.case.artifact }}
-          path: ${{ runner.temp }}/checked
-      - name: Verify retained native proof checksum
-        if: matrix.case.kind == 'native'
-        env:
-          CASE: ${{ matrix.case.id }}
-        run: |
-          python3 - <<'PYCODE'
-          import hashlib, json, os
-          from pathlib import Path
-          root = Path(os.environ['RUNNER_TEMP'])
-          case = json.loads((root / 'plan/plan.json').read_text())['cases'][os.environ['CASE']]
-          with (root / 'checked/proof.lrat').open('rb') as stream:
-              assert hashlib.file_digest(stream, 'sha256').hexdigest() == case['record']['lrat_sha256']
-          PYCODE
       - uses: actions/upload-artifact@v4
         with:
           name: proof-${{ matrix.case.id }}
@@ -166,6 +155,7 @@ jobs:
           compression-level: 1
   compose:
     needs: [plan, prove]
+    if: ${{ always() && needs.plan.result == 'success' && (needs.prove.result == 'success' || needs.prove.result == 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 350
     steps:

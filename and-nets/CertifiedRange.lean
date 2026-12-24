@@ -382,18 +382,39 @@ structure HybridRootBatch (n : Nat) (cases : List Nat) : Type where
   sound : ∀ roots ∈ cases, HybridRootEvidence n roots
 
 structure GroupedDegreeBatch (n roots maxCycle fuel faces : Nat) (degrees : List Nat) : Type where
-  sound : ∀ degree ∈ degrees, (groupedRootDegreeSplitFormula n roots maxCycle fuel faces degree).Unsat
+  sound : ∀ degree ∈ degrees, GroupedDegreeCase n roots maxCycle fuel faces degree
+
+def replayGroupedDegreeCase (n roots maxCycle fuel faces degree : Nat) (description : String) :
+    IO (Option (GroupedDegreeCase n roots maxCycle fuel faces degree)) := do
+  match description.splitOn "," with
+  | [path] =>
+    let .proved actions unsat ← checkRangeCertificate (groupedRootDegreeSplitFormula n roots maxCycle fuel faces degree) path
+      | return none
+    IO.println s!"Positive roots {roots}, first target degree {degree}: {actions} checked actions"
+    return some (GroupedDegreeCase.ofUnsat unsat)
+  | [p0,p1,p2,p3] =>
+    let .proved a0 h0 ← checkRangeCertificate (groupedRootDegreeMaskFormula n roots maxCycle fuel faces degree 0) p0 | return none
+    let .proved a1 h1 ← checkRangeCertificate (groupedRootDegreeMaskFormula n roots maxCycle fuel faces degree 1) p1 | return none
+    let .proved a2 h2 ← checkRangeCertificate (groupedRootDegreeMaskFormula n roots maxCycle fuel faces degree 2) p2 | return none
+    let .proved a3 h3 ← checkRangeCertificate (groupedRootDegreeMaskFormula n roots maxCycle fuel faces degree 3) p3 | return none
+    IO.println s!"Positive roots {roots}, first target degree {degree}: {a0}, {a1}, {a2}, {a3} checked actions across four masks"
+    return some (GroupedDegreeCase.ofMasks (fun mask bound => by
+      have masks : mask = 0 ∨ mask = 1 ∨ mask = 2 ∨ mask = 3 := by omega
+      rcases masks with rfl | rfl | rfl | rfl
+      · exact h0
+      · exact h1
+      · exact h2
+      · exact h3))
+  | _ => return none
 
 def replayGroupedDegreeBatch (n roots maxCycle fuel faces : Nat) :
     (degrees : List Nat) → List String → IO (Option (GroupedDegreeBatch n roots maxCycle fuel faces degrees))
   | [], [] => pure (some ⟨fun degree member => False.elim (List.not_mem_nil member)⟩)
   | degree :: rest, path :: paths => do
-    let .proved actions unsat ← checkRangeCertificate (groupedRootDegreeSplitFormula n roots maxCycle fuel faces degree) path
-      | return none
-    IO.println s!"Positive roots {roots}, first target degree {degree}: {actions} checked actions"
+    let some certificate ← replayGroupedDegreeCase n roots maxCycle fuel faces degree path | return none
     let some tail ← replayGroupedDegreeBatch n roots maxCycle fuel faces rest paths | return none
     return some ⟨fun d member =>
-      if eq : d = degree then eq.symm ▸ unsat
+      if eq : d = degree then eq.symm ▸ certificate
       else tail.sound d ((List.mem_cons.mp member).resolve_left eq)⟩
   | _, _ => pure none
 
@@ -427,7 +448,7 @@ def replayHybridRootCase (n roots : Nat) (parts : List String) : IO (Option (Hyb
     let depth ← parseNat fuel
     let faceDepth ← parseNat faces
     let some batch ← replayGroupedDegreeBatch n roots k depth faceDepth (List.range (roots+1)) paths | return none
-    return some (.grouped (GroupedRootCase.ofDegreeSplit k depth faceDepth (fun degree bound =>
+    return some (.grouped (GroupedRootCase.ofDegreeCases k depth faceDepth (fun degree bound =>
       batch.sound degree (List.mem_range.mpr (by omega)))))
   let some certificate ← replayRootCase n roots parts | return none
   return some (.ordinary certificate)

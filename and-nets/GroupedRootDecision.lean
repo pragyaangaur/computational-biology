@@ -10,13 +10,19 @@ def groupedRootMain (args : List String) : IO UInt32 := do
   let checkOnly := args.head? == some "--check"
   let mapOnly := args.head? == some "--map"
   let rest := if checkOnly || mapOnly then args.drop 1 else args
-  let degreeSplit := rest.head? == some "--degree-split"
+  let degreeMask := rest.head? == some "--degree-mask"
+  let degreeSplit := rest.head? == some "--degree-split" || degreeMask
   let split ← if rest.head? == some "--split" || degreeSplit then do
     let some mask := rest[1]?.bind String.toNat? | throw (IO.userError "Expected root split mask")
     if !degreeSplit && mask ≥ 4 then throw (IO.userError "Root split mask must be below four")
     pure (some mask)
   else pure none
-  let rest := if split.isSome then rest.drop 2 else rest
+  let mask ← if degreeMask then do
+    let some mask := rest[2]?.bind String.toNat? | throw (IO.userError "Expected root split mask")
+    if mask ≥ 4 then throw (IO.userError "Root split mask must be below four")
+    pure (some mask)
+  else pure none
+  let rest := if degreeMask then rest.drop 3 else if split.isSome then rest.drop 2 else rest
   match rest with
   | [dimension, rootCount, maxCycle, fuel, faces, path] =>
     let some n := dimension.toNat? | throw (IO.userError "Expected dimension")
@@ -27,8 +33,10 @@ def groupedRootMain (args : List String) : IO UInt32 := do
     if degreeSplit && split.any (fun d => decide (roots < d)) then
       throw (IO.userError "First target input degree exceeds root count")
     let assertions := match split with
-      | some mask => if degreeSplit then groupedRootDegreeSplitAssertions n roots k depth faceDepth mask
-        else groupedRootSplitAssertions n roots k depth faceDepth mask
+      | some value => match mask with
+        | some m => groupedRootDegreeMaskAssertions n roots k depth faceDepth value m
+        | none => if degreeSplit then groupedRootDegreeSplitAssertions n roots k depth faceDepth value
+          else groupedRootSplitAssertions n roots k depth faceDepth value
       | none => groupedRootAssertions n roots k depth faceDepth
     let raw := compileNaryAssertions assertions
     if mapOnly then
@@ -45,7 +53,7 @@ def groupedRootMain (args : List String) : IO UInt32 := do
     IO.println s!"{formula.numLiterals} variables, {formula.clauses.size} clauses"
     return 0
   | _ =>
-    IO.eprintln "Usage: grouped_root_decision [--check|--map] [--split MASK|--degree-split DEGREE] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
+    IO.eprintln "Usage: grouped_root_decision [--check|--map] [--split MASK|--degree-split DEGREE|--degree-mask DEGREE MASK] DIMENSION ROOTS MAX_CYCLE REACH_DEPTH FACES FILE"
     return 2
 
 end AndNet

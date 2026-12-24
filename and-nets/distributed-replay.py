@@ -18,6 +18,7 @@ complete_split_cases = replay_module['complete_split_cases']
 complete_template_cases = replay_module['complete_template_cases']
 template_cuts = replay_module['template_cuts']
 split_generator_args = replay_module['split_generator_args']
+split_case_groups = replay_module['split_case_groups']
 BINS = ROOT / '.lake/build/bin'
 
 ROOT_FLAGS = {
@@ -70,20 +71,20 @@ def make_plan(limit):
             used_grouped = False
             for count in range(2, n-2 if use_templates else n-1):
                 if count not in mixed:
-                    batch = split_roots[count]
-                    mode, _, _, *parameters, _ = batch[0]['arguments']
-                    if len(batch) == 1:
-                        mode = 'split-two-target-root-one-mask'
+                    mode, parameters, groups = split_case_groups(split_roots[count])
                     generator = 'grouped_root_decision' if mode in ('split-grouped-root', 'split-degree-grouped-root') else 'root_decision'
-                    if mode in ('split-grouped-root', 'split-degree-grouped-root'):
+                    if generator == 'grouped_root_decision':
                         used_grouped = True
-                    case_ids = []
-                    for record in batch:
-                        mask = int(record['arguments'][-1])
-                        case_id = f'{n}-root-{count}-split-{mask}'
-                        add(case_id, generator, split_generator_args(record), record)
-                        case_ids.append(case_id)
-                    items.append({'cases': case_ids, 'count': count, 'mode': mode, 'parameters': parameters})
+                    case_groups = []
+                    for group in groups:
+                        case_ids = []
+                        for record in group:
+                            label = '-'.join(record['arguments'][6:])
+                            case_id = f'{n}-root-{count}-split-{label}'
+                            add(case_id, generator, split_generator_args(record), record)
+                            case_ids.append(case_id)
+                        case_groups.append(case_ids)
+                    items.append({'case_groups': case_groups, 'count': count, 'mode': mode, 'parameters': parameters})
                     continue
                 record = mixed[count]
                 mode, _, _, *parameters = record['arguments']
@@ -195,6 +196,11 @@ def compose(plan, root, run_id=None):
         directory.mkdir(exist_ok=True)
         if mode in ('mixed-root', 'mixed-root-strict', 'mixed-root-templates', 'mixed-root-hybrid', 'mixed-root-hybrid-templates'):
             for item in group['items']:
+                if 'case_groups' in item:
+                    proof_descriptions = [','.join(str(proof(case)) for case in group) for group in item['case_groups']]
+                    (directory / f'root-{item["count"]}.txt').write_text('|'.join(
+                        [item['mode'], *item['parameters'], *proof_descriptions]))
+                    continue
                 if 'cases' in item:
                     (directory / f'root-{item["count"]}.txt').write_text('|'.join(
                         [item['mode'], *item['parameters'], *(str(proof(case)) for case in item['cases'])]))

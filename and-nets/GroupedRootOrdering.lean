@@ -389,6 +389,12 @@ def groupedRootDegreeSplitAssertions (n roots maxCycle fuel faces degree : Nat) 
 def groupedRootDegreeSplitFormula (n roots maxCycle fuel faces degree : Nat) : Std.Sat.CNF Nat :=
   numberFormula (compileNaryAssertions (groupedRootDegreeSplitAssertions n roots maxCycle fuel faces degree))
 
+def groupedRootDegreeMaskAssertions (n roots maxCycle fuel faces degree mask : Nat) : List (Expr (InputAtom (Fin n))) :=
+  groupedRootDegreeSplitAssertions n roots maxCycle fuel faces degree ++ rootSplitAssertions n roots mask
+
+def groupedRootDegreeMaskFormula (n roots maxCycle fuel faces degree mask : Nat) : Std.Sat.CNF Nat :=
+  numberFormula (compileNaryAssertions (groupedRootDegreeMaskAssertions n roots maxCycle fuel faces degree mask))
+
 #print axioms grouped_degree_covers
 
 #print axioms grouped_root_assignment_refutes

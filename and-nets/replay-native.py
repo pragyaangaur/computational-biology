@@ -55,33 +55,62 @@ def native_cases(records):
 
 
 def complete_split_cases(records):
-    """Collect complete splits or the sole necessary mask for two positive targets."""
-    groups = {}
+    """Collect exhaustive root masks and degree partitions, including refined degrees."""
+    groups, degrees = {}, {}
     for record in records:
         mode, *args = record['arguments']
-        if mode not in ('split-source-root', 'split-state-root', 'split-source-three-root', 'split-missing-root', 'split-grouped-root', 'split-degree-grouped-root'):
-            continue
-        dimension, roots, max_cycle, fuel, faces, mask = map(int, args)
-        key = (dimension, roots, mode, max_cycle, fuel, faces)
-        batch = groups.setdefault(key, {})
-        previous = batch.get(mask)
-        if previous is None or record['clauses'] < previous['clauses']:
-            batch[mask] = record
-    complete = {}
-    for (dimension, roots, mode, max_cycle, fuel, faces), batch in groups.items():
-        if mode == 'split-degree-grouped-root':
-            required = range(roots + 1)
-        elif dimension == roots + 2 and mode == 'split-source-root':
-            required = [1]
+        if mode in ('split-degree-grouped-root', 'split-degree-mask-grouped-root'):
+            dimension, roots, max_cycle, fuel, faces, degree, *masks = map(int, args)
+            batch = degrees.setdefault((dimension, roots, max_cycle, fuel, faces), {}).setdefault(degree, {})
+            key = masks[0] if masks else -1
+        elif mode in ('split-source-root', 'split-state-root', 'split-source-three-root', 'split-missing-root', 'split-grouped-root'):
+            dimension, roots, max_cycle, fuel, faces, key = map(int, args)
+            batch = groups.setdefault((dimension, roots, mode, max_cycle, fuel, faces), {})
         else:
-            required = range(4)
-        if not set(required) <= set(batch):
             continue
-        records = [batch[mask] for mask in required]
+        previous = batch.get(key)
+        if previous is None or record['clauses'] < previous['clauses']:
+            batch[key] = record
+
+    complete = {}
+
+    def retain(dimension, roots, batch):
         old = complete.get((dimension, roots))
-        if old is None or sum(r['clauses'] for r in records) < sum(r['clauses'] for r in old):
-            complete[dimension, roots] = records
+        if old is None or sum(r['clauses'] for r in batch) < sum(r['clauses'] for r in old):
+            complete[dimension, roots] = batch
+
+    for (dimension, roots, mode, _, _, _), batch in groups.items():
+        required = [1] if dimension == roots + 2 and mode == 'split-source-root' else range(4)
+        if set(required) <= set(batch):
+            retain(dimension, roots, [batch[mask] for mask in required])
+
+    for (dimension, roots, _, _, _), batch in degrees.items():
+        chosen = []
+        for degree in range(roots + 1):
+            cases = batch.get(degree, {})
+            if -1 in cases:
+                chosen.append(cases[-1])
+            elif set(range(4)) <= set(cases):
+                chosen.extend(cases[mask] for mask in range(4))
+            else:
+                break
+        else:
+            retain(dimension, roots, chosen)
     return complete
+
+
+def split_case_groups(batch):
+    """Return replay parameters and proof groups in the order Lean requires."""
+    mode = batch[0]['arguments'][0]
+    parameters = batch[0]['arguments'][3:6]
+    if mode in ('split-degree-grouped-root', 'split-degree-mask-grouped-root'):
+        by_degree = {}
+        for record in batch:
+            by_degree.setdefault(int(record['arguments'][6]), []).append(record)
+        return 'split-degree-grouped-root', parameters, list(by_degree.values())
+    if len(batch) == 1:
+        mode = 'split-two-target-root-one-mask'
+    return mode, parameters, [[record] for record in batch]
 
 
 def template_cuts(dimension):
@@ -111,6 +140,9 @@ def complete_template_cases(records):
 
 def split_generator_args(record):
     mode, *case, mask = record['arguments']
+    if mode == 'split-degree-mask-grouped-root':
+        *case, degree = case
+        return ['--degree-mask', degree, mask, *case]
     if mode == 'split-degree-grouped-root':
         return ['--degree-split', mask, *case]
     if mode == 'split-grouped-root':
@@ -180,21 +212,21 @@ def replay(limit):
                 used_grouped = False
                 for count in range(2, dimension-2 if use_templates else dimension-1):
                     if count not in mixed_roots:
-                        batch = split_roots[count]
-                        mode, _, _, *parameters, _ = batch[0]['arguments']
-                        if len(batch) == 1:
-                            mode = 'split-two-target-root-one-mask'
+                        mode, parameters, groups = split_case_groups(split_roots[count])
                         generator = 'grouped_root_decision' if mode in ('split-grouped-root', 'split-degree-grouped-root') else 'root_decision'
-                        if mode in ('split-grouped-root', 'split-degree-grouped-root'):
+                        if generator == 'grouped_root_decision':
                             used_grouped = True
                             subprocess.run(['lake', 'build', generator], cwd=ROOT, check=True)
-                        proofs = []
-                        for record in batch:
-                            mask = int(record['arguments'][-1])
-                            proof = regenerate(binpath / generator, split_generator_args(record),
-                                               record, prefix / f'root-{count}-split-{mask}')
-                            proofs.append(str(proof))
-                        (prefix / f'root-{count}.txt').write_text('|'.join([mode, *parameters, *proofs]))
+                        descriptions = []
+                        for group in groups:
+                            proofs = []
+                            for record in group:
+                                label = '-'.join(record['arguments'][6:])
+                                proof = regenerate(binpath / generator, split_generator_args(record),
+                                                   record, prefix / f'root-{count}-split-{label}')
+                                proofs.append(str(proof))
+                            descriptions.append(','.join(proofs))
+                        (prefix / f'root-{count}.txt').write_text('|'.join([mode, *parameters, *descriptions]))
                         continue
                     record = mixed_roots[count]
                     mode, n, roots_count, *parameters = record['arguments']

@@ -31,17 +31,45 @@ def GroupedRootCase.ofSplit (maxCycle fuel faces : Nat)
   · exact satisfied e base
   · exact split e extra
 
-def GroupedRootCase.ofDegreeSplit (maxCycle fuel faces : Nat)
-    (unsat : ∀ degree, degree ≤ roots → (groupedRootDegreeSplitFormula n roots maxCycle fuel faces degree).Unsat) :
-    GroupedRootCase n roots := by
-  refine ⟨maxCycle,fuel,faces,?_⟩
+/-- One first-target degree can be excluded directly or by four complementary
+last-target masks. -/
+structure GroupedDegreeCase (n roots maxCycle fuel faces degree : Nat) : Type where
+  sound : ¬ ∃ assignment : InputAtom (Fin n) → Bool,
+    ∀ e ∈ groupedRootDegreeSplitAssertions n roots maxCycle fuel faces degree, e.evaluate assignment = true
+
+def GroupedDegreeCase.ofUnsat
+    (unsat : (groupedRootDegreeSplitFormula n roots maxCycle fuel faces degree).Unsat) :
+    GroupedDegreeCase n roots maxCycle fuel faces degree :=
+  ⟨nary_unsat_refutes _ ((numberFormula_unsat_iff _).mp unsat)⟩
+
+def GroupedDegreeCase.ofMasks
+    (unsat : ∀ mask, mask < 4 → (groupedRootDegreeMaskFormula n roots maxCycle fuel faces degree mask).Unsat) :
+    GroupedDegreeCase n roots maxCycle fuel faces degree := by
+  refine ⟨?_⟩
   rintro ⟨assignment,satisfied⟩
-  obtain ⟨degree,bound,split⟩ := grouped_degree_covers n roots assignment
-  apply nary_unsat_refutes _ ((numberFormula_unsat_iff _).mp (unsat degree bound))
+  obtain ⟨mask,bound,split⟩ := root_split_covers n roots assignment
+  apply nary_unsat_refutes _ ((numberFormula_unsat_iff _).mp (unsat mask bound))
   refine ⟨assignment,fun e member => ?_⟩
   rcases List.mem_append.mp member with base | extra
   · exact satisfied e base
   · exact split e extra
+
+def GroupedRootCase.ofDegreeCases (maxCycle fuel faces : Nat)
+    (cases : ∀ degree, degree ≤ roots → GroupedDegreeCase n roots maxCycle fuel faces degree) :
+    GroupedRootCase n roots := by
+  refine ⟨maxCycle,fuel,faces,?_⟩
+  rintro ⟨assignment,satisfied⟩
+  obtain ⟨degree,bound,split⟩ := grouped_degree_covers n roots assignment
+  apply (cases degree bound).sound
+  refine ⟨assignment,fun e member => ?_⟩
+  rcases List.mem_append.mp member with base | extra
+  · exact satisfied e base
+  · exact split e extra
+
+def GroupedRootCase.ofDegreeSplit (maxCycle fuel faces : Nat)
+    (unsat : ∀ degree, degree ≤ roots → (groupedRootDegreeSplitFormula n roots maxCycle fuel faces degree).Unsat) :
+    GroupedRootCase n roots :=
+  GroupedRootCase.ofDegreeCases maxCycle fuel faces (fun degree bound => GroupedDegreeCase.ofUnsat (unsat degree bound))
 
 /-- A root-count case can use the original ordering, the positive-pattern
 ordering, or an exhaustive family of fixed two-target templates. -/
